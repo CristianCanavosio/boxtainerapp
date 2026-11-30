@@ -123,8 +123,8 @@ function maeBanoHTML(){
 // Cada insumo cae en el primer grupo cuyo patrón coincide con su nombre (o, si no, con su rubro). Dentro del grupo, por nombre.
 const MAE_GRUPOS=[
   ['🚚','Contenedor y corte',/^contenedor|corte de contenedor/],
-  ['🧱','Estructura, chapas y muros',/cano|chapa|montante|solera|perfil|plegad|muro|tabique|tornillo|estructura|hierro|angulo|planchuela/],
-  ['🧶','Aislación',/aisla|isover|lana de vidrio|telgopor|burbuja|poliuretano/],
+  ['🧱','Estructura, chapas y muros',/cano|chapa|perfil|plegad|muro|tabique|tornillo|estructura|hierro|angulo|planchuela/],
+  ['🧶','Aislación',/aisla|montante|solera|isover|lana de vidrio|telgopor|burbuja|poliuretano/],
   ['🪟','Aberturas',/ventan|puerta|bastidor|ventiluz|vidrio|dvh|reja|mosquitero|postigon|cortina|barral|abertura|corte de chapa/],
   ['🧩','Revestimientos y pisos',/revestimiento|machimbre|placa|melamina|faplac|fenolico|osb|durlock|fibrofacil|piso|zocalo|wpc|megacold|siding|vinilico|flap/],
   ['🎨','Pintura',/pintura|sellador|thinner|esmalte|latex|epoxi/],
