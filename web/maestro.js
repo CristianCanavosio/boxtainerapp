@@ -119,19 +119,41 @@ function maeBanoHTML(){
     <button class="btn btn-sec btn-sm" style="margin-top:8px" onclick="mae.sub='equiv';mae.busca='Baño';mae.eqAbierto=null;renderMaterialesTab();maeEqAbrir('Baño')">✏️ Cambiar el desglose</button></div>`;
 }
 // ── Insumos ──
+// Grupos en el orden en que se arma un módulo (pedido de Cristian 30/11: la lista ordenada y agrupada).
+// Cada insumo cae en el primer grupo cuyo patrón coincide con su nombre (o, si no, con su rubro). Dentro del grupo, por nombre.
+const MAE_GRUPOS=[
+  ['🚚','Contenedor y corte',/^contenedor|corte de contenedor/],
+  ['🧱','Estructura, chapas y muros',/cano|chapa|montante|solera|perfil|plegad|muro|tabique|tornillo|estructura|hierro|angulo|planchuela/],
+  ['🧶','Aislación',/aisla|isover|lana de vidrio|telgopor|burbuja|poliuretano/],
+  ['🪟','Aberturas',/ventan|puerta|bastidor|ventiluz|vidrio|dvh|reja|mosquitero|postigon|cortina|barral|abertura|corte de chapa/],
+  ['🧩','Revestimientos y pisos',/revestimiento|machimbre|placa|melamina|faplac|fenolico|osb|durlock|fibrofacil|piso|zocalo|wpc|megacold|siding|vinilico|flap/],
+  ['🎨','Pintura',/pintura|sellador|thinner|esmalte|latex|epoxi/],
+  ['🚽','Baño y agua',/inodoro|ducha|lavamatic|vanitory|lavamanos|espejo|bidet|mingitorio|mampara|monocomando|sanitari|cloaca|agua|termotanque|tanque/],
+  ['🍳','Cocina y muebles',/cocina|bajo mesada|alacena|mesada|bacha|placard|mueble|equipamiento|anafe/],
+  ['⚡','Electricidad y aire',/electric|aire|tablero|toma|luz|plafon|led|disyuntor|termica|cable/],
+  ['👷','Mano de obra y gastos',/mano de obra|flete|comision|amortizacion|armado|colocacion|instalacion/],
+];
+// se busca en este orden (no el de la lista), para que "puerta de chapa" vaya a Aberturas y "caños de agua" a Baño
+const MAE_BUSCA=[0,3,6,7,8,1,2,4,5,9];
+function maeGrupo(x){const n=normTxt(x.nombre),r=normTxt(x.rubro);
+  for(const t of [n,r]){const i=MAE_BUSCA.find(k=>MAE_GRUPOS[k][2].test(t));if(i!=null)return i;}
+  return MAE_GRUPOS.length;}
+const maeGrupoTit=i=>MAE_GRUPOS[i]?MAE_GRUPOS[i][0]+' '+MAE_GRUPOS[i][1]:'📦 Otros';
 function maeInsumosHTML(){
   const l=Object.values(mae.ins), f=normTxt(mae.busca);
   // los desactivados (lo que se sacó del maestro) quedan escondidos; se pueden ver para volver a activarlos
   const inact=l.filter(x=>!x.activo).length;
-  const vis=l.filter(x=>(mae.verInact||x.activo)&&(!f||normTxt(x.nombre+' '+x.codigo+' '+(x.rubro||'')).includes(f)))
-    .sort((a,b)=>((a.costo==null?0:1)-(b.costo==null?0:1))||String(a.rubro).localeCompare(b.rubro)||a.nombre.localeCompare(b.nombre));
+  const vis=l.filter(x=>(mae.verInact||x.activo)&&(!mae.soloSin||x.costo==null)&&(!f||normTxt(x.nombre+' '+x.codigo+' '+(x.rubro||'')+' '+maeGrupoTit(maeGrupo(x))).includes(f)))
+    .map(x=>({...x,_g:maeGrupo(x)}))
+    .sort((a,b)=>(a._g-b._g)||(b.activo-a.activo)||a.nombre.localeCompare(b.nombre,'es'));
+  const cuantos={};vis.forEach(x=>cuantos[x._g]=(cuantos[x._g]||0)+1);
   const sin=l.filter(x=>x.costo==null&&x.activo).length;
   const ult=l.map(x=>x.costo_actualizado_en).filter(Boolean).sort().pop();
   const tc=Number(mae.par.tipo_cambio)>0?Number(mae.par.tipo_cambio):0;
   const unidades=[...new Set(['UN','M2','ML','KG','LT','PLACA','GL',...l.map(x=>x.unidad).filter(Boolean)])].sort();
   return `<div class="card" style="font-size:13px">
       <b>Maestro de insumos</b>: el costo de cada insumo en USD (el precio en pesos sale del tipo de cambio de Parámetros). De acá salen el precio del cotizador de ventas y el costeo de los proyectos. <b>Solo vos ves los costos.</b>
-      <div style="margin-top:6px;color:var(--gris-m);font-size:12px">${l.length-inact} insumos${inact?` · <a href="#" onclick="mae.verInact=!mae.verInact;renderMaestro();return false">${mae.verInact?'esconder':'ver'} ${inact} desactivado${inact>1?'s':''}</a>`:''}${ult?` · última actualización ${crmFecha(ult.slice(0,10))}`:''}${sin?` · <b style="color:var(--rojo)">${sin} sin costo</b>`:''}${tc?` · dólar a $ ${crmNum(tc)}`:''}</div>
+      <div style="margin-top:6px;color:var(--gris-m);font-size:12px">${l.length-inact} insumos${inact?` · <a href="#" onclick="mae.verInact=!mae.verInact;renderMaestro();return false">${mae.verInact?'esconder':'ver'} ${inact} desactivado${inact>1?'s':''}</a>`:''}${ult?` · última actualización ${crmFecha(ult.slice(0,10))}`:''}${sin?` · <a href="#" style="color:var(--rojo);font-weight:700" onclick="mae.soloSin=!mae.soloSin;renderMaestro();return false">${mae.soloSin?'ver todos':sin+' sin costo'}</a>`:''}${tc?` · dólar a $ ${crmNum(tc)}`:''}</div>
       <div class="flex-btns" style="margin-top:8px;flex-wrap:wrap">
         <label class="btn btn-nar btn-sm" style="cursor:pointer">📥 Importar planilla del cotizador<input type="file" accept=".xlsx,.xls,.ods" style="display:none" onchange="maeLeerPlanilla(this)"></label>
         <button class="btn btn-sec btn-sm" onclick="maeBajarPlanilla()">⬇️ Bajar el maestro en Excel</button></div>
@@ -141,7 +163,7 @@ function maeInsumosHTML(){
     <div class="fg"><input type="search" id="mae-busca" placeholder="🔍 Buscar insumo, código o rubro…" value="${esc(mae.busca)}" oninput="mae.busca=this.value;renderMaestro();maeFoco('#mae-busca')"></div>
     ${tc?'':`<div class="card" style="font-size:12px;color:var(--gris-m)">Para ver el precio en pesos, cargá el tipo de cambio en <a href="#" onclick="mae.sub='parametros';renderMaterialesTab();return false">⚙️ Parámetros</a>.</div>`}
     <datalist id="mi-unidades">${unidades.map(u=>`<option value="${esc(u)}">`).join('')}</datalist>
-    <div class="card cst-lista"><div class="cst-li mae-enc"><div>Insumo</div><div class="mae-cols"><span class="mae-uni">Unidad</span><span>USD</span><span class="mae-ars">Pesos</span></div></div>${vis.map(x=>`<div class="cst-li ${x.costo==null?'sinp':''}" style="${x.activo?'':'opacity:.5'}">
+    <div class="card cst-lista"><div class="cst-li mae-enc"><div>Insumo</div><div class="mae-cols"><span class="mae-uni">Unidad</span><span>USD</span><span class="mae-ars">Pesos</span></div></div>${vis.map((x,i)=>`${i===0||vis[i-1]._g!==x._g?`<div class="cst-li" style="display:block;background:var(--gris-l,#f3f4f6);font-weight:800;font-size:13px">${maeGrupoTit(x._g)} <small style="display:inline;font-weight:600;color:var(--gris-m)">· ${cuantos[x._g]}</small></div>`:''}<div class="cst-li ${x.costo==null?'sinp':''}" style="${x.activo?'':'opacity:.5'}">
       <div style="min-width:0"><b>${esc(x.nombre)}</b><small>${esc(x.codigo)} · ${esc(x.rubro||'Sin rubro')}${x.fuente&&x.fuente!=='planilla'?' · '+esc(x.fuente==='flexxus'?'Flexxus':'a mano'):''}</small>
         <label style="font-size:12px;color:var(--gris-m);display:flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" ${x.para_vendedor?'checked':''} onchange="maeSetIns('${esc(x.codigo)}',{para_vendedor:this.checked})"> el vendedor lo puede agregar como adicional</label>
         ${x.activo?'':`<label style="font-size:12px;color:var(--gris-m);display:flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" onchange="maeSetIns('${esc(x.codigo)}',{activo:this.checked})"> desactivado: tildalo para volver a usarlo</label>`}</div>
