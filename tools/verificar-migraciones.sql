@@ -35,6 +35,7 @@ from (values
   ('0037', to_regclass('public.correos_clientes') is not null, 'Mandar presupuesto u orden de compra por correo'),
   ('0038', exists(select 1 from cot_insumos where codigo='INS-BAST-M2'), 'Cotizador: lo mínimo por ambiente, bastidor, precio por m² de referencia'),
   ('0039', coalesce((select pg_get_functiondef(f) like '%se reabre%' from to_regprocedure('public.oc_aprobar_admin(uuid,boolean,text)') f where f is not null), false), 'Revisión 4: arreglos de la aprobación del administrador'),
-  ('0040', exists(select 1 from cot_insumos where codigo='INS-LAVAM'), 'Lavamatic = ducha higiénica (no se cobra el lavamanos dos veces)')
+  ('0040', exists(select 1 from cot_insumos where codigo='INS-LAVAM'), 'Lavamatic = ducha higiénica (no se cobra el lavamanos dos veces)'),
+  ('0041', exists(select 1 from cot_equivalencias where clave='Baño') and to_regprocedure('public._cot_es_retirado(text)') is not null, 'Pulido del cotizador: baño, muros, hueco de ventana, insumos sacados')
 ) as m(migracion, ok, para_que)
 order by 1;
