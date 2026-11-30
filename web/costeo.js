@@ -36,10 +36,11 @@ function costeoDe(p){
   // baño (migración 0041): las piezas fijas quedan incluidas en el ítem "Baño"; lo que se sacó del maestro no suma (menos en Company)
   const bano=typeof esPiezaBano==='function'&&!company&&base.some(x=>x.clave===BANO_M);
   const ret=typeof esRetirado==='function'&&!company;
+  const pintM2=typeof PINT_M2_ITEM!=='undefined'&&base.some(x=>x.clave===PINT_M2_ITEM);
   const lineas=base.map(x=>{
     const k=x.clave+(x.det?' | '+x.det:'');
     // costo: del maestro de insumos (migración 0025); si el ítem no está emparejado, la lista de costos vieja
-    const precio=(elec&&x.clave!==ELEC_M2&&esElectrico(x.clave))||(vent&&esVentana(x.clave))||(bano&&esPiezaBano(x.clave))||(ret&&esRetirado(x.clave))?{costo:0,fuente:'incluido'}:typeof precioItem==='function'?precioItem(x.clave):listaCostos[x.clave];
+    const precio=(elec&&x.clave!==ELEC_M2&&esElectrico(x.clave))||(vent&&esVentana(x.clave))||(bano&&esPiezaBano(x.clave))||(ret&&esRetirado(x.clave))||(pintM2&&x.clave==='Pintura')?{costo:0,fuente:'incluido'}:typeof precioItem==='function'?precioItem(x.clave):listaCostos[x.clave];
     const cant=c.ajustes[k]!=null?Number(c.ajustes[k]):x.cant;
     return {...x,k,cant,cantNota:x.cant,ajustada:c.ajustes[k]!=null,
       rubro:precio?.rubro||x.rubro,unidad:precio?.unidad||x.unidad,costo:precio?precio.costo:null,fuente:precio?.fuente||'',
