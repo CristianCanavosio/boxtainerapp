@@ -133,6 +133,7 @@ function aApp(r){
     verifArq:verif(r.plano_verificado_por,r.plano_verificado_en),stockVerif:verif(r.stock_verificado_por,r.stock_verificado_en),
     // aprobación del administrador (migración 0033): solo se leen, la app nunca las escribe
     aprob:r.aprob_oc||null,aprobDest:r.aprob_oc_destino||null,aprobCom:r.aprob_oc_comentario||'',aprobEn:ts(r.aprob_oc_pedida_en),
+    qr:!!r.qr_token,  // QR para la planta (migración 0047)
     historial:[],costos:[],planos:[],flujo:[],consultas:[],incidencias:[],faltantes:[]};
 }
 async function cargarTodo(){
@@ -1361,6 +1362,7 @@ function verDetalle(id){
       <div class="drow"><span class="lbl">Personas asignadas</span><span class="val">${p.pers||0}</span></div>
       <div class="drow"><span class="lbl">Prioridad</span><span class="val">${PC[p.pri]||'Normal'}</span></div>
       ${p.obs?`<div class="drow"><span class="lbl">Notas</span><span class="val">${esc(p.obs)}</span></div>`:''}
+      ${typeof qrBotonHTML==='function'&&qrPuede(p)?`<div class="flex-btns" style="margin-top:8px">${qrBotonHTML(p)}</div>`:''}
     </div>
     <div class="dsec"><h3>📐 Planos (${planos.length})</h3>
       ${planos.length?planos.map(pl=>`<div class="drow"><a class="lbl" href="${esc(pl.url||'#')}" ${pl.archivo?`onclick="abrirPlano(event,'${esc(pl.archivo)}')"`:''} target="_blank" rel="noopener noreferrer">${pl.enlace?'🔗':'📄'} ${esc(pl.nombre)}</a>

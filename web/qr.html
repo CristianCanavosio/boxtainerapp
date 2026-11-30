@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#E8761A">
+<link rel="shortcut icon" href="logo.png">
+<title>BoxTainer — Proyecto</title>
+<link rel="stylesheet" href="nota.css">
+<style>
+/* Página pública del QR del proyecto (migración 0047): sin cuenta, sin precios ni costos */
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#F4F5F7;color:#1E2330}
+header{background:#E8761A;color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px}
+header img{width:36px;height:36px;background:#fff;border-radius:9px;padding:3px}
+header h1{font-size:17px;margin:0;font-weight:800}
+header p{font-size:12px;margin:2px 0 0;opacity:.9}
+main{max-width:640px;margin:0 auto;padding:14px 14px 40px}
+.card{background:#fff;border:1px solid #DDE1E7;border-radius:14px;padding:14px;margin-bottom:12px}
+.card h2{font-size:14px;margin:0 0 8px}
+.fila{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #F0F2F5;font-size:14px}
+.fila:last-child{border-bottom:none}
+.fila span:first-child{color:#5E6675}
+.fila span:last-child{font-weight:600;text-align:right}
+.badge{display:inline-block;background:#FDF0E6;color:#C4530A;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700}
+.bar{height:10px;background:#E9ECF1;border-radius:6px;overflow:hidden;margin-top:6px}
+.bar div{height:100%;background:#1E9E5A}
+.msg{text-align:center;padding:40px 16px;color:#5E6675;font-size:15px}
+.pie{text-align:center;font-size:11px;color:#8A919E;margin-top:14px}
+.nota-dib svg{max-width:100%;height:auto}
+a{color:#2563C9}
+</style>
+</head>
+<body>
+<header><img src="logo.png" alt=""><div><h1 id="titulo">Proyecto</h1><p id="sub">Detalle para la planta</p></div></header>
+<main id="cont"><div class="msg">Cargando…</div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="nota.js"></script>
+<script>
+(function(){
+  const $=s=>document.querySelector(s);
+  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const fecha=s=>s?String(s).slice(0,10).split('-').reverse().join('/'):'—';
+  const ETAPA={ventas:'✅ Aprobado',arquitectura:'📐 En arquitectura',asignacion:'🧭 Por asignar',ejecucion:'🔨 En ejecución'};
+  const ESTADO={presupuesto:'',  'en-curso':'En curso',pausado:'⏸️ Pausado',finalizado:'✅ Finalizado'};
+  const fila=(l,v)=>v?`<div class="fila"><span>${l}</span><span>${esc(v)}</span></div>`:'';
+  const msg=t=>{$('#cont').innerHTML=`<div class="msg">${t}</div>`};
+
+  // el código viene en el enlace del QR (?t=...); también se acepta #t=...
+  const q=new URLSearchParams(location.search), h=new URLSearchParams(location.hash.slice(1));
+  const t=(q.get('t')||h.get('t')||'').trim();
+  if(!/^[a-f0-9]{40,80}$/i.test(t)){msg('Este enlace no es válido. Volvé a escanear el QR del proyecto.');return}
+
+  async function cargar(){
+    let r;
+    try{
+      const sb=supabase.createClient(window.SUPABASE_URL,window.SUPABASE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+      r=await sb.rpc('qr_ver_proyecto',{p_token:t});
+    }catch(e){msg('No pude conectarme. Revisá la señal del celular y volvé a intentar.');return}
+    if(r.error){msg('No pude cargar el proyecto. Probá de nuevo en un rato.');console.error(r.error);return}
+    const p=r.data;
+    if(!p){msg('Este QR ya no está activo. Pedile al líder de operaciones el QR nuevo del proyecto.');return}
+    pintar(p);
+  }
+
+  function pintar(p){
+    const f=p.ficha||{}, nota=f.v===2&&window.NotaPedido;
+    document.title='BoxTainer — '+(p.nombre||'Proyecto');
+    $('#titulo').textContent=p.nombre||'Proyecto';
+    $('#sub').textContent=[p.numero_proyecto?'N° '+p.numero_proyecto:'',p.cliente].filter(Boolean).join(' · ')||'Detalle para la planta';
+    let uni='';try{uni=nota?NotaPedido.tipologia(f).unidades:''}catch(e){}
+    let html=`<div class="card"><h2>📋 Proyecto <span class="badge">${esc(ETAPA[p.etapa]||p.etapa||'')}</span></h2>
+      ${fila('Cliente',p.cliente)}${fila('Empresa',p.empresa)}${fila('Tipo',p.tipo)}
+      ${uni>1?fila('Unidades',uni+' iguales'):''}
+      ${fila('N° de proyecto',p.numero_proyecto)}${fila('Posición en planta',p.posicion?'📍 '+p.posicion:'')}
+      ${fila('Supervisor',p.supervisor)}${fila('Depósito',p.deposito)}
+      ${fila('Inicio',p.inicio?fecha(p.inicio):'')}${fila('Entrega',p.entrega?fecha(p.entrega):'')}
+      ${fila('Estado',ESTADO[p.estado]||'')}
+      ${p.etapa==='ejecucion'?`<div class="fila"><span>Avance</span><span>${Number(p.avance)||0}%</span></div><div class="bar"><div style="width:${Math.max(0,Math.min(100,Number(p.avance)||0))}%"></div></div>`:''}
+    </div>`;
+    if(nota){
+      let res='',dib='';
+      try{res=NotaPedido.resumen(f)}catch(e){console.error(e)}
+      try{dib=NotaPedido.dibujos(f)}catch(e){console.error(e)}
+      html+=`<div class="card"><h2>📐 Qué se fabrica</h2><div class="nota-vars nota-res">${res}</div>
+        ${f.obs?`<div class="nota-vars nota-res"><h4>Observaciones</h4><p>${esc(f.obs)}</p></div>`:''}</div>`;
+      if(dib) html+=`<div class="card"><h2>✏️ Dibujos</h2><div class="nota-vars nota-dib">${dib}</div></div>`;
+    }else{
+      html+=`<div class="card"><h2>📏 Ficha técnica</h2>
+        ${fila('Medidas',[f.largo,f.ancho,f.alto].every(Boolean)?`${f.largo} × ${f.ancho} × ${f.alto} cm`:'')}
+        ${fila('Puerta',f.puerta)}${fila('Puertas',f.puertas)}${fila('Ventanas',f.ventanas)}${fila('Medida de ventanas',f.ventmed)}
+        ${fila('Eléctrica',f.elec)}${fila('Sanitaria',f.sani)}${fila('Terminaciones',f.term)}${fila('Extras',f.extra)}</div>`;
+    }
+    const pl=p.planos||[];
+    if(pl.length) html+=`<div class="card"><h2>📄 Planos ${p.plano_verificado?'<span class="badge">✅ verificado</span>':''}</h2>
+      ${pl.map(x=>`<div class="fila"><span>${esc(x.nombre)}</span><span>${x.enlace&&/^https?:\/\//i.test(x.enlace)?`<a href="${esc(x.enlace)}" target="_blank" rel="noopener noreferrer">Abrir</a>`:'en la app'}</span></div>`).join('')}</div>`;
+    html+=`<div class="pie">Información para la planta. No incluye precios ni costos.<br>Para ver los archivos o cargar avances, entrá a la app con tu usuario.</div>`;
+    $('#cont').innerHTML=html;
+  }
+  cargar();
+})();
+</script>
+</body>
+</html>
