@@ -21,13 +21,16 @@ async function cargarMateriales(T){
   }catch(e){console.warn('Materiales del proyecto no disponibles (¿falta la migración 0007?)',e);}
 }
 
+// Ítems que existen solo para el precio (30/11): sus piezas ya están en la lista (inodoro, vanitory… y los tachos de pintura)
+// o no son un material del depósito. El líder no tiene que validarles stock.
+const MP_SOLO_COSTO=new Set(['Baño','Pintura por m²','Instalación sanitaria por ambiente']);
 // Ítems del proyecto: los materiales de la nota + lo ya guardado + lo agregado a mano
 function itemsMateriales(p){
   const g=p.mats||[], out=[], key=(c,d)=>c+' | '+(d||'');
   const usados=new Set();
   // lo de la nota + la receta de su tipología (si un material está en las dos, manda la receta).
   // La receta se toma hasta que se asigna: en obra queda lo que se fijó.
-  let base=esNota(p)?NotaPedido.lineasCosteo(p.ficha).filter(x=>x.rubro==='mat'):[];
+  let base=esNota(p)?NotaPedido.lineasCosteo(p.ficha).filter(x=>x.rubro==='mat'&&!MP_SOLO_COSTO.has(x.clave)):[];
   const rec=etapaDe(p)==='ejecucion'?[]:lineasReceta(p).filter(x=>x.rubro==='mat');
   base=baseConReceta(p,base,rec);
   base.forEach(x=>{
@@ -35,7 +38,7 @@ function itemsMateriales(p){
     out.push(s?{...s,pend:x.pend,receta:x.receta}:{id:null,clave:x.clave,det:x.det||'',unidad:x.unidad,plan:x.cant,extra:false,stock:null,usada:null,pend:x.pend,receta:x.receta});
   });
   // guardados que ya no están en la nota (la nota cambió) o agregados a mano
-  g.filter(y=>!usados.has(y)).forEach(y=>out.push({...y,fuera:!y.extra}));
+  g.filter(y=>!usados.has(y)&&(y.extra||!MP_SOLO_COSTO.has(y.clave))).forEach(y=>out.push({...y,fuera:!y.extra}));
   return out;
 }
 const mpNum=v=>{if(v===''||v==null) return null;const n=Number(String(v).replace(',','.'));return isFinite(n)&&n>=0?n:null};

@@ -142,11 +142,11 @@ function maeInsumosHTML(){
   const l=Object.values(mae.ins), f=normTxt(mae.busca);
   // los desactivados (lo que se sacó del maestro) quedan escondidos; se pueden ver para volver a activarlos
   const inact=l.filter(x=>!x.activo).length;
-  const vis=l.filter(x=>(mae.verInact||x.activo)&&(!mae.soloSin||x.costo==null)&&(!f||normTxt(x.nombre+' '+x.codigo+' '+(x.rubro||'')+' '+maeGrupoTit(maeGrupo(x))).includes(f)))
+  const sin=l.filter(x=>x.costo==null&&x.activo).length;
+  const vis=l.filter(x=>(mae.verInact||x.activo)&&(!mae.soloSin||!sin||x.costo==null)&&(!f||normTxt(x.nombre+' '+x.codigo+' '+(x.rubro||'')+' '+maeGrupoTit(maeGrupo(x))).includes(f)))
     .map(x=>({...x,_g:maeGrupo(x)}))
     .sort((a,b)=>(a._g-b._g)||(b.activo-a.activo)||a.nombre.localeCompare(b.nombre,'es'));
   const cuantos={};vis.forEach(x=>cuantos[x._g]=(cuantos[x._g]||0)+1);
-  const sin=l.filter(x=>x.costo==null&&x.activo).length;
   const ult=l.map(x=>x.costo_actualizado_en).filter(Boolean).sort().pop();
   const tc=Number(mae.par.tipo_cambio)>0?Number(mae.par.tipo_cambio):0;
   const unidades=[...new Set(['UN','M2','ML','KG','LT','PLACA','GL',...l.map(x=>x.unidad).filter(Boolean)])].sort();
