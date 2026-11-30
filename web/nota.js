@@ -9,6 +9,7 @@ const EMPRESAS=['LT1 SAS','Boxtainers Argentina SAS','Refeer Containers SA','Tot
 let revisandoGuardada=false; // true al revisar notas ya guardadas: las viejas no tienen empresa
 // Pintura: se controla en tachos de 20 l. Rendimiento supuesto: 100 m² por tacho (dos manos).
 const PINT_UNI='tacho 20 l', PINT_M2=100;
+const PINT_M2_ITEM='Pintura por m²';   // ítem de costo (migración 0042)
 // Plazo mínimo de entrega desde que se carga la nota (días corridos): productos Company 5, el resto 15
 const PLAZO_COMPANY=5, PLAZO_RESTO=15;
 const esPresu=()=>d.sol==='Presupuesto';
@@ -998,7 +999,8 @@ function lineasCosteo(){
   // Los m² de cada cara salen de la medida del módulo (m2Cara, pedido de Cristian 30/11).
   const cara=m2Cara();
   const m2Pint=cara*((d.pExt===SIN_PINT?0:1)+((d.pInt&&d.pInt!=='Sin pintura')?1:0));
-  if(!esSolo(d.prod)||d.pExt||d.pExtP)add('Pintura','mat',PINT_UNI,m2Pint/PINT_M2,'',d.pExtP);
+  // el costo va por m² (pedido de Cristian 30/11): "Pintura por m²". Los tachos siguen para el taller, con costo 0.
+  if(!esSolo(d.prod)||d.pExt||d.pExtP){add(PINT_M2_ITEM,'mo','m²',m2Pint,'',d.pExtP);add('Pintura','mat',PINT_UNI,m2Pint/PINT_M2,'',d.pExtP)}
   if(d.revExt&&d.revExt!=='Sin revestimiento')add('Revestimiento exterior · '+d.revExt,'mat','m²',cara);
   // aislación de paredes y techo en los módulos armados
   if(esModulo(d.prod))add('Aislación térmica','mat','m²',paredes+techo);
