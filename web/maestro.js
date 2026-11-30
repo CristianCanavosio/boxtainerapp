@@ -41,7 +41,7 @@ function precioItem(clave){
   const l=typeof listaCostos!=='undefined'&&listaCostos[clave];
   return l&&l.costo?{costo:l.costo,fuente:'viejo',rubro:l.rubro,unidad:l.unidad}:null;
 }
-// Mano de obra por m² (migración 0044, pedido de Cristian 30/11): "Mano de obra general" (m² de piso) × MANO DE OBRA POR M2 (USD 45).
+// Mano de obra por m² (migraciones 0044 y 0045, Cristian 30/11): "Mano de obra general" (m² de piso) × MANO DE OBRA POR M2 (USD 80, todo el taller).
 // Antes (0028) era el módulo de referencia ÷ sus m²; ya no se divide.
 const MO_M2='Mano de obra general';
 // Instalación eléctrica por m² (migración 0030): lo eléctrico suelto (tomas, luces, tablero, disyuntor, térmicas…)
