@@ -41,6 +41,6 @@ from (values
   ('0043', not exists(select 1 from cot_equivalencias e, jsonb_array_elements(e.composicion) c join cot_insumos i on i.codigo = c->>'insumo' where e.clave ~* '^puerta exterior' and i.nombre ~* 'bastidor'), 'Puerta exterior sin bastidor'),
   ('0044', exists(select 1 from cot_insumos where codigo='INS-MO-M2'), 'Mano de obra USD 45 por m² (incluye la eléctrica)'),
   ('0045', exists(select 1 from cot_insumos where codigo='INS-MO-M2' and costo_usd = 80), 'Mano de obra USD 80 por m² (todo el taller)'),
-  ('0046', exists(select 1 from cot_insumos where lower(nombre)='contenedor 40 hc'), 'Contenedor 40 HC, open top y reefers con insumo (cargar precio)')
+  ('0046', exists(select 1 from cot_insumos where lower(nombre)='contenedor 20 dv ot'), 'Contenedor 40 HC (INS-095), open top y reefers con insumo (cargar precio)')
 ) as m(migracion, ok, para_que)
 order by 1;
