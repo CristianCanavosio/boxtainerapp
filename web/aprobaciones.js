@@ -224,6 +224,9 @@ async function aprCotResponder(id,ok){
   if(c&&document.getElementById('m-cot')?.classList.contains('active')) cotAbrir(id);
   if(c&&c.proyecto_id&&detalleId===c.proyecto_id&&document.getElementById('m-det')?.classList.contains('active')) verDetalle(c.proyecto_id);
   rerender(); if(typeof crmRefrescar==='function') crmRefrescar();
+  // QR para la planta (0047): presupuesto de una nota aprobado → se genera y se muestra para imprimir (solo la primera vez)
+  const pq=ok&&c&&c.proyecto_id?todos[c.proyecto_id]:null;
+  if(pq&&!pq.qr&&typeof qrAbrir==='function') setTimeout(()=>qrAbrir(pq.id),300);
 }
 async function aprOCResponder(id,ok){
   const com=String(apr.com['p'+id]||'').trim();
@@ -236,6 +239,8 @@ async function aprOCResponder(id,ok){
   if(p){p.aprob=ok?'aprobada':'devuelta';p.aprobCom=com;if(ok){p.etapa=p.aprobDest||'arquitectura';}if(ORIG[id]) Object.assign(ORIG[id],{aprob:p.aprob,aprobCom:p.aprobCom,etapa:p.etapa});}
   closeOverlay('m-det'); refrescar(); programarRecarga(300);
   toast(ok?'✅ Aprobada: pasó a '+aprDestino(p?.aprobDest):'↩️ Devuelta: el vendedor ve tu comentario');
+  // QR para la planta (0047): al aprobar se genera y se muestra para imprimir (solo la primera vez)
+  if(ok&&p&&!p.qr&&typeof qrAbrir==='function') setTimeout(()=>qrAbrir(id),300);
 }
 async function aprCambiar(activar){
   const n=aprCotsPend().length+aprOCsPend().length;
