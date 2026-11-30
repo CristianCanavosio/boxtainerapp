@@ -81,7 +81,7 @@ const listaCon=(l,v)=>v&&!l.includes(v)?[...l,v]:l;
 function avisoLim(o,esPuerta,i,nom){const m=msgExceso(o,esPuerta,nom),t=limTxt(o.tipo);
   return `<div class="err" data-lim="${esPuerta?'p':'v'}${i}" style="${m?'':'display:none'}">⚠️ ${esc(m)}</div>${t?`<div class="auto" style="margin-top:6px">📏 ${esc(o.tipo)}: ${esc(t)}</div>`:''}`}
 const nomProd=()=>d.cont||d.prod;
-const ESP={bano:'Baño',cocina:'Cocina',habitacion:'Habitación',oficina:'Oficina'};
+const ESP={bano:'Baño',cocina:'Cocina',habitacion:'Habitación',oficina:'Oficina',libre:'Planta libre'}; // planta libre: espacio abierto, no suma muros (Cristian 30/11)
 const UBI=['Extremo izquierdo','Centro','Extremo derecho'];
 const PAREDES=['Lateral A','Lateral B','Lado puertas','Lado opuesto'];
 const REV_HUM=['Símil mármol','PVC','Melamina','Cerámico'];
@@ -118,9 +118,11 @@ function m2Cara(){const pies=largoTot()/PIE_CM;if(!(pies>0))return 0;
 // Planta libre (un solo espacio, o todos en la misma zona sin baño ni habitación) no suma muros (Cristian 30/11).
 function murosInternos(){if(!d.espacios.length)return 0;const T=tabs();
   // un muro entre cada par de zonas ocupadas seguidas (si una zona del medio está vacía, es parte del espacio de al lado)
-  const occ=[0,1,2].filter(z=>zonaEsp(z).length);let n=0;
+  // la planta libre no levanta muros: solo cuentan los otros espacios (si linda con un baño o habitación, ese lleva el suyo)
+  const zE=z=>zonaEsp(z).filter(x=>x.tipo!=='libre');
+  const occ=[0,1,2].filter(z=>zE(z).length);let n=0;
   for(let i=1;i<occ.length;i++){const ks=[];for(let k=occ[i-1];k<occ[i];k++)ks.push(k);if(ks.some(k=>!T.off[k]))n++}
-  [0,1,2].forEach(z=>{const c=zonaEsp(z).length;if(c>1)n+=c-1});
+  [0,1,2].forEach(z=>{const c=zE(z).length;if(c>1)n+=c-1});
   return Math.max(n,cerrados())}
 const MURO='Muro interior';
 const COLORES=['Blanco','Gris claro','Gris grafito','Negro','Azul','Verde inglés','Otro'];
@@ -399,7 +401,7 @@ function leyendaAmb(){const usados=[];d.espacios.forEach(x=>{const it=x.items||[
 // Largo y ancho interior: el exterior menos las paredes (supuesto: 8 cm por pared, con aislación y revestimiento).
 // La línea se mueve de a 10 cm y ningún espacio puede quedar más corto que su mínimo (MIN_ESP).
 const PARED_CM=8, PASO_TAB=10;
-const MIN_ESP={bano:120,cocina:120,habitacion:180,oficina:120}, MIN_LIBRE=30;
+const MIN_ESP={bano:120,cocina:120,habitacion:180,oficina:120,libre:120}, MIN_LIBRE=30;
 const largoInt=()=>Math.max(100,(largoTot()||606)-2*PARED_CM);
 const anchoInt=()=>Math.max(100,(Number(d.ancho)||244)-2*PARED_CM);
 const zonaEsp=i=>d.espacios.filter(e=>e.ubi===UBI[i]);
@@ -596,7 +598,7 @@ function barraEsp(){
     ${keys.length?`<div class="lbl" style="margin-top:10px">Mover sanitarios <small>elegí uno y tocá dónde va</small></div><div class="ops">${keys.map(k=>`<div class="op ${herr.mov===k?'sel':''}" data-croq="mov" data-v="${k}">${esc(artNom(sel,k))}</div>`).join('')}${sel.art&&Object.keys(sel.art).length?'<div class="op" data-croq="auto">Acomodar solos</div>':''}</div>`:''}
     <div class="ops" style="margin-top:10px"><div class="op" data-croq="quitar">Quitar ${esc(etiqueta(sel).toLowerCase())}</div><div class="op" data-croq="listo">Listo</div></div></div>`}
   const sinUbi=d.espacios.filter(x=>!x.ubi).length;
-  return `<div class="croq-bar"><div class="croq-t">${herr.pon?`Tocá en el dibujo dónde va ${ESP[herr.pon]==='Habitación'?'la':ESP[herr.pon]==='Baño'?'el':'la'} <b>${esc(ESP[herr.pon].toLowerCase())}</b>. Podés tocar varias veces.`:'Elegí qué querés poner y tocá en el dibujo dónde va. Tocá un espacio para moverlo, elegir su puerta o mover sus sanitarios. Para cambiar medidas, tocá o arrastrá la línea divisoria (⇆).'}</div>
+  return `<div class="croq-bar"><div class="croq-t">${herr.pon?`Tocá en el dibujo dónde va ${ESP[herr.pon]==='Baño'?'el':'la'} <b>${esc(ESP[herr.pon].toLowerCase())}</b>. Podés tocar varias veces.`:'Elegí qué querés poner y tocá en el dibujo dónde va. Tocá un espacio para moverlo, elegir su puerta o mover sus sanitarios. Para cambiar medidas, tocá o arrastrá la línea divisoria (⇆).'}</div>
     <div class="ops">${Object.keys(ESP).map(k=>`<div class="op ${herr.pon===k?'sel':''}" data-croq="pon" data-v="${k}">+ ${ESP[k]}</div>`).join('')}</div>
     ${sinUbi?`<div class="aviso" style="text-align:left;margin-top:6px">${sinUbi===1?'Hay 1 espacio':'Hay '+sinUbi+' espacios'} sin ubicar: tocá una parte del dibujo y se ubica${sinUbi===1?'':' el primero'}.</div>`:''}</div>`;
 }
@@ -990,7 +992,8 @@ function lineasCosteo(){
     (x.items||[]).forEach(it=>{if(x.tipo==='bano'&&it==='Termotanque')return;x.tipo==='cocina'&&(it==='Bajo mesada'||it==='Alacena')?add('Cocina · '+it,'mat','ml',mlDe(x)):add((x.tipo==='bano'?'Sanitario · ':'Cocina · ')+it,'mat','c/u',1)})});
   // cada baño y cada habitación llevan sí o sí tabique y puerta (pedido de Cristian 27/11)
   const T=tabs(),nCerr=cerrados();
-  const nPInt=Math.max(esp.length>1?esp.length-1:0,nCerr);
+  const espP=esp.filter(x=>x.tipo!=='libre');   // la planta libre no lleva puerta propia
+  const nPInt=Math.max(espP.length>1?espP.length-1:0,nCerr);
   add(MURO,'mat','c/u',murosInternos());
   if(humedos.length)add('Instalación sanitaria por ambiente','mat','c/u',humedos.length);
   const enZona=u=>Math.max(1,esp.filter(x=>x.ubi===u).length);
@@ -1069,7 +1072,7 @@ function breve(){
   const n2=x=>(Math.round(x*10)/10).toLocaleString('es-AR');
   out.push(`${u>1?u+' × ':''}${nomProd()||'?'}${d.tam&&!d.cont?' '+d.tam:''}${m2?` · ${n2(L)} × ${n2(A)} m (${n2(m2)} m²)`:''}${d.sol?' · '+lc(d.sol):''}`);
   if(d.espacios.length){const c={};d.espacios.forEach(x=>c[x.tipo]=(c[x.tipo]||0)+1);
-    out.push('Ambientes: '+Object.keys(ESP).filter(k=>c[k]).map(k=>(c[k]>1?c[k]+' ':'')+(c[k]>1&&k==='habitacion'?'habitaciones':lc(ESP[k])+(c[k]>1?'s':''))).join(', ')+'.');
+    out.push('Ambientes: '+Object.keys(ESP).filter(k=>c[k]).map(k=>(c[k]>1?c[k]+' ':'')+(c[k]>1&&k==='habitacion'?'habitaciones':c[k]>1&&k==='libre'?'plantas libres':lc(ESP[k])+(c[k]>1?'s':''))).join(', ')+'.');
     d.espacios.filter(x=>ITEMS[x.tipo]).forEach(x=>{const it=(x.items||[]).map(itemTxt);out.push(`${etiqueta(x)}: ${it.length?lc(it.join(', ')):'sin artefactos marcados'}${x.tipo==='cocina'&&(x.items||[]).some(i=>i==='Bajo mesada'||i==='Alacena')?' ('+n2(mlDe(x))+' m de mesada)':''}${x.rev?', revestimiento '+lc(x.rev):''}.`)})}
   else if(!esSolo(d.prod))out.push('Sin divisiones.');
   const term=[];if(esModulo(d.prod))term.push('aislado');
