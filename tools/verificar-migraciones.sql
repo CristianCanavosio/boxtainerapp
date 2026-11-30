@@ -37,6 +37,7 @@ from (values
   ('0039', coalesce((select pg_get_functiondef(f) like '%se reabre%' from to_regprocedure('public.oc_aprobar_admin(uuid,boolean,text)') f where f is not null), false), 'Revisión 4: arreglos de la aprobación del administrador'),
   ('0040', exists(select 1 from cot_insumos where codigo='INS-LAVAM'), 'Lavamatic = ducha higiénica (no se cobra el lavamanos dos veces)'),
   ('0041', exists(select 1 from cot_equivalencias where clave='Baño') and to_regprocedure('public._cot_es_retirado(text)') is not null, 'Pulido del cotizador: baño, muros, hueco de ventana, insumos sacados'),
-  ('0042', exists(select 1 from cot_equivalencias where clave='Pintura por m²'), 'Pintura por m²')
+  ('0042', exists(select 1 from cot_equivalencias where clave='Pintura por m²'), 'Pintura por m²'),
+  ('0043', not exists(select 1 from cot_equivalencias e, jsonb_array_elements(e.composicion) c join cot_insumos i on i.codigo = c->>'insumo' where e.clave ~* '^puerta exterior' and i.nombre ~* 'bastidor'), 'Puerta exterior sin bastidor')
 ) as m(migracion, ok, para_que)
 order by 1;
