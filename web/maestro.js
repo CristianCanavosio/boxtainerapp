@@ -107,6 +107,17 @@ function renderMaestro(){
 }
 function maeFoco(sel){const i=document.querySelector(sel);if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}}
 
+// El ítem "Baño" (migración 0041) con su desglose, a la vista en Insumos (es un ítem armado con varios insumos)
+function maeBanoHTML(){
+  const e=mae.eq[BANO_M];
+  if(!e||!e.length) return `<div class="card" style="font-size:13px">🚽 <b>Baño</b>: para ver el ítem Baño con su desglose hay que correr la migración <b>0041_pulido_cotizador.sql</b> en Supabase.</div>`;
+  const p=precioItem(BANO_M);
+  return `<div class="card" style="font-size:13px"><div style="display:flex;justify-content:space-between;gap:8px"><b>🚽 Baño</b><b>${p&&p.costo!=null?usd(p.costo):'<span style="color:var(--rojo)">falta costo</span>'}</b></div>
+    <div style="color:var(--gris-m);margin:4px 0 6px">Lleva siempre (cada baño de la nota suma uno):</div>
+    ${e.map(c=>{const i=mae.ins[c.insumo];return `<div style="display:flex;justify-content:space-between;gap:8px"><span>${esc(i?i.nombre:c.insumo)}${c.factor!==1?' × '+fmt2(c.factor):''}</span><span>${i&&i.costo!=null?usd(i.costo*c.factor):'—'}</span></div>`}).join('')}
+    <div style="color:var(--gris-m);margin-top:6px">Opcionales aparte: ducha, mampara y termotanque. El revestimiento símil mármol va por m².</div>
+    <button class="btn btn-sec btn-sm" style="margin-top:8px" onclick="mae.sub='equiv';mae.busca='Baño';mae.eqAbierto=null;renderMaterialesTab();maeEqAbrir('Baño')">✏️ Cambiar el desglose</button></div>`;
+}
 // ── Insumos ──
 function maeInsumosHTML(){
   const l=Object.values(mae.ins), f=normTxt(mae.busca);
@@ -126,6 +137,7 @@ function maeInsumosHTML(){
         <button class="btn btn-sec btn-sm" onclick="maeBajarPlanilla()">⬇️ Bajar el maestro en Excel</button></div>
       <div style="margin-top:6px;font-size:12px;color:var(--gris)">Se importa apenas la elegís y te muestra el resultado. La planilla lleva las hojas Insumos_Maestra, Tipologias_DB, Receta_Tipologias y Parametros (como "Cotizador Boxtainer.xlsx"). Cuando conectemos Flexxus, los costos van a llegar solos y esta importación queda como respaldo.</div></div>
     ${mae.imp?maeImpHTML():''}
+    ${maeBanoHTML()}
     <div class="fg"><input type="search" id="mae-busca" placeholder="🔍 Buscar insumo, código o rubro…" value="${esc(mae.busca)}" oninput="mae.busca=this.value;renderMaestro();maeFoco('#mae-busca')"></div>
     ${tc?'':`<div class="card" style="font-size:12px;color:var(--gris-m)">Para ver el precio en pesos, cargá el tipo de cambio en <a href="#" onclick="mae.sub='parametros';renderMaterialesTab();return false">⚙️ Parámetros</a>.</div>`}
     <datalist id="mi-unidades">${unidades.map(u=>`<option value="${esc(u)}">`).join('')}</datalist>
