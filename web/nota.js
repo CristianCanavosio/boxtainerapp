@@ -979,14 +979,14 @@ function lineasCosteo(){
   esp.forEach(x=>{
     // el baño es un solo ítem con lo fijo (inodoro, vanitory, lavamatic y espejo, pedido de Cristian 30/11). Cada pieza sigue
     // en la lista para el taller, con costo 0 (queda incluida en "Baño"). El termotanque es el de Instalaciones.
-    if(x.tipo==='bano')add(BANO,'mo','c/u',1);
+    if(x.tipo==='bano')add(BANO,'mat','c/u',1);
     // bajo mesada y alacena van por metro de mesada (pedido de Cristian 27/11)
     (x.items||[]).forEach(it=>{if(x.tipo==='bano'&&it==='Termotanque')return;x.tipo==='cocina'&&(it==='Bajo mesada'||it==='Alacena')?add('Cocina · '+it,'mat','ml',mlDe(x)):add((x.tipo==='bano'?'Sanitario · ':'Cocina · ')+it,'mat','c/u',1)})});
   // cada baño y cada habitación llevan sí o sí tabique y puerta (pedido de Cristian 27/11)
   const T=tabs(),nCerr=cerrados();
   const nPInt=Math.max(esp.length>1?esp.length-1:0,nCerr);
   add(MURO,'mat','c/u',murosInternos());
-  if(humedos.length)add('Instalación sanitaria por ambiente','mo','c/u',humedos.length);
+  if(humedos.length)add('Instalación sanitaria por ambiente','mat','c/u',humedos.length);
   const enZona=u=>Math.max(1,esp.filter(x=>x.ubi===u).length);
   const Lz=u=>{const i=UBI.indexOf(u);return d.tab&&i>=0?largoZona(T,i)/T.Li*L:L/3};
   let humedo=0;
@@ -1000,7 +1000,7 @@ function lineasCosteo(){
   const cara=m2Cara();
   const m2Pint=cara*((d.pExt===SIN_PINT?0:1)+((d.pInt&&d.pInt!=='Sin pintura')?1:0));
   // el costo va por m² (pedido de Cristian 30/11): "Pintura por m²". Los tachos siguen para el taller, con costo 0.
-  if(!esSolo(d.prod)||d.pExt||d.pExtP){add(PINT_M2_ITEM,'mo','m²',m2Pint,'',d.pExtP);add('Pintura','mat',PINT_UNI,m2Pint/PINT_M2,'',d.pExtP)}
+  if(!esSolo(d.prod)||d.pExt||d.pExtP){add(PINT_M2_ITEM,'mat','m²',m2Pint,'',d.pExtP);add('Pintura','mat',PINT_UNI,m2Pint/PINT_M2,'',d.pExtP)}
   if(d.revExt&&d.revExt!=='Sin revestimiento')add('Revestimiento exterior · '+d.revExt,'mat','m²',cara);
   // aislación de paredes y techo en los módulos armados
   if(esModulo(d.prod))add('Aislación térmica','mat','m²',paredes+techo);
@@ -1020,8 +1020,10 @@ function lineasCosteo(){
   const m2V=d.ventanas.reduce((s,v)=>{const m=String(v.med||'').match(/(\d+) × (\d+)/);const an=Number(v.ancho)||(m?+m[1]:0),al=Number(v.alto)||(m?+m[2]:0);return s+an*al/10000},0);
   // solo el hueco: bastidor y corte por m², sin ventana, vidrio ni mosquitero
   const hueco=soloHueco();
-  if(hueco)add(HUECO_M2,'mo','m²',m2V);
-  else{add(VENT_M2,'mo','m²',m2V);if(esDVH())add(DVH_M2,'mo','m²',m2V)}
+  // rubros (decisión de Cristian 30/11): la mano de obra del taller va toda en los USD 80 por m²; las ventanas son de la
+  // carpintería (Terceros) y el hueco suma como material
+  if(hueco)add(HUECO_M2,'mat','m²',m2V);
+  else{add(VENT_M2,'ter','m²',m2V);if(esDVH())add(DVH_M2,'ter','m²',m2V)}
   d.ventanas.forEach(v=>{if(hueco){if(v.prot==='Reja')add('Reja de ventana','mat','c/u',1);return}
     add('Ventana '+(d.linea||'')+(esDVH()&&d.linea!=='DVH'?' DVH':'')+' · '+(v.med==='Otra'?'medida especial':(v.med||'').replace(' (baño)','')),'mat','c/u',1,v.med==='Otra'?v.ancho+' × '+v.alto+' cm':'');
     if(v.prot==='Reja')add('Reja de ventana','mat','c/u',1);if(v.prot==='Mosquitero')add('Mosquitero','mat','c/u',1)});
@@ -1035,6 +1037,8 @@ function lineasCosteo(){
   if(d.termo==='Sí')add('Termotanque '+(d.termoTipo||'').toLowerCase(),'mat','c/u',1,d.termoL?d.termoL+' l':'');
   if(d.tanque==='Sí')add('Tanque de agua','mat','c/u',1,d.tanqueL?d.tanqueL+' l':'');
   // generales
+  // toda la mano de obra del taller: m² de piso × USD 80 (decisión de Cristian 30/11, incluye la eléctrica).
+  // Baño, sanitaria y pintura suman solo como materiales.
   if(!esSolo(d.prod))add('Mano de obra general','mo','m²',piso);
   // todo lo eléctrico se costea por m² (pedido de Cristian 26/11): los ítems de arriba quedan para el taller con costo 0
   if(!esSolo(d.prod))add('Instalación eléctrica','mo','m²',piso);

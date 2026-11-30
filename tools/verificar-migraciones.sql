@@ -39,6 +39,7 @@ from (values
   ('0041', exists(select 1 from cot_equivalencias where clave='Baño') and to_regprocedure('public._cot_es_retirado(text)') is not null, 'Pulido del cotizador: baño, muros, hueco de ventana, insumos sacados'),
   ('0042', exists(select 1 from cot_equivalencias where clave='Pintura por m²'), 'Pintura por m²'),
   ('0043', not exists(select 1 from cot_equivalencias e, jsonb_array_elements(e.composicion) c join cot_insumos i on i.codigo = c->>'insumo' where e.clave ~* '^puerta exterior' and i.nombre ~* 'bastidor'), 'Puerta exterior sin bastidor'),
-  ('0044', exists(select 1 from cot_insumos where codigo='INS-MO-M2'), 'Mano de obra USD 45 por m² (incluye la eléctrica)')
+  ('0044', exists(select 1 from cot_insumos where codigo='INS-MO-M2'), 'Mano de obra USD 45 por m² (incluye la eléctrica)'),
+  ('0045', exists(select 1 from cot_insumos where codigo='INS-MO-M2' and costo_usd = 80), 'Mano de obra USD 80 por m² (todo el taller)')
 ) as m(migracion, ok, para_que)
 order by 1;
