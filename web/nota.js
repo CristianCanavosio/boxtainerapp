@@ -1006,9 +1006,12 @@ function lineasCosteo(){
   if(esModulo(d.prod))add('Aislación térmica','mat','m²',paredes+techo);
   if(d.piso)add('Piso · '+d.piso,'mat','m²',piso);
   const resto=Math.max(0,cara-humedo-humedoT), dest=revDestinos();
-  (d.rev||[]).filter(v=>v!=='Sin revestimiento'&&v!=='Solo pintura').forEach(v=>{
+  // si todos los espacios cargados son baño o cocina, el resto del módulo (lo que no es baño ni cocina) igual lleva el revestimiento interior
+  const revs=(d.rev||[]).filter(v=>v!=='Sin revestimiento'&&v!=='Solo pintura');
+  revs.forEach(v=>{
+    if(!dest.length){add(v==='Melamina'?MELAMINA:'Revestimiento interior · '+v,'mat','m²',resto/d.rev.length);return}
     const n=d.rev.length>1?dest.filter(x=>d.revAsig[x.k]===v).length:dest.length;
-    if(n&&dest.length)add(v==='Melamina'?MELAMINA:'Revestimiento interior · '+v,'mat','m²',resto*n/dest.length)});
+    if(n)add(v==='Melamina'?MELAMINA:'Revestimiento interior · '+v,'mat','m²',resto*n/dest.length)});
   if(nPInt)add(d.pInterior?'Puerta interior · '+d.pInterior:'Puerta interior','mat','c/u',nPInt);
   // aberturas
   if(d.puertaP)add('Puerta exterior (a confirmar)','mat','c/u',d.puertas.length||1,'',true);
@@ -1057,7 +1060,7 @@ function breve(){
   const n2=x=>(Math.round(x*10)/10).toLocaleString('es-AR');
   out.push(`${u>1?u+' × ':''}${nomProd()||'?'}${d.tam&&!d.cont?' '+d.tam:''}${m2?` · ${n2(L)} × ${n2(A)} m (${n2(m2)} m²)`:''}${d.sol?' · '+lc(d.sol):''}`);
   if(d.espacios.length){const c={};d.espacios.forEach(x=>c[x.tipo]=(c[x.tipo]||0)+1);
-    out.push('Ambientes: '+Object.keys(ESP).filter(k=>c[k]).map(k=>(c[k]>1?c[k]+' ':'')+lc(ESP[k])+(c[k]>1?(k==='habitacion'?'es':'s'):'')).join(', ')+'.');
+    out.push('Ambientes: '+Object.keys(ESP).filter(k=>c[k]).map(k=>(c[k]>1?c[k]+' ':'')+(c[k]>1&&k==='habitacion'?'habitaciones':lc(ESP[k])+(c[k]>1?'s':''))).join(', ')+'.');
     d.espacios.filter(x=>ITEMS[x.tipo]).forEach(x=>{const it=(x.items||[]).map(itemTxt);out.push(`${etiqueta(x)}: ${it.length?lc(it.join(', ')):'sin artefactos marcados'}${x.tipo==='cocina'&&(x.items||[]).some(i=>i==='Bajo mesada'||i==='Alacena')?' ('+n2(mlDe(x))+' m de mesada)':''}${x.rev?', revestimiento '+lc(x.rev):''}.`)})}
   else if(!esSolo(d.prod))out.push('Sin divisiones.');
   const term=[];if(esModulo(d.prod))term.push('aislado');
