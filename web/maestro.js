@@ -54,6 +54,16 @@ const esElectrico=clave=>ELEC_RE.test(String(clave||'').trim().toLowerCase().rep
 // Cada ventana suelta ("Ventana Módena · 100 × 100"…) queda incluida, con costo 0. Mismo criterio que _cot_es_ventana en la base.
 const VENT_M2='Aberturas: ventanas por m² (MO+MAT)', DVH_M2='Aberturas: adicional vidrio DVH por m²';
 const esVentana=clave=>/^ventana/i.test(String(clave||'').trim());
+// Solo el hueco de la ventana (migración 0041): bastidor y corte por m², sin ventana
+const HUECO_M2='Aberturas: hueco de ventana por m² (bastidor y corte)';
+// Baño (migración 0041): un solo ítem "Baño" con lo fijo (inodoro, vanitory, lavamatic y espejo). Las piezas sueltas siguen
+// para el taller con costo 0. Mismo criterio que _cot_es_pieza_bano en la base.
+const BANO_M='Baño';
+const esPiezaBano=clave=>/^Sanitario · (Inodoro|Bacha|Mueble|Lavamatic|Espejo)$/.test(String(clave||'').trim());
+// Ítems que se sacaron del maestro (migración 0041): plegados, "otros", la instalación eléctrica y la pintura fija por módulo
+// (la pintura va por m²). Si siguen en una receta de obra, no suman costo (menos en Company). Mismo criterio que _cot_es_retirado.
+const RETIRADO_RE=/^(plegados?|otros?|pintura (exterior|interior) m[oó]dulo|instalaci[oó]n el[eé]ctrica m[oó]dulo)\b/i;
+const esRetirado=clave=>RETIRADO_RE.test(String(clave||'').trim());
 // mismo criterio que la base (_cot_costo_item, migración 0028): código exacto o nombre igual sin importar mayúsculas
 function maeInsIgual(clave){
   if(!mae.listo) return null;
@@ -98,7 +108,9 @@ function maeFoco(sel){const i=document.querySelector(sel);if(i){i.focus();i.setS
 // ── Insumos ──
 function maeInsumosHTML(){
   const l=Object.values(mae.ins), f=normTxt(mae.busca);
-  const vis=l.filter(x=>!f||normTxt(x.nombre+' '+x.codigo+' '+(x.rubro||'')).includes(f))
+  // los desactivados (lo que se sacó del maestro) quedan escondidos; se pueden ver para volver a activarlos
+  const inact=l.filter(x=>!x.activo).length;
+  const vis=l.filter(x=>(mae.verInact||x.activo)&&(!f||normTxt(x.nombre+' '+x.codigo+' '+(x.rubro||'')).includes(f)))
     .sort((a,b)=>((a.costo==null?0:1)-(b.costo==null?0:1))||String(a.rubro).localeCompare(b.rubro)||a.nombre.localeCompare(b.nombre));
   const sin=l.filter(x=>x.costo==null&&x.activo).length;
   const ult=l.map(x=>x.costo_actualizado_en).filter(Boolean).sort().pop();
@@ -106,7 +118,7 @@ function maeInsumosHTML(){
   const unidades=[...new Set(['UN','M2','ML','KG','LT','PLACA','GL',...l.map(x=>x.unidad).filter(Boolean)])].sort();
   return `<div class="card" style="font-size:13px">
       <b>Maestro de insumos</b>: el costo de cada insumo en USD (el precio en pesos sale del tipo de cambio de Parámetros). De acá salen el precio del cotizador de ventas y el costeo de los proyectos. <b>Solo vos ves los costos.</b>
-      <div style="margin-top:6px;color:var(--gris-m);font-size:12px">${l.length} insumos${ult?` · última actualización ${crmFecha(ult.slice(0,10))}`:''}${sin?` · <b style="color:var(--rojo)">${sin} sin costo</b>`:''}${tc?` · dólar a $ ${crmNum(tc)}`:''}</div>
+      <div style="margin-top:6px;color:var(--gris-m);font-size:12px">${l.length-inact} insumos${inact?` · <a href="#" onclick="mae.verInact=!mae.verInact;renderMaestro();return false">${mae.verInact?'esconder':'ver'} ${inact} desactivado${inact>1?'s':''}</a>`:''}${ult?` · última actualización ${crmFecha(ult.slice(0,10))}`:''}${sin?` · <b style="color:var(--rojo)">${sin} sin costo</b>`:''}${tc?` · dólar a $ ${crmNum(tc)}`:''}</div>
       <div class="flex-btns" style="margin-top:8px;flex-wrap:wrap">
         <label class="btn btn-nar btn-sm" style="cursor:pointer">📥 Importar planilla del cotizador<input type="file" accept=".xlsx,.xls,.ods" style="display:none" onchange="maeLeerPlanilla(this)"></label>
         <button class="btn btn-sec btn-sm" onclick="maeBajarPlanilla()">⬇️ Bajar el maestro en Excel</button></div>
@@ -117,7 +129,8 @@ function maeInsumosHTML(){
     <datalist id="mi-unidades">${unidades.map(u=>`<option value="${esc(u)}">`).join('')}</datalist>
     <div class="card cst-lista"><div class="cst-li mae-enc"><div>Insumo</div><div class="mae-cols"><span class="mae-uni">Unidad</span><span>USD</span><span class="mae-ars">Pesos</span></div></div>${vis.map(x=>`<div class="cst-li ${x.costo==null?'sinp':''}" style="${x.activo?'':'opacity:.5'}">
       <div style="min-width:0"><b>${esc(x.nombre)}</b><small>${esc(x.codigo)} · ${esc(x.rubro||'Sin rubro')}${x.fuente&&x.fuente!=='planilla'?' · '+esc(x.fuente==='flexxus'?'Flexxus':'a mano'):''}</small>
-        <label style="font-size:12px;color:var(--gris-m);display:flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" ${x.para_vendedor?'checked':''} onchange="maeSetIns('${esc(x.codigo)}',{para_vendedor:this.checked})"> el vendedor lo puede agregar como adicional</label></div>
+        <label style="font-size:12px;color:var(--gris-m);display:flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" ${x.para_vendedor?'checked':''} onchange="maeSetIns('${esc(x.codigo)}',{para_vendedor:this.checked})"> el vendedor lo puede agregar como adicional</label>
+        ${x.activo?'':`<label style="font-size:12px;color:var(--gris-m);display:flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" onchange="maeSetIns('${esc(x.codigo)}',{activo:this.checked})"> desactivado: tildalo para volver a usarlo</label>`}</div>
       <div class="mae-cols">
         <input class="mae-uni" list="mi-unidades" placeholder="UN" value="${esc(x.unidad||'')}" onchange="maeUnidad('${esc(x.codigo)}',this.value)" aria-label="Unidad de medida de ${esc(x.nombre)}">
         <input type="number" step="0.01" min="0" placeholder="USD" value="${x.costo??''}" onchange="maeCosto('${esc(x.codigo)}',this.value)" aria-label="Costo USD de ${esc(x.nombre)}">
