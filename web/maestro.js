@@ -33,7 +33,6 @@ function precioItem(clave){
   if(e&&e.length){
     let s=0;
     for(const c of e){const i=mae.ins[c.insumo]; if(!i||i.costo==null) return {costo:null,fuente:'maestro',falta:i?i.nombre:c.insumo}; s+=i.costo*c.factor;}
-    if(clave===MO_M2) s/=maeMoRef();   // mano de obra por m²: módulo de referencia ÷ sus m²
     return {costo:Math.round(s*100)/100,fuente:'maestro'};
   }
   // sin emparejar: el insumo del maestro que se llama igual (o tiene ese código) manda sobre el precio viejo
@@ -42,9 +41,9 @@ function precioItem(clave){
   const l=typeof listaCostos!=='undefined'&&listaCostos[clave];
   return l&&l.costo?{costo:l.costo,fuente:'viejo',rubro:l.rubro,unidad:l.unidad}:null;
 }
-// Mano de obra por regla de tres (migración 0028): "Mano de obra general" (m² de piso) cuesta el módulo de referencia ÷ sus m²
+// Mano de obra por m² (migración 0044, pedido de Cristian 30/11): "Mano de obra general" (m² de piso) × MANO DE OBRA POR M2 (USD 45).
+// Antes (0028) era el módulo de referencia ÷ sus m²; ya no se divide.
 const MO_M2='Mano de obra general';
-const maeMoRef=()=>Number(mae.par.mo_m2_referencia)>0?Number(mae.par.mo_m2_referencia):29.74;
 // Instalación eléctrica por m² (migración 0030): lo eléctrico suelto (tomas, luces, tablero, disyuntor, térmicas…)
 // queda incluido en un solo ítem por m². Mismo criterio que _cot_es_electrico en la base.
 const ELEC_M2='Instalación eléctrica';
@@ -390,7 +389,6 @@ async function maeAgregarRec(tip){
 function maeParametrosHTML(){
   const P=[['tipo_cambio','Tipo de cambio','Pesos por dólar, para mostrar el precio en pesos',''],['margen_default','Margen por defecto','Para tipologías sin margen propio','%'],
     ['iva','IVA','Se suma al precio de lista','%'],['validez_dias','Validez de la cotización','Días','días'],
-    ['mo_m2_referencia','m² del módulo de referencia de la mano de obra','La mano de obra de cada presupuesto = m² del módulo ÷ estos m² × el costo de "Mano de obra general" (Ítems de proyectos). 40 pies = 29,74 m²','m²'],
     // precio de venta por m² habitual (pedido de Cristian 27/11): el presupuesto que se aleja más que la tolerancia muestra un aviso
     ['ref_m2_20_sin','Precio por m² · 20 pies sin baño','Referencia de venta (USD por m² de piso, sin IVA)','USD'],['ref_m2_20_con','Precio por m² · 20 pies con baño o cocina','Referencia de venta','USD'],
     ['ref_m2_40_sin','Precio por m² · 40 pies sin baño','Referencia de venta','USD'],['ref_m2_40_con','Precio por m² · 40 pies con baño o cocina','Referencia de venta','USD'],
@@ -464,7 +462,7 @@ function maeEqEditorHTML(clave){
     ${maeInsDatalist()}
     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
       <button class="btn btn-sec btn-sm" onclick="mae.eqBorr.push({insumo:'',factor:1});renderMaestro()">+ Insumo</button>
-      <span style="flex:1;text-align:right;font-size:13px">Costo: <b>${usd(tot)}</b>${clave===MO_M2?` del módulo de referencia → <b>${usd(tot/maeMoRef())}</b> por m² (÷ ${fmt2(maeMoRef())} m², se cambia en Parámetros)`:''}</span></div>
+      <span style="flex:1;text-align:right;font-size:13px">Costo: <b>${usd(tot)}</b>${clave===MO_M2?' por m² de piso':''}</span></div>
     <div class="flex-btns" style="margin-top:8px"><button class="btn btn-sec btn-sm" onclick="mae.eqAbierto=null;renderMaestro()">Cancelar</button>
       <button class="btn btn-nar btn-sm" onclick="maeEqGuardar(${esc(JSON.stringify(clave))})">Guardar</button></div></div>`;
 }
