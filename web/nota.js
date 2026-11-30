@@ -114,8 +114,12 @@ function m2Cara(){const pies=largoTot()/PIE_CM;if(!(pies>0))return 0;
 // Muros internos del croquis (pedido de Cristian 30/11): cada uno suma USD 120 (insumo "MURO INTERIOR" en Materiales y costos).
 // Se cuentan las líneas divisorias que quedan (las borradas no) y los tabiques entre espacios que comparten una parte.
 // Cada baño y cada habitación lleva sí o sí el suyo.
+// Un muro del croquis cuenta solo si separa espacios: tiene que haber espacios de los dos lados.
+// Planta libre (un solo espacio, o todos en la misma zona sin baño ni habitación) no suma muros (Cristian 30/11).
 function murosInternos(){if(!d.espacios.length)return 0;const T=tabs();
-  let n=[0,1].filter(k=>tabUsada(k)&&!T.off[k]).length;
+  // un muro entre cada par de zonas ocupadas seguidas (si una zona del medio está vacía, es parte del espacio de al lado)
+  const occ=[0,1,2].filter(z=>zonaEsp(z).length);let n=0;
+  for(let i=1;i<occ.length;i++){const ks=[];for(let k=occ[i-1];k<occ[i];k++)ks.push(k);if(ks.some(k=>!T.off[k]))n++}
   [0,1,2].forEach(z=>{const c=zonaEsp(z).length;if(c>1)n+=c-1});
   return Math.max(n,cerrados())}
 const MURO='Muro interior';
@@ -1007,7 +1011,8 @@ function lineasCosteo(){
   // aislación de paredes y techo en los módulos armados
   if(esModulo(d.prod))add('Aislación térmica','mat','m²',paredes+techo);
   if(d.piso)add('Piso · '+d.piso,'mat','m²',piso);
-  const resto=Math.max(0,cara-humedo-humedoT), dest=revDestinos();
+  // la cara entera, sin descontar lo que ocupa el baño o la cocina (Cristian 30/11)
+  const resto=cara, dest=revDestinos();
   // si todos los espacios cargados son baño o cocina, el resto del módulo (lo que no es baño ni cocina) igual lleva el revestimiento interior
   const revs=(d.rev||[]).filter(v=>v!=='Sin revestimiento'&&v!=='Solo pintura');
   revs.forEach(v=>{
