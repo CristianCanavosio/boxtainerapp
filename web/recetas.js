@@ -45,7 +45,8 @@ function baseConReceta(p,nota,rec){
   // mano de obra por regla de tres (0028): si la nota la trae por m², la de la receta no se suma
   // (menos en los Company: mantienen la mano de obra fija de su receta, USD 2000)
   const company=/Company$/.test(NotaPedido.tipologia(p.ficha).prod||'');
-  if(!company&&nota.some(x=>x.clave==='Mano de obra general')) rec=rec.filter(x=>!/^mano de obra/i.test(x.clave));
+  // (0048, Cristian 1/12): los USD 80 por m² son TODA la mano de obra, así que tampoco suman las colocaciones ni la eléctrica de la receta
+  if(!company&&nota.some(x=>x.clave==='Mano de obra general')) rec=rec.filter(x=>rubroReceta(x.clave)!=='mo');
   rec=rec.filter(x=>!/^armado de /i.test(x.clave));   // sin costos de armado (0031)
   const k=new Set(rec.map(x=>x.clave));
   const queda=x=>!k.has(x.clave)&&(!company||/^(Contenedor |Corte de contenedor|Flete$|Comisión de venta$|Amortización de planta)/.test(x.clave));
