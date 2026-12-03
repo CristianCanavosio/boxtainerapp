@@ -1414,6 +1414,8 @@ function verDetalle(id){
   }
   if(esOp()&&posListo&&e==='ejecucion'&&p.estado==='en-curso'&&!esCompany(p))
     pie.menu.push({t:'📍 Posición en planta'+(p.pos?' ('+p.pos+')':''),f:`abrirCambiarPosicion('${esc(id)}')`});
+  // usar este pedido como base para un presupuesto nuevo (reutilizar.js): el original no cambia
+  if(typeof puedeReusar==='function'&&puedeReusar(p)) pie.menu.push({t:'♻️ Usar como base para un pedido nuevo',f:`reusarAbrir('${esc(id)}')`});
   if(puedeEditar(p)) pie.menu.push({t:'✏️ Editar datos del proyecto',f:`closeOverlay('m-det');editarProy('${esc(id)}')`});
   if(puedeEditar(p)&&(esOp()||e==='ventas')) pie.menu.push({t:'🗑️ Eliminar proyecto',f:`eliminarProy('${esc(id)}')`,c:'rojo'});
   pintarPie(pie);
