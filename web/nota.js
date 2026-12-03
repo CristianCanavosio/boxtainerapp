@@ -909,17 +909,21 @@ const STD_OBS_TECHO='Techo exterior de chapa trapezoidal cincada. Revestimiento 
 function stdVent(esp,ancho,alto,tipo,pared,pos,cm){return {esp,med:ancho==100&&alto==100?'100 × 100':ancho==60&&alto==40?'60 × 40 (baño)':'Otra',ancho:String(ancho),alto:String(alto),tipo,pared,pos,prot:'Sin protección',cortina:CORTINA,cm}}
 function stdPuerta(pared,pos,cm){return Object.assign(nuevaPuerta(),{tipo:'Puerta ingreso',med:'90',pared,pos,cm,mano:'Hacia afuera, bisagra izquierda',prot:'Sin protección'})}
 const STD_TERM={pExt:SIN_PINT,pExtOtro:'',pExtP:false,revExt:'Megacold',pInt:'Sin pintura',pIntOtro:'',piso:'Flotante PVC',rev:['Melamina'],revAsig:{},
-  linea:'Módena',vidrio:'DVH (3+3 / Cam 9)',puertaP:false,segunPlano:false,ventInst:'',aa:'Sí, con equipo',aaFrig:'3.000 fg',termo:'Sí',termoL:'40',termoTipo:'Eléctrico',tanque:'No',tanqueL:''};
+  pInterior:'Madera',linea:'Módena',vidrio:'DVH (3+3 / Cam 9)',puertaP:false,segunPlano:false,ventInst:'',aa:'Sí, con equipo',aaFrig:'3.000 fg',termo:'Sí',termoL:'40',termoTipo:'Eléctrico',tanque:'No',tanqueL:''};
 const stdElec=(t,l)=>({tomas:t,luces:l,tipo:'Plafón',luz:'Fría'});
 const STD_COMPANY={
+  // Vivienda: replica el plano de Cristian (COMPANY MEDIDAS INTERIOR / ABERTURAS): habitaciones de 2,65 m en los extremos,
+  // baño y cocina al centro, puerta exterior de 1,00 m al centro del lateral B, ventiluz 60 × 40 sobre el baño (lateral A)
+  // y cuatro ventanas de 1,20 × 1,00 de paño fijo. Ubicaciones medidas sobre el plano, desde el lado puertas.
   'Módulo habitable Company':()=>{
-    const b={id:nid(),tipo:'bano',ubi:'Centro',items:['Inodoro','Bacha','Mueble','Lavamatic','Espejo','Ducha','Termotanque'],rev:REV_BANO,revT:'PVC',pi:{pared:'abj',pos:'c'}};
+    const b={id:nid(),tipo:'bano',ubi:'Centro',items:['Inodoro','Bacha','Mueble','Lavamatic','Espejo','Ducha','Termotanque'],rev:REV_BANO,revT:'PVC',pi:{pared:'abj',pos:'a'},
+      art:{Ducha:{pared:'arr',f:0.05},Inodoro:{pared:'arr',f:0.16},Lavatorio:{pared:'arr',f:0.26}}};
     const c={id:nid(),tipo:'cocina',ubi:'Centro',items:['Bacha monocomando','Bajo mesada','Alacena','Cocina eléctrica'],ml:ML_COCINA,rev:'Melamina',revT:'PVC'};
-    return {tam:'40 ST',tabP:[400,800],espacios:[b,c,{id:nid(),tipo:'habitacion',ubi:'Extremo derecho',items:[]},{id:nid(),tipo:'habitacion',ubi:'Extremo izquierdo',items:[]}],
-      puertas:[stdPuerta('Lateral B','Centro',680)],
-      ventanas:[Object.assign(stdVent('Baño',80,60,'Ventiluz','Lateral B','Extremo derecho',1000),{auto:b.id}),stdVent('Habitación 1',120,100,PANO_FIJO,'Lateral A','Centro',610),
-        stdVent('Habitación 2',120,100,PANO_FIJO,'Lateral A','Extremo izquierdo',180),stdVent('Habitación 1',120,100,PANO_FIJO,'Lateral A','Extremo derecho',980),
-        stdVent('Baño',120,100,PANO_FIJO,'Lateral A','Centro',480)],
+    return {tam:'40 ST',tabP:[270,940],espacios:[b,c,{id:nid(),tipo:'habitacion',ubi:'Extremo derecho',items:[],pi:{pared:'izq',pos:'b'}},{id:nid(),tipo:'habitacion',ubi:'Extremo izquierdo',items:[],pi:{pared:'der',pos:'b'}}],
+      puertas:[Object.assign(stdPuerta('Lateral B','Centro',716),{med:'Otra',ancho:'100',alto:'200'})],
+      ventanas:[stdVent('Habitación 2',120,100,PANO_FIJO,'Lateral A','Extremo izquierdo',86),Object.assign(stdVent('Baño',60,40,'Ventiluz','Lateral A','Centro',349),{auto:b.id,cortina:'Sin cortina'}),
+        stdVent('Cocina',120,100,PANO_FIJO,'Lateral A','Centro',770),stdVent('Habitación 1',120,100,PANO_FIJO,'Lateral A','Extremo derecho',1012),
+        stdVent('Habitación 1',120,100,PANO_FIJO,'Lateral B','Extremo derecho',1012)],
       elec:{'Baño':stdElec(2,1),'Cocina':stdElec(7,4),'Habitación 1':stdElec(6,2),'Habitación 2':stdElec(6,2)},aaCant:'3',
       obs:'Estándar Company: muebles Company (vanitory y roperos). Ventanas de paño fijo. '+STD_OBS_TECHO+' En los vértices del techo, 3 placas de chapa semilla de melón.'}},
   'Oficina Company':()=>{
