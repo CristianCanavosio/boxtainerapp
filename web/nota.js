@@ -147,7 +147,7 @@ const PDF_DIB={plano:'El plano del cliente',croquis:'El croquis de la app',ambos
 const empezada=p=>!!(p.tipo||p.pared||p.mano||p.med);
 const puertasVal=()=>d.segunPlano?d.puertas.filter(empezada):d.puertas;
 // Equipos de aire por unidad: lo que cargó ventas o, si no, lo de la planilla de cotización:
-// Módulo habitable Company 3, Oficina Company 2, el resto 1 (Cristian 19/11)
+// Módulo habitable Company 3, Oficina Company 2, el resto 1 (Cristian 19/11). La configuración estándar del Company pone 2 (Cristian 3/12).
 function aaPorDefecto(){return d.prod==='Módulo habitable Company'?3:d.prod==='Oficina Company'?2:1}
 function aaCant(){const n=Math.floor(Number(d.aaCant));return n>0?n:aaPorDefecto()}
 function plazoMin(prod){return /Company$/.test(prod||'')?PLAZO_COMPANY:PLAZO_RESTO}
@@ -250,6 +250,7 @@ function render(){
     h=`<div class="paso-t">Producto</div><div class="paso-s">Elegí el tipo y el tamaño: las medidas se completan solas.</div>
     <div class="card"><div class="lbl">¿Qué se fabrica?</div>${ops('prod',PROD_MOD,d.cont?'':d.prod)}
       <div class="lbl" style="margin-top:12px">Contenedores</div>${ops('cont',Object.keys(CONT),d.cont)}
+      ${hayEstandar(d.prod)?`<div class="auto">⭐ ${d.estandar===d.prod?'Tiene':'Este producto tiene'} la <b>configuración estándar Company</b>${d.estandar===d.prod?' cargada: revisá los pasos siguientes y cambiá lo que haga falta.':'.'}</div><button class="add" id="np-std" style="margin-top:6px">${d.estandar===d.prod?'↺ Volver a la configuración estándar':'⭐ Cargar la configuración estándar'}</button>`:''}
       ${esSolo(d.prod)?`<div class="auto">Venta del contenedor: los pasos de distribución, terminaciones, aberturas e instalaciones son opcionales.</div>`:''}</div>
     <div class="card"><div class="lbl">Tamaño de contenedor</div>${CONT[d.cont]&&CONT[d.cont].tam?`<div class="auto">Tamaño <b>${esc(d.tam==='40 ST'?'40 DV':d.tam)}</b>${d.ot?' open top':''}, según el contenedor elegido.</div>`:ops('tam',['20 DV','40 ST','40 HC'],d.tam)}
       ${d.tam?`<div class="auto">📏 Medidas exteriores: <b>${d.largo} × ${d.ancho} × ${d.alto} cm</b> (largo × ancho × alto)</div>`:''}</div>
@@ -889,6 +890,28 @@ function modelo(m){
   Object.assign(d,limpio(base));d.espacios=base.espacios;d.tab=null;d.revAsig={};d.elec={};const [l,a,h]=MED[d.tam];d.largo=l;d.ancho=a;d.alto=h;
   render();toast('Modelo cargado: revisá y cambiá lo que haga falta');
 }
+// Configuración estándar de los productos Company (Cristian 3/12): al elegir el producto se carga todo
+// y el vendedor cambia solo lo que haga falta. Lo que Cristian todavía no definió queda sin elegir.
+// Módulo habitable Company: 40 ST, dos habitaciones y un baño (al centro, con el pasillo de entrada),
+// piso flotante PVC, exterior Megacold, interior melamina 5.5 con techo de PVC, puerta exterior al centro
+// del lateral A, las ventanas en el lateral B, dos aires de 3.000 fg, termotanque y tanque de agua.
+const OBS_COMPANY={'Módulo habitable Company':'Estándar Company: muebles Company (vanitory y roperos). Techo exterior de chapa trapezoidal hincada (30 m²) con 3 placas de chapa semilla de melón en los vértices. Revestimiento interior: techo de PVC (30 m²) y el resto melamina 5.5.'};
+const hayEstandar=p=>!!OBS_COMPANY[p];
+function cargarEstandar(){
+  const prod=d.prod;if(!hayEstandar(prod))return;
+  d.cont='';d.ot=false;d.tam='40 ST';const [l,a,h]=MED[d.tam];d.largo=l;d.ancho=a;d.alto=h;d.corte='';d.lado='';
+  d.espacios=[];d.ventanas=[];d.tab=null;d.revAsig={};d.elec={};d.segunPlano=false;
+  nuevoEsp('habitacion','Extremo izquierdo');nuevoEsp('libre','Centro');
+  const b=nuevoEsp('bano','Centro');b.items.push('Ducha','Termotanque');
+  nuevoEsp('habitacion','Extremo derecho');
+  d.ventanas.forEach(v=>{v.pared='Lateral B';v.pos=v.pos||'Centro'});
+  d.piso='Flotante PVC';d.revExt='Megacold';d.rev=['Melamina'];
+  d.puertas=[Object.assign(nuevaPuerta(),{tipo:'Puerta ingreso',pared:'Lateral A',pos:'Centro'})];d.puertaP=false;
+  d.aa='Sí, con equipo';d.aaFrig='3.000 fg';d.aaCant='2';d.termo='Sí';d.termoTipo='Eléctrico';d.tanque='Sí';
+  const o=OBS_COMPANY[prod];if(!(d.obs||'').includes(o))d.obs=(d.obs&&d.obs.trim()?d.obs.trim()+'\n':'')+o;
+  d.estandar=prod;
+  toast('Configuración estándar cargada: completá lo que falta y cambiá lo que haga falta');
+}
 // Aviso de medida fuera de límite mientras se escribe (sin redibujar, para no perder el foco)
 function pintarLim(k,i){const el=$(`[data-lim="${k}${i}"]`);if(!el)return;const esP=k==='p',o=(esP?d.puertas:d.ventanas)[i];
   const m=msgExceso(o,esP,esP?'Puerta'+(d.puertas.length>1?' '+(i+1):''):'Ventana '+(i+1));el.textContent=m?'⚠️ '+m:'';el.style.display=m?'':'none'}
@@ -899,8 +922,9 @@ R0.addEventListener('click',e=>{
   const bp=e.target.closest('#np-b-pdf');if(bp){descargarPDF(bp);return}
   if(e.target.closest('#np-b-mail')){window.correoNota(opts.proyectoId);return}
   if(tocarCroquis(e))return;
-  const t=e.target.closest('[data-k],[data-m],[data-mas],[data-menos],[data-em],[data-ep],[data-quitar],[data-quitarp],[data-quitaf],[data-modelo],[data-up],[data-um],#np-add-v,#np-add-p');if(!t)return;
+  const t=e.target.closest('[data-k],[data-m],[data-mas],[data-menos],[data-em],[data-ep],[data-quitar],[data-quitarp],[data-quitaf],[data-modelo],[data-up],[data-um],#np-add-v,#np-add-p,#np-std');if(!t)return;
   if(t.dataset.modelo){modelo(t.dataset.modelo);return}
+  if(t.id==='np-std'){cargarEstandar();render();return}
   if(t.dataset.up||t.dataset.um){d.unidades=Math.min(MAX_U,Math.max(1,unidades()+(t.dataset.up?1:-1)));render();return}
   if(t.id==='np-add-v'){d.ventanas.push({esp:'',med:'',ancho:'',alto:'',tipo:'',pared:'',pos:'',prot:''});render();return}
   if(t.id==='np-add-p'){d.puertas.push(nuevaPuerta());render();return}
@@ -930,6 +954,8 @@ R0.addEventListener('click',e=>{
   if(k==='cont'){const c=CONT[v];d.cont=v;d.prod=c.prod;d.ot=!!c.ot;d.lado=c.lado||'';if(c.corte)d.corte=String(c.corte);if(c.tam){const [l,a,h]=MED[c.tam];d.tam=c.tam;d.largo=l;d.ancho=a;d.alto=h}render();return}
   if(k==='prod')d.cont='',d.ot=false;
   setPath(k,v);
+  // producto Company con configuración estándar: se carga sola si la nota todavía no tiene distribución
+  if(k==='prod'&&hayEstandar(v)&&!d.espacios.length){cargarEstandar();render();return}
   if(k==='tam'){const [l,a,h]=MED[v];d.largo=l;d.ancho=a;d.alto=h}
   // sin termotanque en Instalaciones, los baños tampoco lo llevan
   if(k==='termo'&&v==='No')d.espacios.forEach(y=>{const i=(y.items||[]).indexOf('Termotanque');if(i>=0)y.items.splice(i,1)});
