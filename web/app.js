@@ -36,7 +36,7 @@ const ROLES={admin:'👑 Administrador',lider:'🧭 Líder de operaciones',super
 // rol que se muestra (y se elige en Usuarios): el supervisor marcado como company es "Supervisor Company"
 function rolVisible(uid){const x=perfiles[uid];if(!x) return '';return x.rol==='supervisor'&&x.company?'supervisor_company':x.rol;}
 const esSupCompany=uid=>!!(perfiles[uid]&&perfiles[uid].rol==='supervisor'&&perfiles[uid].company);
-// producto Company (Módulo habitable Company, Oficina Company): producción estándar
+// producto Company (Módulo habitable, Oficina, Matera y Garita de seguridad Company): producción estándar
 function esCompany(p){return !!(p&&esNota(p)&&/Company$/.test(NotaPedido.tipologia(p.ficha).prod||''));}
 const TABS={
   admin:['dashboard','aprobar','proyectos','kanban','alertas','pedidos','personal','contenedores','materiales','crm','usuarios','reportes','sugerencias','recursos'],
