@@ -38,8 +38,7 @@ function rubroReceta(clave){
 }
 // Lo que se costea y se controla de un proyecto: la nota de pedido + la receta de su tipología.
 // Si un material está en las dos, manda la receta. Los productos Company son producción estándar:
-// si su tipología tiene receta, manda la receta completa y de la nota quedan solo el contenedor,
-// el corte, el flete, la comisión y la amortización (pedido de Cristian 19/11).
+// hasta el 3/12 mandaba su receta completa; desde la 0049 se costean desde la nota como el resto.
 function baseConReceta(p,nota,rec){
   if(!rec.length) return nota;
   // mano de obra por regla de tres (0028): si la nota la trae por m², la de la receta no se suma
@@ -153,7 +152,10 @@ async function leerRecetaExcel(input){
   try{
     await cargarLib(LIB_XLSX);
     const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
-    const hojas=wb.SheetNames.map(nombre=>{const r=leerHojaReceta(wb.Sheets[nombre]);return r?{nombre,...tipoDeSolapa(nombre),filas:r}:null;}).filter(Boolean);
+    // 0049 (Cristian 3/12): los Company se costean desde la nota, sin receta. Sus solapas quedan en "No importar"
+    // para que una planilla vieja no vuelva a meter la receta Company (se pueden elegir a mano si hiciera falta)
+    const sinCompany=t=>/Company$/.test(t.tipo||'')?{tipo:'',tam:'',company:true}:t;
+    const hojas=wb.SheetNames.map(nombre=>{const r=leerHojaReceta(wb.Sheets[nombre]);return r?{nombre,...sinCompany(tipoDeSolapa(nombre)),filas:r}:null;}).filter(Boolean);
     if(!hojas.length) throw new Error('ninguna solapa tiene columna de cantidad (CANT.)');
     rtImp={archivo:f.name,hojas}; armarPrecios();
   }catch(e){console.error(e);toast('⚠️ No se pudo leer la planilla: '+(e.message||e));rtImp=null;}
@@ -210,7 +212,7 @@ function importRecetaHTML(){
     <div style="font-size:12px;color:var(--gris-m);margin-bottom:8px">Revisá a qué tipología va cada solapa. Las que no reconocí quedan en "No importar": elegiles la tipología o dejalas así. Cada receta reemplaza la que hay hoy para esa tipología y tamaño. El contenedor y el flete no se importan porque salen de la nota.</div>
     ${r.hojas.map((h,i)=>{const ya=h.tipo?recetas.filter(x=>x.tipo===h.tipo&&x.tam===h.tam).length:0, d=h.tipo&&dup[h.tipo+'|'+h.tam]>1;
       return `<div class="rt-hoja${h.tipo?'':' rt-off'}">
-        <div class="rt-hn"><b>${esc(h.nombre.trim())}</b><small>${h.filas.length} insumos${!h.tipo?' · <span style="color:#8A5F00">⚠️ no la reconocí</span>':ya?` · reemplaza ${ya} que hay hoy`:''}${d?' · <span style="color:var(--rojo)">otra solapa va a la misma tipología</span>':''}</small>
+        <div class="rt-hn"><b>${esc(h.nombre.trim())}</b><small>${h.filas.length} insumos${!h.tipo&&h.company?' · <span style="color:#8A5F00">Company: se costea desde la nota, no hace falta receta</span>':!h.tipo?' · <span style="color:#8A5F00">⚠️ no la reconocí</span>':ya?` · reemplaza ${ya} que hay hoy`:''}${d?' · <span style="color:var(--rojo)">otra solapa va a la misma tipología</span>':''}</small>
           <details><summary>ver insumos</summary><div class="rt-ins">${h.filas.map(x=>`${esc(x.clave)} × ${mpFmt(x.cant)}`).join('<br>')}</div></details></div>
         <div class="rt-hs"><select onchange="rtElegirTipo(${i},this.value)"><option value="">No importar</option>${T.map(t=>`<option ${t===h.tipo?'selected':''}>${esc(t)}</option>`).join('')}</select>
           ${h.tipo?`<select onchange="rtImp.hojas[${i}].tam=this.value;renderRecetas()"><option value="">Cualquier tamaño</option>${TM.map(t=>`<option ${t===h.tam?'selected':''}>${esc(t)}</option>`).join('')}</select>`:''}</div>
