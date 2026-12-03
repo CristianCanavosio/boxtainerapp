@@ -939,7 +939,9 @@ const STD_COMPANY={
       espacios:[{id:nid(),tipo:'libre',ubi:'Extremo izquierdo',items:[]},{id:nid(),tipo:'libre',ubi:'Centro',items:[]},{id:nid(),tipo:'cocina',ubi:'Extremo derecho',items:['Bacha monocomando','Bajo mesada','Alacena'],ml:ML_COCINA}],
       puertas:[stdPuerta('Lateral B','Extremo derecho',1090),stdPuerta('Lateral B','Extremo izquierdo',130)],
       ventanas:[stdVent('Planta libre 2',120,100,'Banderola','Lateral B','Centro',480),stdVent('Planta libre 2',120,100,'Banderola','Lateral B','Centro',620)],
-      elec:{'Cocina':stdElec(2,1),'Planta libre 1':stdElec(5,2),'Planta libre 2':stdElec(5,2)},aaCant:'2',obs:'Estándar Company. '+STD_OBS_TECHO}),
+      elec:{'Cocina':stdElec(2,1),'Planta libre 1':stdElec(5,2),'Planta libre 2':stdElec(5,2)},aaCant:'2',
+      term:{termo:'No',termoL:'',termoTipo:''},   // sin termotanque (Cristian 3/12)
+      obs:'Estándar Company. '+STD_OBS_TECHO}),
   'Garita de seguridad Company':()=>({tam:'20 DV',corte:'300',tabP:[224,254],
       espacios:[{id:nid(),tipo:'libre',ubi:'Extremo izquierdo',items:[]}],
       puertas:[stdPuerta('Lado puertas','',60)],
