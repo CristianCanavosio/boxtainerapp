@@ -26,14 +26,13 @@ function costeoDe(p){
   let base=esNota(p)?NotaPedido.lineasCosteo(p.ficha):[];
   const rec=typeof lineasReceta==='function'?lineasReceta(p):[];
   base=typeof baseConReceta==='function'?baseConReceta(p,base,rec):base;
-  // instalación eléctrica por m² (migración 0030): lo eléctrico suelto queda incluido, con costo 0 (menos en Company)
-  const company=/Company$/.test(NotaPedido.tipologia(p.ficha||{}).prod||'');
-  if(company&&typeof ELEC_M2!=='undefined') base=base.filter(x=>x.clave!==ELEC_M2);   // Company sigue con lo eléctrico de su receta
-  if(company&&typeof VENT_M2!=='undefined') base=base.filter(x=>x.clave!==VENT_M2&&x.clave!==DVH_M2&&x.clave!==(typeof HUECO_M2!=='undefined'?HUECO_M2:''));   // y con las ventanas de su receta
+  // instalación eléctrica por m² (migración 0030): lo eléctrico suelto queda incluido, con costo 0.
+  // 0049 (Cristian 3/12): los Company se costean desde la nota como el resto, igual que el precio (_cot_calc_nota)
+  const company=false;
   const elec=typeof esElectrico==='function'&&!company&&base.some(x=>x.clave===ELEC_M2);
-  // ventanas por m² (migración 0031): cada ventana suelta queda incluida en el costo por m², con costo 0 (menos en Company)
+  // ventanas por m² (migración 0031): cada ventana suelta queda incluida en el costo por m², con costo 0
   const vent=typeof esVentana==='function'&&!company&&base.some(x=>x.clave===VENT_M2);
-  // baño (migración 0041): las piezas fijas quedan incluidas en el ítem "Baño"; lo que se sacó del maestro no suma (menos en Company)
+  // baño (migración 0041): las piezas fijas quedan incluidas en el ítem "Baño"; lo que se sacó del maestro no suma
   const bano=typeof esPiezaBano==='function'&&!company&&base.some(x=>x.clave===BANO_M);
   const ret=typeof esRetirado==='function'&&!company;
   const pintM2=typeof PINT_M2_ITEM!=='undefined'&&base.some(x=>x.clave===PINT_M2_ITEM);
