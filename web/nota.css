@@ -17,7 +17,7 @@
 #nota .ops{display:flex;flex-wrap:wrap;gap:8px}
 #nota .op{border:1.5px solid var(--borde);background:var(--chip);color:var(--tx);border-radius:999px;padding:9px 14px;font-size:14px;cursor:pointer;user-select:none}
 #nota .op.sel{background:var(--nar);border-color:var(--nar);color:#fff;font-weight:700}
-#nota input[type=text],#nota input[type=number],#nota input[type=date],#nota input[type=tel],#nota textarea,#nota select{width:100%;padding:11px 12px;border:1.5px solid var(--borde);border-radius:10px;font-size:15px;background:var(--card);color:var(--tx);font-family:inherit}
+#nota input[type=text],#nota input[type=number],#nota input[type=date],#nota input[type=tel],#nota input[type=email],#nota textarea,#nota select{width:100%;padding:11px 12px;border:1.5px solid var(--borde);border-radius:10px;font-size:15px;background:var(--card);color:var(--tx);font-family:inherit}
 #nota textarea{min-height:80px;resize:vertical}
 #nota .fila{display:flex;gap:8px;margin-top:8px}
 #nota .fila>*{flex:1;min-width:0}
