@@ -142,6 +142,8 @@ function tipoDeSolapa(nombre){
   const n=normTxt(nombre);
   if(/company/.test(n)&&/modulo/.test(n)) return {tipo:'Módulo habitable Company',tam:''};
   if(/^oficina company$|^oficina$/.test(n)) return {tipo:'Oficina Company',tam:''};
+  if(/company/.test(n)&&/matera/.test(n)) return {tipo:'Matera Company',tam:''};
+  if(/company/.test(n)&&/garita/.test(n)) return {tipo:'Garita de seguridad Company',tam:''};
   const t=NotaPedido.TIPOLOGIAS.find(x=>normTxt(x)===n); if(t) return {tipo:t,tam:''};
   return {tipo:'',tam:''};
 }

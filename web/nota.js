@@ -16,7 +16,8 @@ const esPresu=()=>d.sol==='Presupuesto';
 let fecha0='';               // fecha de entrega con la que se abrió la nota
 // Una nota que ya salió de ventas (la corrige el líder) no vuelve a exigir el plazo si no se cambia la fecha
 const sinCambioFecha=()=>!opts.enviar&&!!fecha0&&d.fecha===fecha0;
-const PROD_MOD=['Módulo habitable','Módulo habitable Company','Oficina','Oficina Company','Sanitario','Pañol','Showroom'];
+// Matera Company y Garita de seguridad Company (Cristian 3/12): productos Company como los otros (plazo, Supervisor Company, receta)
+const PROD_MOD=['Módulo habitable','Módulo habitable Company','Oficina','Oficina Company','Matera Company','Garita de seguridad Company','Sanitario','Pañol','Showroom'];
 const esModulo=p=>PROD_MOD.includes(p)||p==='Módulo habitacional';
 // Contenedores (paso 2): cada opción fija el producto y, si corresponde, el tamaño, el lado que se conserva y si es open top.
 // 'Contenedor' es la venta del contenedor tal cual: distribución, terminaciones, aberturas e instalaciones quedan opcionales.
