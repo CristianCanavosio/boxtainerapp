@@ -209,3 +209,5 @@
 .mae-enc{font-size:11px;font-weight:700;color:var(--gris-m);padding:4px 0}
 .mae-enc .mae-cols span{width:84px;display:inline-block}
 @media (max-width:600px){.cst-li:has(.mae-cols){flex-wrap:wrap}.cst-li:has(.mae-cols)>div:first-child{flex:1 1 100%}.mae-enc>div:first-child{display:none}}
+#nota svg [data-croq="ab"]{touch-action:none;cursor:grab}
+#nota svg [data-croq="ab"]:active{cursor:grabbing}
