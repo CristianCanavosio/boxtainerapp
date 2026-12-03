@@ -348,7 +348,14 @@ renderCRM=function(){
 };
 function cotTabHTML(){
   const l=cot.lista.filter(c=>!crm.vend||c.vendedor_id===crm.vend).sort((a,b)=>String(b.actualizado_en).localeCompare(String(a.actualizado_en)));
-  let h=`<button class="btn btn-nar crm-nuevo-btn" onclick="cotElegirOp()">🧮 Nueva cotización</button>`;
+  let h=`<button class="btn btn-nar crm-nuevo-btn" onclick="cotElegirOp()">🧮 Nueva cotización</button>
+    <div class="fg" style="margin-top:8px"><input type="search" id="cot-q" placeholder="🔍 Buscar por cliente, número o producto" value="${esc(cot.q||'')}" oninput="cotBuscar(this.value)"></div>`;
+  // buscando (pedido de Cristian 3/12): todas las que coinciden, también las ya aceptadas, para usarlas como base
+  if(String(cot.q||'').trim()){
+    const q=normTxt(cot.q), m=l.filter(c=>normTxt([c.numero,c.cliente,c.tipologia_nombre,todos[c.proyecto_id]?.nombre].join(' ')).includes(q));
+    return h+(m.length?`<div class="card">${m.slice(0,100).map(cotFila).join('')}</div><p class="crm-ayuda">Tocá uno armado con la nota de pedido (📝) y elegí "♻️ Usar como base" para copiarlo en un presupuesto nuevo.</p>`
+      :'<p class="crm-ayuda">No hay cotizaciones que coincidan.</p>');
+  }
   if(veTodoCRM()){
     const p=l.filter(c=>c.estado==='pendiente');
     h+=p.length?`<div class="sec-title" style="font-size:15px">⏳ Para autorizar (${p.length})</div>${p.map(cotLiderHTML).join('')}`
@@ -363,6 +370,8 @@ function cotTabHTML(){
   else if(!l.length) h+='<div class="empty"><div class="em">🧮</div><h3>Todavía no hay cotizaciones</h3><p>Cotizá desde la ficha de cada contacto o con el botón de arriba.</p></div>';
   return h;
 }
+// el buscador repinta solo la pestaña y deja el cursor donde estaba
+function cotBuscar(v){cot.q=v;renderCRM();const i=document.getElementById('cot-q');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}}
 // Nueva cotización desde la pestaña: primero a qué contacto (las cotizaciones van siempre con un contacto del CRM)
 function cotElegirOp(){
   cot.elegir=''; cotPintarElegir(); openOverlay(crmModal('m-cot-op',245).id);
@@ -538,6 +547,7 @@ const notaPrecio={
       ${c.sin_costo?`<div class="cst-aviso">⚠️ Hay ${c.sin_costo} ítem${c.sin_costo>1?'s':''} sin costo cargado: el precio no está completo. Avisale al administrador.</div>`:''}
       ${typeof aprCotAvisoHTML==='function'&&rol()!=='admin'?aprCotAvisoHTML(c):''}
       ${puede?`<button class="btn btn-verde" style="width:100%;margin-top:8px" onclick="cotPasarAOC('${id}')">✅ El cliente aceptó: pasar a orden de compra</button>`:''}
+      ${typeof puedeReusar==='function'&&puedeReusar(p)?`<button class="btn btn-sec" style="width:100%;margin-top:8px" onclick="reusarAbrir('${id}')">♻️ Usar como base para un pedido nuevo</button>`:''}
     </div>${c.estado==='pendiente'?cotLiderHTML(c):''}${typeof aprCotAvisoHTML==='function'&&rol()==='admin'?aprCotAvisoHTML(c):''}`;
   },
 };
@@ -600,7 +610,9 @@ cotAbrir=async function(id){
     ${puede?`<button class="btn btn-verde" style="width:100%;margin-bottom:8px" onclick="cotPasarAOC('${esc(c.proyecto_id)}')">✅ El cliente aceptó: pasar a orden de compra</button>`:''}
     <div class="flex-btns">${p?`<button class="btn btn-sec" onclick="pdfNota('${esc(p.id)}',this)">📄 PDF</button>
       ${typeof correoBotonHTML==='function'?correoBotonHTML(p).replace('btn-sm',''):''}
-      <button class="btn btn-nar" onclick="cotCerrar();crmCerrar();verDetalle('${esc(p.id)}')">📋 Ver la nota</button>`:'<p class="crm-ayuda">La nota de pedido ya no está.</p>'}</div>`;
+      <button class="btn btn-nar" onclick="cotCerrar();crmCerrar();verDetalle('${esc(p.id)}')">📋 Ver la nota</button>`:'<p class="crm-ayuda">La nota de pedido ya no está.</p>'}</div>
+    ${p&&typeof puedeReusar==='function'&&puedeReusar(p)?`<button class="btn btn-sec" style="width:100%;margin-top:8px" onclick="reusarAbrir('${esc(p.id)}')">♻️ Usar como base para un pedido nuevo</button>
+      <p class="crm-ayuda" style="margin-top:4px">Copia todo en un presupuesto nuevo, para este cliente o para otro, con los precios de hoy. Este no cambia.</p>`:''}`;
   openOverlay(m.id);
 };
 // En la barra de abajo, el líder de ventas ve cuántos precios esperan su autorización
