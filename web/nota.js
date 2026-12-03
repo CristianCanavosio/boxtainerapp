@@ -191,7 +191,7 @@ const anchoPuerta=p=>Number(p.med==='Otra'?p.ancho:p.med)||90;
 function revDestinos(){return d.espacios.length?d.espacios.filter(x=>!ITEMS[x.tipo]).map(x=>({k:x.id,n:etiqueta(x)})):UBI.map(u=>({k:u,n:u}))}
 function revTexto(){if(!d.rev.length)return '?';if(d.rev.length===1)return d.rev[0].toLowerCase();return revDestinos().map(x=>`${(d.revAsig[x.k]||'?').toLowerCase()} en ${x.n.toLowerCase()}`).join(', ')}
 function nomPared(p){return p==='Lado puertas'&&d.prod==='Contenedor cortado'&&d.lado==='Parte trasera'?'lado del corte':esLateral(p)?p:p.toLowerCase()}
-function dondeTxt(o){return o.pared?nomPared(o.pared)+(esLateral(o.pared)&&o.pos?', '+o.pos.toLowerCase():''):'?'}
+function dondeTxt(o){return o.pared?nomPared(o.pared)+(esLateral(o.pared)&&o.pos?', '+o.pos.toLowerCase():'')+distTxt(o):'?'}
 
 function errores(){
   const e=[];
@@ -208,7 +208,8 @@ function errores(){
     d.ventanas.forEach((v,i)=>{if(!v.esp||!v.ancho||!v.alto||!v.tipo||!v.pared)e.push(`Completá la ventana ${i+1}`);else if(esLateral(v.pared)&&!v.pos)e.push(`Elegí en qué parte del ${v.pared.toLowerCase()} va la ventana ${i+1}`);if(!revisandoGuardada){const m=msgExceso(v,false,'Ventana '+(i+1));if(m)e.push(m)}});
     const L=largoTot(),A=Number(d.ancho)||244;
     PAREDES.forEach(pa=>{const suma=d.ventanas.filter(v=>v.pared===pa).reduce((s,v)=>s+(Number(v.ancho)||0),0)+d.puertas.filter(p=>p.pared===pa).reduce((s,p)=>s+anchoPuerta(p),0);const max=esLateral(pa)?L-60:A-40;
-      if(L&&suma>max)e.push(`Las aberturas del ${nomPared(pa)} suman ${suma} cm y no entran en ${esLateral(pa)?L:A} cm de pared`)})}
+      if(L&&suma>max)e.push(`Las aberturas del ${nomPared(pa)} suman ${suma} cm y no entran en ${esLateral(pa)?L:A} cm de pared`)})
+    if(!revisandoGuardada)e.push(...choquesAb())}
   if(paso===5){if(!d.aa)e.push('Indicá aire acondicionado');if(!d.termo)e.push('Indicá termotanque');if(!d.tanque)e.push('Indicá tanque de agua');if(d.termo==='Sí'&&!d.termoL)e.push('Poné los litros del termotanque');if(d.tanque==='Sí'&&!d.tanqueL)e.push('Poné los litros del tanque')}
   // un presupuesto todavía no lo confirmó el cliente: eso se pide al pasarlo a orden de compra
   if(paso===6&&!esPresu()){if(!d.confirmado)e.push('Marcá que el cliente revisó el pedido');if(opts.pideValor&&!revisandoGuardada&&!(Number(valVenta)>0))e.push('Poné el valor de venta (USD sin IVA): sin precio no se puede revisar la orden de compra')}
@@ -291,7 +292,7 @@ function render(){
       :`<div class="aviso" style="text-align:left;margin-bottom:8px">¿Hay un plano con las aberturas? Subilo en Distribución y vas a poder seguirlo tal cual.</div>`}
     <div class="card"><div class="lbl">Línea de aberturas${d.segunPlano?' <small>opcional</small>':''}</div>${ops('linea',listaCon(LINEAS,d.linea),d.linea)}</div>
     ${soloHueco()?'':`<div class="card"><div class="lbl">Tipo de vidrio de las ventanas${d.ventanas.length?'':' <small>si hay ventanas</small>'}</div>${ops('vidrio',listaCon(VIDRIOS,d.vidrio),d.vidrio)}</div>`}
-    <div class="card">${barraAbert()}${abertSVG(true)}</div>
+    <div class="card" id="np-croqa">${barraAbert()}<div id="np-croqa-d">${abertSVG(true)}</div></div>
     <div class="card ${d.puertaP?'pend':''}"><div class="lbl">Puertas exteriores <small>${d.puertas.length} cargada${d.puertas.length>1?'s':''}</small> ${confBox('puertaP',d.puertaP)}</div>
       ${d.puertas.map((p,i)=>`<div class="abert"><div class="abert-h">Puerta ${i+1} <span style="color:var(--nar)">(P${i+1})</span>${d.puertas.length>1?`<button class="x" data-quitarp="${i}">Quitar</button>`:''}</div>
       <div class="lbl" style="font-weight:600">Tipo</div>${ops('pu.'+i+'.tipo',listaCon(tiposPuerta(),p.tipo),p.tipo)}
@@ -554,14 +555,16 @@ function planoSVG(tactil){
 function abertSVG(tactil){
   const X0=44,X1=316,Y0=58,Y1=128,G=geo(X0,X1,Y0,Y1),L=largoTot()||606,A=Number(d.ancho)||244,esc2=(X1-X0)/L,ln='var(--tx2)';
   const cortado=d.prod==='Contenedor cortado'&&d.lado==='Parte trasera';
-  const todas=[...d.puertas.map((p,i)=>({...p,ref:'p'+i,cod:'P'+(i+1),col:'var(--nar)',an:anchoPuerta(p)})),...d.ventanas.map((v,i)=>({...v,ref:'v'+i,cod:'V'+(i+1),col:'var(--azul)',an:Number(v.ancho)||100}))].filter(o=>o.pared&&(!esLateral(o.pared)||o.pos));
-  const grupos={};todas.forEach(o=>{const g=o.pared+'|'+(esLateral(o.pared)?o.pos:'');(grupos[g]=grupos[g]||[]).push(o)});
+  const todas=tramosAb().map(x=>{const esP=x.ref[0]==='p';return {...x,cod:(esP?'P':'V')+(+x.ref.slice(1)+1),col:esP?'var(--nar)':'var(--azul)'}});
   let marcas='';
-  Object.entries(grupos).forEach(([g,arr])=>{const [pa,pos]=g.split('|');arr.forEach((o,j)=>{const f=(j+1)/(arr.length+1);
-    if(esLateral(pa)){const zi=UBI.indexOf(pos),zx=G.xb[zi],zw=G.xb[zi+1]-zx;const cx=zx+zw*f;const lw=Math.max(14,Math.min(zw/arr.length-4,o.an*esc2));const y=pa==='Lateral A'?Y0:Y1;
+  todas.forEach(o=>{const pa=o.pa,ex=tieneCm(o.o);
+    // mientras se arrastra: la distancia al comienzo de la pared, al lado de la abertura
+    if(tactil&&herr.arr===o.ref&&ex){const lat=esLateral(pa),t=mTxt(o.ini),cx=lat?X0+(o.ini+o.an/2)*esc2:(pa==='Lado puertas'?X0+34:X1-34),cy=lat?(pa==='Lateral A'?Y0+20:Y1-12):Y0+(o.ini+o.an/2)*(Y1-Y0)/A+4;
+      marcas+=`<rect x="${cx-27}" y="${cy-12}" width="54" height="17" rx="8" fill="#fff" stroke="${o.ref[0]==='p'?'var(--nar)':'var(--azul)'}"/><text x="${cx}" y="${cy+1}" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--tx)">${t}</text>`}
+    if(esLateral(pa)){const cx=X0+(o.ini+o.an/2)*esc2;const lw=ex?Math.max(14,o.an*esc2):Math.max(14,Math.min(o.zw*esc2-4,o.an*esc2));const y=pa==='Lateral A'?Y0:Y1;
       o.cx=cx;o.cy=y;marcas+=`<rect x="${cx-lw/2}" y="${y-4}" width="${lw}" height="8" rx="2" fill="${o.col}"/><text x="${cx}" y="${pa==='Lateral A'?y-9:y+18}" text-anchor="middle" font-size="11" font-weight="700" fill="${o.col}">${o.cod}</text>`}
-    else{const cy=Y0+(Y1-Y0)*f;const lh=Math.max(12,Math.min((Y1-Y0)/arr.length-4,o.an*(Y1-Y0)/A));const x=pa==='Lado puertas'?X0:X1;
-      o.cx=x;o.cy=cy;marcas+=`<rect x="${x-4}" y="${cy-lh/2}" width="8" height="${lh}" rx="2" fill="${o.col}"/><text x="${pa==='Lado puertas'?x-7:x+7}" y="${cy+4}" text-anchor="${pa==='Lado puertas'?'end':'start'}" font-size="11" font-weight="700" fill="${o.col}">${o.cod}</text>`}})});
+    else{const sy=(Y1-Y0)/A,cy=Y0+(o.ini+o.an/2)*sy;const lh=ex?Math.max(12,o.an*sy):Math.max(12,Math.min(o.zw*sy-4,o.an*sy));const x=pa==='Lado puertas'?X0:X1;
+      o.cx=x;o.cy=cy;marcas+=`<rect x="${x-4}" y="${cy-lh/2}" width="8" height="${lh}" rx="2" fill="${o.col}"/><text x="${pa==='Lado puertas'?x-7:x+7}" y="${cy+4}" text-anchor="${pa==='Lado puertas'?'end':'start'}" font-size="11" font-weight="700" fill="${o.col}">${o.cod}</text>`}});
   return `<div class="lbl">Dónde va cada abertura <small>vista desde arriba</small></div>
   <svg viewBox="0 0 360 196" width="100%" role="img" aria-label="Contenedor visto desde arriba con sus cuatro paredes y las aberturas cargadas" style="display:block;font-family:inherit">
     <text x="180" y="22" text-anchor="middle" font-size="12" font-weight="700" fill="var(--tx)">Lateral A</text>
@@ -617,9 +620,11 @@ function capaEsp(G,X0,X1,Y0,Y1){
 }
 function barraAbert(){
   const o=herr.sel&&abertDe(herr.sel);
-  if(o)return `<div class="croq-bar sel"><div class="croq-t"><b>${herr.sel[0]==='p'?'Puerta':'Ventana'} ${+herr.sel.slice(1)+1}</b> seleccionada: tocá otra pared para moverla. Tipo y medida se completan abajo.</div>
-    <div class="ops"><div class="op" data-croq="quitar">Quitar</div><div class="op" data-croq="listo">Listo</div></div></div>`;
-  return `<div class="croq-bar"><div class="croq-t">${herr.pon?`Tocá la pared donde va la <b>${herr.pon}</b>. En los laterales, tocá cerca del extremo o del centro.`:'Elegí qué querés poner y tocá la pared en el dibujo. Tocá una P o una V para moverla.'}</div>
+  if(o){const lat=esLateral(o.pared),dt=distTxt(o);
+    return `<div class="croq-bar sel"><div class="croq-t"><b>${herr.sel[0]==='p'?'Puerta':'Ventana'} ${+herr.sel.slice(1)+1}</b>${o.pared?' · '+esc(nomPared(o.pared)):''}${dt?`<br>Queda <b>${esc(dt.slice(2))}</b>`:''}<br><small>Arrastrala con el mouse o el dedo hasta donde la pide el cliente, o tocá otra pared. Se mueve de a 10 cm. Tipo y medida se completan abajo.</small></div>
+    ${o.pared?`<div class="ops"><div class="op" data-croq="abm" data-v="-10">${lat?'◀':'▲'} 10 cm</div><div class="op" data-croq="abm" data-v="10">10 cm ${lat?'▶':'▼'}</div></div>`:''}
+    <div class="ops" style="margin-top:8px"><div class="op" data-croq="quitar">Quitar</div><div class="op" data-croq="listo">Listo</div></div></div>`}
+  return `<div class="croq-bar"><div class="croq-t">${herr.pon?`Tocá la pared justo donde va la <b>${herr.pon}</b>. Después la podés arrastrar para acomodarla.`:'Elegí qué querés poner y tocá la pared en el dibujo. Para moverla, arrastrá la P o la V con el mouse o el dedo (o tocala y usá las flechas).'}</div>
     <div class="ops"><div class="op ${herr.pon==='puerta'?'sel':''}" data-croq="pon" data-v="puerta">+ Puerta</div><div class="op ${herr.pon==='ventana'?'sel':''}" data-croq="pon" data-v="ventana">+ Ventana</div></div></div>`;
 }
 function capaAbert(todas,X0,X1,Y0,Y1){
@@ -631,6 +636,48 @@ function capaAbert(todas,X0,X1,Y0,Y1){
   return h;
 }
 const abertDe=r=>r&&(r[0]==='p'?d.puertas:d.ventanas)[+r.slice(1)];
+// ---- Ubicación exacta de puertas y ventanas (arrastrar con el mouse o el dedo) ----
+// o.cm: distancia en cm desde el comienzo de la pared hasta el borde de la abertura.
+// En los laterales se mide desde el lado puertas; en lado puertas y lado opuesto, desde el lateral A.
+// Sin o.cm la abertura se reparte sola en su parte de la pared, como siempre (notas viejas no cambian).
+const GAP_AB=10;   // separación mínima entre dos aberturas de la misma pared
+const tieneCm=o=>o&&o.cm!=null&&o.cm!==''&&isFinite(o.cm);
+const largoPared=pa=>esLateral(pa)?(largoTot()||606):(Number(d.ancho)||244);
+const margenPared=pa=>esLateral(pa)?30:20;   // igual que el control de "no entran en la pared" (largo − 60 / ancho − 40)
+const anchoAb=ref=>{const o=abertDe(ref);return ref[0]==='p'?anchoPuerta(o):(Number(o.ancho)||100)};
+function distTxt(o){if(!o||!o.pared||!tieneCm(o))return '';return `, a ${mTxt(Number(o.cm))} del ${esLateral(o.pared)?nomPared('Lado puertas'):'lateral A'}`}
+// Dónde queda cada abertura cargada, en cm a lo largo de su pared: {ref,o,pa,an,ini,zw}
+function tramosAb(){const L=largoTot()||606,xb=geo(0,L,0,1).xb,grupos={};
+  const todas=[...d.puertas.map((o,i)=>({o,ref:'p'+i})),...d.ventanas.map((o,i)=>({o,ref:'v'+i}))].filter(x=>x.o&&x.o.pared&&(!esLateral(x.o.pared)||x.o.pos||tieneCm(x.o)));
+  todas.forEach(x=>{const pa=x.o.pared,W=largoPared(pa);x.pa=pa;x.an=anchoAb(x.ref);
+    if(tieneCm(x.o)){x.ini=Math.max(0,Math.min(W-x.an,Number(x.o.cm)));return}
+    const g=pa+'|'+(esLateral(pa)?x.o.pos:'');(grupos[g]=grupos[g]||[]).push(x)});
+  Object.entries(grupos).forEach(([g,arr])=>{const [pa,pos]=g.split('|');let a=0,b=largoPared(pa);if(esLateral(pa)){const zi=UBI.indexOf(pos);a=xb[zi];b=xb[zi+1]}
+    arr.forEach((x,j)=>{x.ini=a+(b-a)*(j+1)/(arr.length+1)-x.an/2;x.zw=(b-a)/arr.length})});
+  return todas}
+// Pone la abertura ref en la pared pa con su centro lo más cerca posible de "centro" (cm), de a 10 cm,
+// dentro de la pared y sin pisar otra abertura (si cae encima, salta al hueco libre más cercano).
+function ubicarAb(ref,pa,centro){const o=abertDe(ref);if(!o)return {};
+  const T=tramosAb();
+  // las demás de esa pared quedan fijas donde se ven, para que no se corran solas
+  T.forEach(x=>{if(x.ref!==ref&&x.pa===pa&&!tieneCm(x.o))x.o.cm=Math.round(x.ini)});
+  const W=largoPared(pa),m=margenPared(pa),an=anchoAb(ref),lo=m,hi=Math.max(m,W-m-an);
+  const cl=v=>Math.max(lo,Math.min(hi,v)),otras=T.filter(x=>x.ref!==ref&&x.pa===pa).map(x=>[x.ini,x.ini+x.an]);
+  const choca=s=>otras.some(([a,b])=>s<b+GAP_AB&&s+an>a-GAP_AB);
+  let s=cl(Math.round((centro-an/2)/10)*10),lleno=false;
+  if(choca(s)){const c=otras.flatMap(([a,b])=>[Math.ceil((b+GAP_AB)/10)*10,Math.floor((a-GAP_AB-an)/10)*10]).filter(v=>v>=lo&&v<=hi&&!choca(v)).sort((a,b)=>Math.abs(a-s)-Math.abs(b-s));
+    if(c.length)s=c[0];else lleno=true}
+  o.pared=pa;o.cm=s;
+  if(esLateral(pa)){const xb=geo(0,W,0,1).xb,cx=s+an/2;o.pos=UBI[cx<xb[1]?0:cx<xb[2]?1:2]}else o.pos='';
+  return {lleno}}
+// Centro (cm a lo largo de la pared) del punto del dibujo p
+function centroEn(p,g,pa){const [X0,X1,Y0,Y1]=g.split(',').map(Number);
+  return esLateral(pa)?(p.x-X0)/(X1-X0)*largoPared(pa):(p.y-Y0)/(Y1-Y0)*largoPared(pa)}
+// Aberturas que se pisan o se salen de la pared (solo las que tienen ubicación exacta)
+function choquesAb(){const T=tramosAb(),out=[],nom=r=>(r[0]==='p'?'la puerta ':'la ventana ')+(+r.slice(1)+1);
+  T.forEach(x=>{if(tieneCm(x.o)&&Number(x.o.cm)+x.an>largoPared(x.pa))out.push(`${nom(x.ref)[0].toUpperCase()+nom(x.ref).slice(1)} no entra donde está en ${nomPared(x.pa)}: movela en el dibujo`)});
+  T.forEach((x,i)=>T.slice(i+1).forEach(y=>{if(x.pa===y.pa&&(tieneCm(x.o)||tieneCm(y.o))&&x.ini<y.ini+y.an&&y.ini<x.ini+x.an)out.push(`${nom(x.ref)[0].toUpperCase()+nom(x.ref).slice(1)} y ${nom(y.ref)} se pisan en ${nomPared(x.pa)}: separalas en el dibujo`)}));
+  return out}
 // Punto del toque en coordenadas del dibujo
 function puntoSVG(e,el){const sv=el.ownerSVGElement||el;const m=sv.getScreenCTM();if(!m)return null;const pt=sv.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;return pt.matrixTransform(m.inverse())}
 // Pared y parte de la pared más cercanas al toque
@@ -653,6 +700,7 @@ function tocarCroquis(e){
     else if(herr.sel){const arr=herr.sel[0]==='p'?d.puertas:d.ventanas;arr.splice(+herr.sel.slice(1),1);if(!d.puertas.length)d.puertas.push(nuevaPuerta())}
     herr={};render();return true}
   if(c==='ab'){herr=herr.sel===v?{}:{sel:v};render();return true}
+  if(c==='abm'){const x=tramosAb().find(y=>y.ref===herr.sel);if(!x)return true;const r=ubicarAb(x.ref,x.pa,x.ini+x.an/2+Number(v));render();if(r.lleno)toast('⚠️ No hay lugar libre en esa pared');return true}
   // líneas divisorias: elegir, mover de a 10 cm, borrar o volver a poner
   if(c==='tab'){const k=+v;herr=herr.tab===k?{}:{tab:k};render();return true}
   if(c==='tabm'&&herr.tab!=null){const T=tabs(),r=moverTab(herr.tab,T.p[herr.tab]+Number(v));render();if(r.tope)toast(`⚠️ Hasta ahí: mínimos ${MIN_TXT()}`);return true}
@@ -686,12 +734,12 @@ function tocarCroquis(e){
     if(tocado){herr={sel:tocado.id};render();return true}
     toast('Primero elegí arriba qué querés poner (baño, cocina, habitación u oficina)');return true}
   if(c==='pared'){const p=puntoSVG(e,t);if(!p)return true;const {pared,pos}=paredDe(p,t.dataset.g);
-    const o=abertDe(herr.sel);
-    if(o){o.pared=pared;o.pos=pos;herr={};render();return true}
+    const o=abertDe(herr.sel),cen=centroEn(p,t.dataset.g,pared);
+    if(o){const r=ubicarAb(herr.sel,pared,cen);render();if(r.lleno)toast('⚠️ No hay lugar libre en esa pared: quedó encima de otra abertura');return true}
     if(herr.pon==='puerta'){let i=d.puertas.findIndex(x=>!x.pared);if(i<0){d.puertas.push(nuevaPuerta());i=d.puertas.length-1}
-      Object.assign(d.puertas[i],{pared,pos});d.puertaP=false;render();toast(`Puerta ${i+1} en ${dondeTxt(d.puertas[i])}. Completá tipo, medida y apertura abajo.`);return true}
+      Object.assign(d.puertas[i],{pared,pos});ubicarAb('p'+i,pared,cen);d.puertaP=false;render();toast(`Puerta ${i+1} en ${dondeTxt(d.puertas[i])}. Completá tipo, medida y apertura abajo.`);return true}
     if(herr.pon==='ventana'){let i=d.ventanas.findIndex(x=>!x.pared);if(i<0){d.ventanas.push({esp:'',med:'',ancho:'',alto:'',tipo:'',pared:'',pos:'',prot:''});i=d.ventanas.length-1}
-      const w=d.ventanas[i];Object.assign(w,{pared,pos});if(!w.esp)w.esp=(pos&&espEn(pos))||(d.espacios.length?'':'General');
+      const w=d.ventanas[i];Object.assign(w,{pared,pos});ubicarAb('v'+i,pared,cen);if(!w.esp)w.esp=(w.pos&&espEn(w.pos))||(d.espacios.length?'':'General');
       render();toast(`Ventana ${i+1} en ${dondeTxt(w)}. Completá medida y tipo abajo.`);return true}
     toast('Primero elegí arriba si es una puerta o una ventana');return true}
   return false;
@@ -871,8 +919,8 @@ R0.addEventListener('click',e=>{
     render();return}
   if(t.dataset.m){const arr=d[t.dataset.m],v=t.dataset.v,i=arr.indexOf(v);i>=0?arr.splice(i,1):arr.push(v);if(t.dataset.m==='rev'){Object.keys(d.revAsig).forEach(k=>{if(!d.rev.includes(d.revAsig[k]))delete d.revAsig[k]})}render();return}
   const k=t.dataset.k,v=t.dataset.v;
-  if(k.startsWith('v.')){const [,i,c]=k.split('.');const w=d.ventanas[+i];w[c]=v;if(c==='med'&&v!=='Otra'){const m=v.match(/(\d+) × (\d+)/);w.ancho=m[1];w.alto=m[2]}if(c==='med'&&v==='Otra'){w.ancho='';w.alto=''}if(c==='esp'&&!w.pos){const x=d.espacios.find(y=>etiqueta(y)===v);if(x&&x.ubi)w.pos=x.ubi}render();return}
-  if(k.startsWith('pu.')){const [,i,c]=k.split('.');const p=d.puertas[+i];p[c]=v;if(c==='med'&&v==='Otra'){p.ancho='';p.alto=''}render();return}
+  if(k.startsWith('v.')){const [,i,c]=k.split('.');const w=d.ventanas[+i];w[c]=v;if(c==='pared'||c==='pos')delete w.cm;if(c==='med'&&v!=='Otra'){const m=v.match(/(\d+) × (\d+)/);w.ancho=m[1];w.alto=m[2]}if(c==='med'&&v==='Otra'){w.ancho='';w.alto=''}if(c==='esp'&&!w.pos){const x=d.espacios.find(y=>etiqueta(y)===v);if(x&&x.ubi)w.pos=x.ubi}render();return}
+  if(k.startsWith('pu.')){const [,i,c]=k.split('.');const p=d.puertas[+i];p[c]=v;if(c==='pared'||c==='pos')delete p.cm;if(c==='med'&&v==='Otra'){p.ancho='';p.alto=''}render();return}
   // revestimientos de baño/cocina (paredes y techo): son opcionales, tocar de nuevo la opción elegida la saca
   if(k.startsWith('rh.')){const y=d.espacios.find(z=>z.id===k.slice(3));y.rev=y.rev===v?'':v;render();return}
   if(k.startsWith('rt.')){const y=d.espacios.find(z=>z.id===k.slice(3));y.revT=y.revT===v?'':v;render();return}
@@ -896,6 +944,16 @@ R0.addEventListener('pointerdown',e=>{const t=e.target.closest('[data-croq="tab"
     const sv=$('#np-croq svg');const p=sv&&puntoSVG(ev,sv);if(!p)return;herr={tab:k};moverTab(k,(p.x-X0)/(X1-X0)*tabs().Li);const c=$('#np-croq');if(c)c.innerHTML=croquisEsp()};
   const fin=()=>{document.removeEventListener('pointermove',mover);document.removeEventListener('pointerup',fin);document.removeEventListener('pointercancel',fin);
     if(arrastre&&arrastre.mov){arrastre.fin=true;herr={tab:k};render();setTimeout(()=>{arrastre=null},0)}else arrastre=null};
+  document.addEventListener('pointermove',mover,{passive:false});document.addEventListener('pointerup',fin);document.addEventListener('pointercancel',fin)});
+// arrastrar una puerta o ventana con el mouse (mantener apretado y mover) o con el dedo
+R0.addEventListener('pointerdown',e=>{const t=e.target.closest('[data-croq="ab"]');if(!t||paso!==4||(e.pointerType==='mouse'&&e.button!==0))return;
+  const ref=t.dataset.v,cap=R0.querySelector('#np-croqa [data-croq="pared"]');if(!cap||!abertDe(ref))return;const g=cap.dataset.g;e.preventDefault();
+  arrastre={x0:e.clientX,y0:e.clientY,mov:false};let lleno=false;
+  const mover=ev=>{if(!arrastre)return;if(!arrastre.mov&&Math.hypot(ev.clientX-arrastre.x0,ev.clientY-arrastre.y0)<4)return;arrastre.mov=true;ev.preventDefault();
+    const sv=$('#np-croqa svg');const p=sv&&puntoSVG(ev,sv);if(!p)return;const {pared}=paredDe(p,g);
+    lleno=!!ubicarAb(ref,pared,centroEn(p,g,pared)).lleno;herr={sel:ref,arr:ref};const c=$('#np-croqa-d');if(c)c.innerHTML=abertSVG(true)};
+  const fin=()=>{document.removeEventListener('pointermove',mover);document.removeEventListener('pointerup',fin);document.removeEventListener('pointercancel',fin);
+    if(arrastre&&arrastre.mov){arrastre.fin=true;herr={sel:ref};render();if(lleno)toast('⚠️ No hay lugar libre en esa pared: quedó encima de otra abertura');setTimeout(()=>{arrastre=null},0)}else arrastre=null};
   document.addEventListener('pointermove',mover,{passive:false});document.addEventListener('pointerup',fin);document.addEventListener('pointercancel',fin)});
 // el click que sigue a un arrastre no cuenta como toque
 R0.addEventListener('click',e=>{if(arrastre&&arrastre.fin){arrastre=null;e.stopImmediatePropagation();e.preventDefault()}},true);
