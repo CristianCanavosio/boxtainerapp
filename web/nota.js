@@ -1183,6 +1183,8 @@ function lineasCosteo(){
   // rubros (decisión de Cristian 30/11): la mano de obra del taller va toda en los USD 80 por m²; las ventanas son de la
   // carpintería (Terceros) y el hueco suma como material
   if(hueco)add(HUECO_M2,'mat','m²',m2V);
+  // Company: cada ventana se cobra con el insumo "Ventana Company" (precio por unidad), no por m² (Cristian 4/12, 0051)
+  else if(/Company$/.test(d.prod||''))add('Ventana Company','ter','c/u',d.ventanas.length);
   else{add(VENT_M2,'ter','m²',m2V);if(esDVH())add(DVH_M2,'ter','m²',m2V)}
   d.ventanas.forEach(v=>{if(hueco){if(v.prot==='Reja')add('Reja de ventana','mat','c/u',1);return}
     add('Ventana '+(d.linea||'')+(esDVH()&&d.linea!=='DVH'?' DVH':'')+' · '+(v.med==='Otra'?'medida especial':(v.med||'').replace(' (baño)','')),'mat','c/u',1,v.med==='Otra'?v.ancho+' × '+v.alto+' cm':'');
