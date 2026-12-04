@@ -1,3 +1,6 @@
 {
-  "outputDirectory": "web"
+  "outputDirectory": "web",
+  "rewrites": [
+    { "source": "/oauth/consent", "destination": "/oauth/consent/index.html" }
+  ]
 }
