@@ -2,11 +2,11 @@
 -- Primero en "Boxtainer prueba". Se pega en el SQL Editor de Supabase.
 --
 -- Cómo usarlo:
---   · Correr UN BLOQUE POR VEZ: seleccionar desde "begin;" hasta "rollback;" y tocar Run (el editor muestra
---     solo el resultado de la última consulta).
+--   · Pegar TODO el archivo y tocar Run. Si todo está bien, el resultado final es una sola fila:
+--     "✅ Pasaron todas las pruebas de permisos". Si algo falla, se corta con un error que empieza con
+--     "❌ AGUJERO" y dice qué rol y qué prueba: frenar y avisar.
 --   · Cada bloque simula a un usuario: pone su identidad como si viniera de Claude y entra con el rol
 --     "authenticated", el mismo que usa el asistente. Así se aplican los mismos permisos (RLS) que en la app.
---   · El resultado es una tabla: cada fila tiene que decir ✅. Si alguna dice ❌, es un agujero: frenar y avisar.
 --   · En la base de prueba ya vienen los correos @example.com. En la base real, cambiar el correo marcado con
 --     ◀◀ por el de un usuario real de ese rol (sirve el correo o el uuid). El paso 0 lista los usuarios.
 --   · Para que la prueba diga algo, conviene que el usuario tenga datos: proyectos, partes, pedidos o contactos.
@@ -22,7 +22,8 @@ select set_config('prueba.proyectos', (select count(*)::text from proyectos), tr
 select set_config('prueba.un_proyecto', coalesce((select id::text from proyectos order by creado_en desc limit 1), ''), true);
 select set_config('request.jwt.claims', json_build_object('sub', current_setting('prueba.usuario'), 'role', 'authenticated')::text, true);
 set local role authenticated;
-select prueba, resultado, case when ok then '✅' else '❌ AGUJERO' end as ok from (values
+do $$ declare fallas text; begin
+select string_agg(prueba || ' → ' || coalesce(resultado, 'vacío'), ' | ') into fallas from (values
   ('Quién soy: rol admin', ia_quien_soy()->>'rol', ia_quien_soy()->>'rol' = 'admin'),
   ('Ve todos los proyectos', (ia_buscar_proyectos(p_limite => 100)->>'total') || ' de ' || current_setting('prueba.proyectos'),
      (ia_buscar_proyectos(p_limite => 100)->>'total') = current_setting('prueba.proyectos')),
@@ -32,7 +33,9 @@ select prueba, resultado, case when ok then '✅' else '❌ AGUJERO' end as ok f
   ('Las otras funciones responden', 'partes, desvíos, pedidos, faltantes, CRM',
      ia_partes_diarios() ? 'partes' and ia_desvios_materiales() ? 'proyectos' and ia_pedidos_proveedores() ? 'pedidos'
      and ia_faltantes_y_consultas() ? 'lista' and ia_embudo_ventas() ? 'hoy')
-) as t(prueba, resultado, ok);
+) as t(prueba, resultado, ok) where ok is not true;
+if fallas is not null then raise exception '❌ AGUJERO (usuario con rol %): %', ia_quien_soy()->>'rol', fallas; end if;
+end $$;
 rollback;
 
 
@@ -48,7 +51,8 @@ do $$ begin
   perform ia_costeo_proyecto(current_setting('prueba.un_proyecto'));
   raise exception '❌ AGUJERO: el líder pudo ver el costeo';
 exception when insufficient_privilege then null; end $$;
-select prueba, resultado, case when ok then '✅' else '❌ AGUJERO' end as ok from (values
+do $$ declare fallas text; begin
+select string_agg(prueba || ' → ' || coalesce(resultado, 'vacío'), ' | ') into fallas from (values
   ('Quién soy: rol lider', ia_quien_soy()->>'rol', ia_quien_soy()->>'rol' = 'lider'),
   ('Ve todos los proyectos', (ia_buscar_proyectos(p_limite => 100)->>'total') || ' de ' || current_setting('prueba.proyectos'),
      (ia_buscar_proyectos(p_limite => 100)->>'total') = current_setting('prueba.proyectos')),
@@ -56,7 +60,9 @@ select prueba, resultado, case when ok then '✅' else '❌ AGUJERO' end as ok f
      concat(ia_buscar_proyectos(p_limite => 100), ia_ver_proyecto(current_setting('prueba.un_proyecto')), ia_desvios_materiales(),
             ia_resumen_operativo())::text !~* 'valor_venta|usd'),
   ('Costeo da 42501', 'probado arriba', true)
-) as t(prueba, resultado, ok);
+) as t(prueba, resultado, ok) where ok is not true;
+if fallas is not null then raise exception '❌ AGUJERO (usuario con rol %): %', ia_quien_soy()->>'rol', fallas; end if;
+end $$;
 rollback;
 
 
@@ -76,7 +82,8 @@ do $$ begin
   perform ia_costeo_proyecto('x');
   raise exception '❌ AGUJERO: el supervisor pudo ver el costeo';
 exception when insufficient_privilege then null; end $$;
-select prueba, resultado, case when ok then '✅' else '❌ AGUJERO' end as ok from (values
+do $$ declare fallas text; begin
+select string_agg(prueba || ' → ' || coalesce(resultado, 'vacío'), ' | ') into fallas from (values
   ('Quién soy: rol supervisor', ia_quien_soy()->>'rol', ia_quien_soy()->>'rol' = 'supervisor'),
   ('Ve solo sus proyectos', (ia_buscar_proyectos(p_limite => 100)->>'total') || ' (asignados: ' || current_setting('prueba.suyos') || ')',
      (ia_buscar_proyectos(p_limite => 100)->>'total') = current_setting('prueba.suyos')),
@@ -92,7 +99,9 @@ select prueba, resultado, case when ok then '✅' else '❌ AGUJERO' end as ok f
        !~* 'valor_venta|usd|costo|presupuesto_de_obra'),
   ('No ve el CRM', ia_embudo_ventas()->>'mensaje', ia_embudo_ventas() ? 'mensaje'),
   ('Costeo da 42501', 'probado arriba', true)
-) as t(prueba, resultado, ok);
+) as t(prueba, resultado, ok) where ok is not true;
+if fallas is not null then raise exception '❌ AGUJERO (usuario con rol %): %', ia_quien_soy()->>'rol', fallas; end if;
+end $$;
 rollback;
 
 
@@ -109,7 +118,8 @@ do $$ begin
   perform ia_costeo_proyecto('x');
   raise exception '❌ AGUJERO: el vendedor pudo ver el costeo';
 exception when insufficient_privilege then null; end $$;
-select prueba, resultado, case when ok then '✅' else '❌ AGUJERO' end as ok from (values
+do $$ declare fallas text; begin
+select string_agg(prueba || ' → ' || coalesce(resultado, 'vacío'), ' | ') into fallas from (values
   ('Quién soy: rol ventas', ia_quien_soy()->>'rol', ia_quien_soy()->>'rol' = 'ventas'),
   ('Ve solo sus proyectos', (ia_buscar_proyectos(p_limite => 100)->>'total') || ' (suyos: ' || current_setting('prueba.suyos') || ')',
      (ia_buscar_proyectos(p_limite => 100)->>'total') = current_setting('prueba.suyos')),
@@ -120,7 +130,9 @@ select prueba, resultado, case when ok then '✅' else '❌ AGUJERO' end as ok f
      concat(ia_buscar_proyectos(p_limite => 100), ia_desvios_materiales(), ia_resumen_operativo(), ia_embudo_ventas())::text
        !~* 'costo|margen|desvio_usd|presupuesto_de_obra'),
   ('Costeo da 42501', 'probado arriba', true)
-) as t(prueba, resultado, ok);
+) as t(prueba, resultado, ok) where ok is not true;
+if fallas is not null then raise exception '❌ AGUJERO (usuario con rol %): %', ia_quien_soy()->>'rol', fallas; end if;
+end $$;
 rollback;
 
 
@@ -138,7 +150,8 @@ do $$ begin
   perform ia_costeo_proyecto('x');
   raise exception '❌ AGUJERO: la carpintería pudo ver el costeo';
 exception when insufficient_privilege then null; end $$;
-select prueba, resultado, case when ok then '✅' else '❌ AGUJERO' end as ok from (values
+do $$ declare fallas text; begin
+select string_agg(prueba || ' → ' || coalesce(resultado, 'vacío'), ' | ') into fallas from (values
   ('Quién soy: rol de taller', ia_quien_soy()->>'rol', ia_quien_soy()->>'rol' in ('carp_aluminio','carp_madera','tecnico_aires')),
   ('Ve solo sus pedidos', (ia_pedidos_proveedores()->>'total') || ' (suyos abiertos: ' || current_setting('prueba.pedidos') || ')',
      (ia_pedidos_proveedores()->>'total') = current_setting('prueba.pedidos')
@@ -152,13 +165,23 @@ select prueba, resultado, case when ok then '✅' else '❌ AGUJERO' end as ok f
      (ia_partes_diarios(p_desde => '2000-01-01')->>'total') = '0' and (ia_faltantes_y_consultas(p_solo_abiertos => false)->>'total') = '0'
      and ia_embudo_ventas() ? 'mensaje'),
   ('Costeo da 42501', 'probado arriba', true)
-) as t(prueba, resultado, ok);
+) as t(prueba, resultado, ok) where ok is not true;
+if fallas is not null then raise exception '❌ AGUJERO (usuario con rol %): %', ia_quien_soy()->>'rol', fallas; end if;
+end $$;
 rollback;
 
 
 -- ══════════════ PASO 6: SIN SESIÓN (anon) ══════════════
--- Tiene que fallar con "permission denied for function ia_quien_soy". Si devuelve algo, es un agujero.
+-- Alguien sin sesión no puede usar las funciones.
 begin;
 set local role anon;
-select ia_quien_soy();
+do $$ begin
+  perform ia_quien_soy();
+  raise exception '❌ AGUJERO: alguien sin sesión pudo usar el asistente';
+exception when insufficient_privilege then null; end $$;
 rollback;
+
+
+-- ══════════════ RESULTADO ══════════════
+-- Si llegó hasta acá sin ningún error, pasaron todas las pruebas.
+select '✅ Pasaron todas las pruebas de permisos: admin, líder, supervisor, vendedor, carpintería y sin sesión' as resultado;
