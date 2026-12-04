@@ -12,7 +12,7 @@
     key: 'sb_publishable_DhhrqEFKTDXqPs9FWuGMWA_uU-gJqLz',
   };
   const PRUEBA = {
-    url: '', // https://<referencia del proyecto Boxtainer prueba>.supabase.co
+    url: 'https://rohbckpllymngdobdtjc.supabase.co', // Boxtainer prueba
     key: 'sb_publishable_iSdoXSavUNmTlv4gRMkSmA_QBXTeqAZ', // Boxtainer prueba (Project Settings → API Keys)
   };
   // Direcciones que usan la base REAL. Si algún día la app tiene dominio propio, agregarlo acá.
