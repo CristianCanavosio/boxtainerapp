@@ -63,7 +63,7 @@ Supabase → Authentication → URL Configuration de la base de prueba: en **Red
 ## Bitácora
 
 Una fila por migración. Cada columna de base dice: **fecha · quién · resultado del verificador**.
-Lo anterior al 4/12 sale de lo que se fue registrando en el proyecto; donde dice "sin dato" no se anotó el verificador.
+Lo anterior al 4/12 sale de lo que se fue registrando en el proyecto. El 4/12 Cristian corrió el verificador en las dos bases: 51/51 ✅.
 
 | N° | Qué hace | PR | Base de prueba | Base real |
 | --- | --- | --- | --- | --- |
