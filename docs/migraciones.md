@@ -1,0 +1,120 @@
+# Migraciones: base de prueba, vistas previas y bitácora
+
+Desde el 4/12/2026 ninguna migración se corre primero en la base real. El camino es siempre el mismo:
+
+1. **PR con la migración.** El PR trae el archivo `supabase/migrations/00xx_….sql`, su fila nueva en
+   `tools/verificar-migraciones.sql` y su fila nueva en la bitácora de abajo (con las columnas de fechas vacías).
+2. **Base de prueba ("Boxtainer prueba").** Se corre la migración ahí, en el editor SQL de Supabase, y después
+   `tools/verificar-migraciones.sql`. Se anota la fila en la bitácora: fecha, quién, resultado del verificador.
+3. **Vista previa del PR.** Vercel arma una dirección propia para cada PR (aparece en el PR como "Preview").
+   Esa dirección usa la base de prueba (cartel violeta abajo: "BASE DE PRUEBA"). Se prueba la pantalla ahí.
+4. **Base real, el mismo día que se mergea.** Se corre la migración en la base real, se corre el verificador
+   y se anota en la bitácora. Recién ahí se mergea el PR.
+
+## Regla de equipo
+
+> **Un PR con migración se mergea el mismo día en que se corre la migración en la base real, no antes.**
+> Si se mergea sin correrla, la app publicada usa columnas o funciones que la base todavía no tiene.
+> Si se corre sin mergear, la base cambia y la app todavía no. Las dos cosas van juntas, el mismo día.
+
+Orden ese día: correr en la real → verificador ✅ → anotar en la bitácora → mergear el PR.
+
+## Qué base usa cada dirección
+
+`web/config.js` decide solo, por la dirección:
+
+| Dirección | Base |
+| --- | --- |
+| `boxtainerapp.vercel.app` (la app publicada) | Real |
+| Vista previa de un PR (`boxtainerapp-….vercel.app`), `localhost` o cualquier otra | Prueba (cartel violeta) |
+
+Si `config.js` todavía no tiene la dirección y la clave de la base de prueba, las vistas previas usan la real y muestran
+un cartel rojo que lo avisa. Si algún día la app tiene dominio propio, hay que agregarlo en `DIRECCIONES_REALES`
+de `web/config.js`; si no, ese dominio usaría la base de prueba.
+
+En la base de prueba los avisos al celular y los correos no salen (no tiene cargadas las claves de Resend ni de Web Push).
+
+## Cargar la base de prueba desde cero
+
+`tools/armar-base-prueba.sh` arma los archivos en `base-prueba/`. Se pegan **en el proyecto Boxtainer prueba**
+(nunca en el real), en el editor SQL, uno por vez y en este orden:
+
+| Paso | Archivo | Qué hace |
+| --- | --- | --- |
+| 1a | `1a_migraciones_0001_a_0018.sql` | Esquema, permisos y lo de noviembre |
+| 1b | `1b_migraciones_0019_a_0027.sql` | Company, CRM, cotizador |
+| 1c | `1c_migraciones_0028_a_0033.sql` | Cotizador al instante, aprobación del admin |
+| 2 | `2_usuarios_y_catalogo.sql` | Un usuario por rol (contraseña `Prueba2026!`, correos `@example.com`) y el catálogo del cotizador |
+| 3 | `3_migraciones_0034_a_00xx.sql` | El resto de las migraciones |
+| 4 | `4_datos_inventados.sql` | Clientes, oportunidades del CRM y 3 proyectos inventados (uno por etapa) |
+| 5 | `5_verificar.sql` | El verificador: todas deben decir ✅ corrida |
+
+El paso 2 va entre la 0033 y la 0034 porque la 0034 necesita insumos cargados. El paso 2 se niega a correr si ve
+proyectos viejos sin usuarios de prueba (señal de que es la base real). El paso 4 se puede volver a correr para
+volver al punto de partida: borra y recarga solo lo que tiene "(prueba)" en el cliente.
+
+Usuarios de prueba: `admin@`, `lider@`, `supervisor@`, `company@` (Supervisor Company, Utilbox), `ventas@`, `ventas2@`,
+`liderventas@`, `arquitectura@`, `aluminio@`, `madera@`, `aires@`, `lectura@` (todos `@example.com`).
+
+Supabase → Authentication → URL Configuration de la base de prueba: en **Redirect URLs** agregar
+`https://boxtainerapp-*.vercel.app/**` (las vistas previas) y `http://localhost:*/**`. **Site URL** puede quedar en
+`http://localhost:3000`: así ningún correo de la base de prueba manda a la app real.
+
+## Bitácora
+
+Una fila por migración. Cada columna de base dice: **fecha · quién · resultado del verificador**.
+Lo anterior al 4/12 sale de lo que se fue registrando en el proyecto; donde dice "sin dato" no se anotó el verificador.
+
+| N° | Qué hace | PR | Base de prueba | Base real |
+| --- | --- | --- | --- | --- |
+| 0001 | esquema y permisos |  | | 19/11/2026 · Cristian · ✅ (verificador) |
+| 0002 | tiempo real y ajustes |  | | 19/11/2026 · Cristian · ✅ (verificador) |
+| 0003 | croquis de ventas |  | | 19/11/2026 · Cristian · ✅ (verificador) |
+| 0004 | costeo solo admin |  | | 19/11/2026 · Cristian · ✅ (verificador) |
+| 0005 | precios de proveedores |  | | 19/11/2026 · Cristian · ✅ (verificador) |
+| 0006 | cambios en nota confirmada |  | | 19/11/2026 · Cristian · ✅ (verificador) |
+| 0007 | materiales por proyecto |  | | 19/11/2026 · Cristian · ✅ (verificador) |
+| 0008 | plata solo admin |  | | 19/11/2026 · Cristian · ✅ (verificador) |
+| 0009 | pedidos a carpinterias | #9 | | 19/11/2026 · Cristian · ✅ (verificador) |
+| 0010 | cerrar aviso de cambio |  | | 19/11/2026 · Cristian · ✅ (verificador) |
+| 0011 | empresas | #15 | | 19/11/2026 · Cristian · ✅ (verificador) |
+| 0012 | arquitectura opcional | #16 | | 19/11/2026 · Cristian · ✅ (verificador) |
+| 0013 | parte diario y pintura | #16 | | 19/11/2026 · Cristian · ✅ (verificador) |
+| 0014 | buzon de sugerencias | #18 | | 19/11/2026 · Cristian · ✅ (verificador) |
+| 0015 | recursos | #19 | | 19/11/2026 · Cristian · ✅ (verificador) |
+| 0016 | fotos del parte diario | #26 | | 19/11/2026 · Cristian · ✅ (verificador) |
+| 0017 | pedidos de aires | #29 | | 19/11/2026 · Cristian · ✅ (verificador) |
+| 0018 | avisos al celular |  | | 19/11/2026 · Cristian · ✅ (verificador) |
+| 0019 | company y ordenes de trabajo | #35 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
+| 0020 | metas de indicadores | #42 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
+| 0021 | posiciones en planta | #43 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
+| 0022 | limitaciones de aberturas | #45 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
+| 0023 | supervisor y arquitectura solo lo suyo | #46 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
+| 0024 | crm de ventas | #47 | | 25/11/2026 · Cristian · sin dato |
+| 0025 | cotizador de ventas | #49 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
+| 0026 | revision cotizador | #50 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
+| 0027 | presupuesto en la nota | #52 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
+| 0028 | insumos al instante | #53 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
+| 0029 | mano de obra por m2 | #54 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
+| 0030 | instalacion electrica por m2 | #55 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
+| 0031 | ventanas por m2 | #56 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
+| 0032 | sin costos de armado | #57 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
+| 0033 | aprobacion del admin | #58 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
+| 0034 | melamina unificada | #59 / #69 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
+| 0035 | numero de proyecto company | #62 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
+| 0036 | horas extras | #63 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
+| 0037 | nota por correo | #64 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
+| 0038 | cotizador lo minimo | #66 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
+| 0039 | revision aprobaciones | #67 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
+| 0040 | lavamatic ducha higienica | #68 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
+| 0041 | pulido cotizador | #70 | | 30/11/2026 · Cristian · sin dato |
+| 0042 | pintura por m2 | #71 | | 30/11/2026 · Cristian · sin dato |
+| 0043 | puerta sin bastidor | #75 | | ❓ sin registro: correr el verificador |
+| 0044 | mano de obra 45 m2 | #76 | | ❓ sin registro: correr el verificador |
+| 0045 | mano de obra 80 m2 | #77 | | ❓ sin registro: correr el verificador |
+| 0046 | contenedores sin insumo | #80 | | ❓ sin registro: correr el verificador |
+| 0047 | qr del proyecto | #83 | | ❓ sin registro: correr el verificador |
+| 0048 | mano de obra solo m2 | #84 | | ❓ sin registro: correr el verificador |
+| 0049 | company desde la nota | #90 | | ❓ sin registro: correr el verificador |
+| 0050 | techo humedos con precio | #95 | | ❓ sin registro: correr el verificador |
+| 0051 | ventana company | #96 | | ❓ sin registro: correr el verificador |

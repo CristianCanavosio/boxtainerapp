@@ -1,8 +1,17 @@
 -- Verificar qué migraciones ya están corridas en Supabase.
 -- Pegar todo en Supabase → SQL Editor → Run. Solo lee, no cambia nada.
 -- Cada fila dice "✅ corrida" o "❌ FALTA". Las que falten se corren en orden desde supabase/migrations del repo.
+-- Cada migración nueva agrega su fila acá, en el mismo PR (ver docs/migraciones.md).
 select m.migracion, case when m.ok then '✅ corrida' else '❌ FALTA' end as estado, m.para_que
 from (values
+  ('0001', to_regclass('public.proyectos') is not null and to_regclass('public.perfiles') is not null, 'Esquema inicial y permisos por rol'),
+  ('0002', exists(select 1 from information_schema.columns where table_schema='public' and table_name='perfiles' and column_name='email'), 'Correo en perfiles y actualización en vivo'),
+  ('0003', exists(select 1 from pg_policies where schemaname='storage' and policyname='planos_arch_subir'), 'Ventas sube el croquis del cliente'),
+  ('0004', to_regclass('public.costeos') is not null and to_regclass('public.lista_costos') is not null, 'Costeo solo para el administrador'),
+  ('0005', to_regclass('public.precios_proveedor') is not null, 'Precios de proveedores'),
+  ('0006', to_regclass('public.nota_versiones') is not null, 'Cambios en la nota confirmada (historial)'),
+  ('0007', to_regclass('public.materiales_proyecto') is not null, 'Materiales por proyecto'),
+  ('0008', exists(select 1 from pg_policies where schemaname='public' and policyname='costos_admin_ver'), 'Plata solo para el administrador'),
   ('0009', to_regclass('public.pedidos_carpinteria') is not null, 'Pedidos a carpinterías'),
   ('0010', coalesce((select pg_get_functiondef('public.reconfirmar_nota(uuid)'::regprocedure) like '%Cambio en la nota de pedido%'), false), 'Cerrar aviso de cambio al reconfirmar'),
   ('0011', exists(select 1 from information_schema.columns where table_schema='public' and table_name='proyectos' and column_name='empresa'), 'Empresas (sin esto no se guardan notas nuevas con empresa)'),
@@ -41,6 +50,12 @@ from (values
   ('0043', not exists(select 1 from cot_equivalencias e, jsonb_array_elements(e.composicion) c join cot_insumos i on i.codigo = c->>'insumo' where e.clave ~* '^puerta exterior' and i.nombre ~* 'bastidor'), 'Puerta exterior sin bastidor'),
   ('0044', exists(select 1 from cot_insumos where codigo='INS-MO-M2'), 'Mano de obra USD 45 por m² (incluye la eléctrica)'),
   ('0045', exists(select 1 from cot_insumos where codigo='INS-MO-M2' and costo_usd = 80), 'Mano de obra USD 80 por m² (todo el taller)'),
-  ('0046', exists(select 1 from cot_insumos where lower(nombre)='contenedor 20 dv ot'), 'Contenedor 40 HC (INS-095), open top y reefers con insumo (cargar precio)')
+  ('0046', exists(select 1 from cot_insumos where lower(nombre)='contenedor 20 dv ot'), 'Contenedor 40 HC (INS-095), open top y reefers con insumo (cargar precio)'),
+  ('0047', exists(select 1 from information_schema.columns where table_schema='public' and table_name='proyectos' and column_name='qr_token'), 'QR del proyecto para la planta'),
+  ('0048', coalesce((select pg_get_functiondef(f) like '%-- 0048%' from to_regprocedure('public._cot_calc_nota(jsonb,text,text,integer)') f where f is not null), false), 'Mano de obra: solo m² × USD 80'),
+  ('0049', to_regclass('respaldo_0049.recetas_company') is not null, 'Company se costea desde la nota'),
+  ('0050', not exists(select 1 from cot_equivalencias e where e.clave ~ '^Revestimiento (?!de techo ).+ \(baño/cocina\)$' and jsonb_array_length(e.composicion) > 0
+             and not exists(select 1 from cot_equivalencias t where t.clave = 'Revestimiento de techo ' || lower(substring(e.clave from '^Revestimiento (.+) \(baño/cocina\)$')) || ' (baño/cocina)')), 'Techo de baño/cocina con el precio de la pared'),
+  ('0051', coalesce((select pg_get_functiondef(f) like '%-- 0051%' from to_regprocedure('public._cot_calc_nota(jsonb,text,text,integer)') f where f is not null), false), 'Ventana Company por unidad')
 ) as m(migracion, ok, para_que)
 order by 1;
