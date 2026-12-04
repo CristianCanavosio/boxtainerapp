@@ -142,6 +142,7 @@ function maeInsumosHTML(){
   const l=Object.values(mae.ins), f=normTxt(mae.busca);
   // los desactivados (lo que se sacó del maestro) quedan escondidos; se pueden ver para volver a activarlos
   const inact=l.filter(x=>!x.activo).length;
+  const borrables=l.filter(x=>!x.activo&&!maeUsoIns(x.codigo).length).map(x=>x.codigo);
   const sin=l.filter(x=>x.costo==null&&x.activo).length;
   const vis=l.filter(x=>(mae.verInact||x.activo)&&(!mae.soloSin||!sin||x.costo==null)&&(!f||normTxt(x.nombre+' '+x.codigo+' '+(x.rubro||'')+' '+maeGrupoTit(maeGrupo(x))).includes(f)))
     .map(x=>({...x,_g:maeGrupo(x)}))
@@ -152,7 +153,7 @@ function maeInsumosHTML(){
   const unidades=[...new Set(['UN','M2','ML','KG','LT','PLACA','GL',...l.map(x=>x.unidad).filter(Boolean)])].sort();
   return `<div class="card" style="font-size:13px">
       <b>Maestro de insumos</b>: el costo de cada insumo en USD (el precio en pesos sale del tipo de cambio de Parámetros). De acá salen el precio del cotizador de ventas y el costeo de los proyectos. <b>Solo vos ves los costos.</b>
-      <div style="margin-top:6px;color:var(--gris-m);font-size:12px">${l.length-inact} insumos${inact?` · <a href="#" onclick="mae.verInact=!mae.verInact;renderMaestro();return false">${mae.verInact?'esconder':'ver'} ${inact} desactivado${inact>1?'s':''}</a>`:''}${ult?` · última actualización ${crmFecha(ult.slice(0,10))}`:''}${sin?` · <a href="#" style="color:var(--rojo);font-weight:700" onclick="mae.soloSin=!mae.soloSin;renderMaestro();return false">${mae.soloSin?'ver todos':sin+' sin costo'}</a>`:''}${tc?` · dólar a $ ${crmNum(tc)}`:''}</div>
+      <div style="margin-top:6px;color:var(--gris-m);font-size:12px">${l.length-inact} insumos${inact?` · <a href="#" onclick="mae.verInact=!mae.verInact;renderMaestro();return false">${mae.verInact?'esconder':'ver'} ${inact} desactivado${inact>1?'s':''}</a>${borrables.length?` · <a href="#" style="color:var(--rojo)" onclick="maeBorrarIns(${esc(JSON.stringify(borrables))});return false">🗑 borrar ${borrables.length>1?'los '+borrables.length+' desactivados':'el desactivado'}${borrables.length<inact?(borrables.length>1?' que no se usan':' que no se usa'):''}</a>`:''}`:''}${ult?` · última actualización ${crmFecha(ult.slice(0,10))}`:''}${sin?` · <a href="#" style="color:var(--rojo);font-weight:700" onclick="mae.soloSin=!mae.soloSin;renderMaestro();return false">${mae.soloSin?'ver todos':sin+' sin costo'}</a>`:''}${tc?` · dólar a $ ${crmNum(tc)}`:''}</div>
       <div class="flex-btns" style="margin-top:8px;flex-wrap:wrap">
         <label class="btn btn-nar btn-sm" style="cursor:pointer">📥 Importar planilla del cotizador<input type="file" accept=".xlsx,.xls,.ods" style="display:none" onchange="maeLeerPlanilla(this)"></label>
         <button class="btn btn-sec btn-sm" onclick="maeBajarPlanilla()">⬇️ Bajar el maestro en Excel</button></div>
@@ -165,7 +166,8 @@ function maeInsumosHTML(){
     <div class="card cst-lista"><div class="cst-li mae-enc"><div>Insumo</div><div class="mae-cols"><span class="mae-uni">Unidad</span><span>USD</span><span class="mae-ars">Pesos</span></div></div>${vis.map((x,i)=>`${i===0||vis[i-1]._g!==x._g?`<div class="cst-li" style="display:block;background:var(--gris-l,#f3f4f6);font-weight:800;font-size:13px">${maeGrupoTit(x._g)} <small style="display:inline;font-weight:600;color:var(--gris-m)">· ${cuantos[x._g]}</small></div>`:''}<div class="cst-li ${x.costo==null?'sinp':''}" style="${x.activo?'':'opacity:.5'}">
       <div style="min-width:0"><b>${esc(x.nombre)}</b><small>${esc(x.codigo)} · ${esc(x.rubro||'Sin rubro')}${x.fuente&&x.fuente!=='planilla'?' · '+esc(x.fuente==='flexxus'?'Flexxus':'a mano'):''}</small>
         <label style="font-size:12px;color:var(--gris-m);display:flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" ${x.para_vendedor?'checked':''} onchange="maeSetIns('${esc(x.codigo)}',{para_vendedor:this.checked})"> el vendedor lo puede agregar como adicional</label>
-        ${x.activo?'':`<label style="font-size:12px;color:var(--gris-m);display:flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" onchange="maeSetIns('${esc(x.codigo)}',{activo:this.checked})"> desactivado: tildalo para volver a usarlo</label>`}</div>
+        ${x.activo?'':`<label style="font-size:12px;color:var(--gris-m);display:flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" onchange="maeSetIns('${esc(x.codigo)}',{activo:this.checked})"> desactivado: tildalo para volver a usarlo</label>
+          ${maeUsoIns(x.codigo).length?`<small>No se puede borrar: lo usa ${maeUsoIns(x.codigo).map(esc).join(', ')} (Ítems de proyectos)</small>`:`<button class="btn btn-sec btn-sm" style="margin-top:4px" onclick="maeBorrarIns(['${esc(x.codigo)}'])">🗑 Borrar</button>`}`}</div>
       <div class="mae-cols">
         <input class="mae-uni" list="mi-unidades" placeholder="UN" value="${esc(x.unidad||'')}" onchange="maeUnidad('${esc(x.codigo)}',this.value)" aria-label="Unidad de medida de ${esc(x.nombre)}">
         <input type="number" step="0.01" min="0" placeholder="USD" value="${x.costo??''}" onchange="maeCosto('${esc(x.codigo)}',this.value)" aria-label="Costo USD de ${esc(x.nombre)}">
@@ -181,6 +183,26 @@ function maeInsumosHTML(){
         <datalist id="mi-items">${maeClavesProyectos().map(x=>`<option value="${esc(x.clave)}">`).join('')}</datalist>
         <div style="font-size:12px;color:var(--gris-m);margin-top:4px">Si lo elegís, el costo de ese ítem pasa a incluir este insumo. Si lo vas a usar en una receta de obra con el mismo nombre, no hace falta. Los presupuestos abiertos se recalculan al instante.</div></div>
       <button class="btn btn-nar btn-sm" onclick="maeNuevoIns()">+ Agregar</button></details>`;
+}
+// Pedido de Cristian 4/12: los insumos desactivados se pueden borrar del todo (ocupan lugar y confunden).
+// Solo los desactivados, y no los que usa algún ítem de proyectos (ese ítem quedaría sin costo).
+// Sus líneas en las recetas del cotizador se borran solas (on delete cascade); si la planilla vuelve a traer
+// el mismo código, se crea de nuevo al importarla.
+function maeUsoIns(cod){return Object.keys(mae.eq).filter(k=>(mae.eq[k]||[]).some(c=>c.insumo===cod));}
+async function maeBorrarIns(cods){
+  cods=cods.filter(c=>mae.ins[c]&&!mae.ins[c].activo&&!maeUsoIns(c).length);
+  if(!cods.length) return;
+  const txt=cods.length===1?`¿Borrar "${mae.ins[cods[0]].nombre}" (${cods[0]})? No se puede deshacer.`
+    :`¿Borrar ${cods.length} insumos desactivados? No se puede deshacer.`;
+  if(!await confirmar(txt+' Los presupuestos y proyectos no cambian: ya no lo usaban.')) return;
+  try{const r=chk(await sb.from('cot_insumos').delete().in('codigo',cods).eq('activo',false).select('codigo'));
+    cods=(r.data||[]).map(x=>x.codigo);
+    if(!cods.length){toast('⚠️ No se borró nada: recargá la pantalla y probá de nuevo');return;}
+    cods.forEach(c=>delete mae.ins[c]); mae.rec=mae.rec.filter(r=>!cods.includes(r.insumo));
+    if(!Object.values(mae.ins).some(x=>!x.activo)) mae.verInact=false;
+    if(typeof cot!=='undefined') cot.cat=null;
+    toast(`✅ ${cods.length>1?cods.length+' insumos borrados':'Insumo borrado'}`); renderMaestro();}
+  catch(e){toast(msgError(e));}
 }
 async function maeSetIns(cod,cambios){
   try{chk(await sb.from('cot_insumos').update(cambios).eq('codigo',cod)); Object.assign(mae.ins[cod],cambios); toast('✅ Guardado'); return true;}
