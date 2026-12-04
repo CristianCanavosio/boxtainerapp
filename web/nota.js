@@ -1147,7 +1147,10 @@ function lineasCosteo(){
   const m2Pint=cara*((d.pExt===SIN_PINT?0:1)+((d.pInt&&d.pInt!=='Sin pintura')?1:0));
   // el costo va por m² (pedido de Cristian 30/11): "Pintura por m²". Los tachos siguen para el taller, con costo 0.
   if(!esSolo(d.prod)||d.pExt||d.pExtP){add(PINT_M2_ITEM,'mat','m²',m2Pint,'',d.pExtP);add('Pintura','mat',PINT_UNI,m2Pint/PINT_M2,'',d.pExtP)}
-  if(d.revExt&&d.revExt!=='Sin revestimiento')add('Revestimiento exterior · '+d.revExt,'mat','m²',cara);
+  // Company: el techo exterior es de chapa trapezoidal (la garita, pintado), así que el revestimiento exterior
+  // no lo cubre: se descuenta el techo (largo × ancho) de la cara (Cristian 4/12).
+  const compExt=/Company$/.test(d.prod||'');
+  if(d.revExt&&d.revExt!=='Sin revestimiento')add('Revestimiento exterior · '+d.revExt,'mat','m²',compExt?Math.max(cara-techo,0):cara);
   // aislación de paredes y techo en los módulos armados
   if(esModulo(d.prod))add('Aislación térmica','mat','m²',paredes+techo);
   if(d.piso)add('Piso · '+d.piso,'mat','m²',piso);
