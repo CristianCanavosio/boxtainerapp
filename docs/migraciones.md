@@ -67,54 +67,54 @@ Lo anterior al 4/12 sale de lo que se fue registrando en el proyecto. El 4/12 Cr
 
 | N° | Qué hace | PR | Base de prueba | Base real |
 | --- | --- | --- | --- | --- |
-| 0001 | esquema y permisos |  | | 19/11/2026 · Cristian · ✅ (verificador) |
-| 0002 | tiempo real y ajustes |  | | 19/11/2026 · Cristian · ✅ (verificador) |
-| 0003 | croquis de ventas |  | | 19/11/2026 · Cristian · ✅ (verificador) |
-| 0004 | costeo solo admin |  | | 19/11/2026 · Cristian · ✅ (verificador) |
-| 0005 | precios de proveedores |  | | 19/11/2026 · Cristian · ✅ (verificador) |
-| 0006 | cambios en nota confirmada |  | | 19/11/2026 · Cristian · ✅ (verificador) |
-| 0007 | materiales por proyecto |  | | 19/11/2026 · Cristian · ✅ (verificador) |
-| 0008 | plata solo admin |  | | 19/11/2026 · Cristian · ✅ (verificador) |
-| 0009 | pedidos a carpinterias | #9 | | 19/11/2026 · Cristian · ✅ (verificador) |
-| 0010 | cerrar aviso de cambio |  | | 19/11/2026 · Cristian · ✅ (verificador) |
-| 0011 | empresas | #15 | | 19/11/2026 · Cristian · ✅ (verificador) |
-| 0012 | arquitectura opcional | #16 | | 19/11/2026 · Cristian · ✅ (verificador) |
-| 0013 | parte diario y pintura | #16 | | 19/11/2026 · Cristian · ✅ (verificador) |
-| 0014 | buzon de sugerencias | #18 | | 19/11/2026 · Cristian · ✅ (verificador) |
-| 0015 | recursos | #19 | | 19/11/2026 · Cristian · ✅ (verificador) |
-| 0016 | fotos del parte diario | #26 | | 19/11/2026 · Cristian · ✅ (verificador) |
-| 0017 | pedidos de aires | #29 | | 19/11/2026 · Cristian · ✅ (verificador) |
-| 0018 | avisos al celular |  | | 19/11/2026 · Cristian · ✅ (verificador) |
-| 0019 | company y ordenes de trabajo | #35 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
-| 0020 | metas de indicadores | #42 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
-| 0021 | posiciones en planta | #43 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
-| 0022 | limitaciones de aberturas | #45 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
-| 0023 | supervisor y arquitectura solo lo suyo | #46 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
-| 0024 | crm de ventas | #47 | | 25/11/2026 · Cristian · sin dato |
-| 0025 | cotizador de ventas | #49 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
-| 0026 | revision cotizador | #50 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
-| 0027 | presupuesto en la nota | #52 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
-| 0028 | insumos al instante | #53 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
-| 0029 | mano de obra por m2 | #54 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
-| 0030 | instalacion electrica por m2 | #55 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
-| 0031 | ventanas por m2 | #56 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
-| 0032 | sin costos de armado | #57 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
-| 0033 | aprobacion del admin | #58 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
-| 0034 | melamina unificada | #59 / #69 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
-| 0035 | numero de proyecto company | #62 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
-| 0036 | horas extras | #63 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
-| 0037 | nota por correo | #64 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
-| 0038 | cotizador lo minimo | #66 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
-| 0039 | revision aprobaciones | #67 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
-| 0040 | lavamatic ducha higienica | #68 | | ≤ 28/11/2026 · Cristian · sin dato (dijo que corrió todas hasta la 0040) |
-| 0041 | pulido cotizador | #70 | | 30/11/2026 · Cristian · sin dato |
-| 0042 | pintura por m2 | #71 | | 30/11/2026 · Cristian · sin dato |
-| 0043 | puerta sin bastidor | #75 | | ❓ sin registro: correr el verificador |
-| 0044 | mano de obra 45 m2 | #76 | | ❓ sin registro: correr el verificador |
-| 0045 | mano de obra 80 m2 | #77 | | ❓ sin registro: correr el verificador |
-| 0046 | contenedores sin insumo | #80 | | ❓ sin registro: correr el verificador |
-| 0047 | qr del proyecto | #83 | | ❓ sin registro: correr el verificador |
-| 0048 | mano de obra solo m2 | #84 | | ❓ sin registro: correr el verificador |
-| 0049 | company desde la nota | #90 | | ❓ sin registro: correr el verificador |
-| 0050 | techo humedos con precio | #95 | | ❓ sin registro: correr el verificador |
-| 0051 | ventana company | #96 | | ❓ sin registro: correr el verificador |
+| 0001 | esquema y permisos |  | 4/12/2026 · Cristian · ✅ (carga desde cero) | 19/11/2026 · Cristian · ✅; verificador de nuevo 4/12 ✅ |
+| 0002 | tiempo real y ajustes |  | 4/12/2026 · Cristian · ✅ (carga desde cero) | 19/11/2026 · Cristian · ✅; verificador de nuevo 4/12 ✅ |
+| 0003 | croquis de ventas |  | 4/12/2026 · Cristian · ✅ (carga desde cero) | 19/11/2026 · Cristian · ✅; verificador de nuevo 4/12 ✅ |
+| 0004 | costeo solo admin |  | 4/12/2026 · Cristian · ✅ (carga desde cero) | 19/11/2026 · Cristian · ✅; verificador de nuevo 4/12 ✅ |
+| 0005 | precios de proveedores |  | 4/12/2026 · Cristian · ✅ (carga desde cero) | 19/11/2026 · Cristian · ✅; verificador de nuevo 4/12 ✅ |
+| 0006 | cambios en nota confirmada |  | 4/12/2026 · Cristian · ✅ (carga desde cero) | 19/11/2026 · Cristian · ✅; verificador de nuevo 4/12 ✅ |
+| 0007 | materiales por proyecto |  | 4/12/2026 · Cristian · ✅ (carga desde cero) | 19/11/2026 · Cristian · ✅; verificador de nuevo 4/12 ✅ |
+| 0008 | plata solo admin |  | 4/12/2026 · Cristian · ✅ (carga desde cero) | 19/11/2026 · Cristian · ✅; verificador de nuevo 4/12 ✅ |
+| 0009 | pedidos a carpinterias | #9 | 4/12/2026 · Cristian · ✅ (carga desde cero) | 19/11/2026 · Cristian · ✅; verificador de nuevo 4/12 ✅ |
+| 0010 | cerrar aviso de cambio |  | 4/12/2026 · Cristian · ✅ (carga desde cero) | 19/11/2026 · Cristian · ✅; verificador de nuevo 4/12 ✅ |
+| 0011 | empresas | #15 | 4/12/2026 · Cristian · ✅ (carga desde cero) | 19/11/2026 · Cristian · ✅; verificador de nuevo 4/12 ✅ |
+| 0012 | arquitectura opcional | #16 | 4/12/2026 · Cristian · ✅ (carga desde cero) | 19/11/2026 · Cristian · ✅; verificador de nuevo 4/12 ✅ |
+| 0013 | parte diario y pintura | #16 | 4/12/2026 · Cristian · ✅ (carga desde cero) | 19/11/2026 · Cristian · ✅; verificador de nuevo 4/12 ✅ |
+| 0014 | buzon de sugerencias | #18 | 4/12/2026 · Cristian · ✅ (carga desde cero) | 19/11/2026 · Cristian · ✅; verificador de nuevo 4/12 ✅ |
+| 0015 | recursos | #19 | 4/12/2026 · Cristian · ✅ (carga desde cero) | 19/11/2026 · Cristian · ✅; verificador de nuevo 4/12 ✅ |
+| 0016 | fotos del parte diario | #26 | 4/12/2026 · Cristian · ✅ (carga desde cero) | 19/11/2026 · Cristian · ✅; verificador de nuevo 4/12 ✅ |
+| 0017 | pedidos de aires | #29 | 4/12/2026 · Cristian · ✅ (carga desde cero) | 19/11/2026 · Cristian · ✅; verificador de nuevo 4/12 ✅ |
+| 0018 | avisos al celular |  | 4/12/2026 · Cristian · ✅ (carga desde cero) | 19/11/2026 · Cristian · ✅; verificador de nuevo 4/12 ✅ |
+| 0019 | company y ordenes de trabajo | #35 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 28/11/2026 · Cristian · ✅ verificador 4/12 |
+| 0020 | metas de indicadores | #42 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 28/11/2026 · Cristian · ✅ verificador 4/12 |
+| 0021 | posiciones en planta | #43 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 28/11/2026 · Cristian · ✅ verificador 4/12 |
+| 0022 | limitaciones de aberturas | #45 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 28/11/2026 · Cristian · ✅ verificador 4/12 |
+| 0023 | supervisor y arquitectura solo lo suyo | #46 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 28/11/2026 · Cristian · ✅ verificador 4/12 |
+| 0024 | crm de ventas | #47 | 4/12/2026 · Cristian · ✅ (carga desde cero) | 25/11/2026 · Cristian · ✅ verificador 4/12 |
+| 0025 | cotizador de ventas | #49 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 28/11/2026 · Cristian · ✅ verificador 4/12 |
+| 0026 | revision cotizador | #50 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 28/11/2026 · Cristian · ✅ verificador 4/12 |
+| 0027 | presupuesto en la nota | #52 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 28/11/2026 · Cristian · ✅ verificador 4/12 |
+| 0028 | insumos al instante | #53 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 28/11/2026 · Cristian · ✅ verificador 4/12 |
+| 0029 | mano de obra por m2 | #54 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 28/11/2026 · Cristian · ✅ verificador 4/12 |
+| 0030 | instalacion electrica por m2 | #55 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 28/11/2026 · Cristian · ✅ verificador 4/12 |
+| 0031 | ventanas por m2 | #56 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 28/11/2026 · Cristian · ✅ verificador 4/12 |
+| 0032 | sin costos de armado | #57 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 28/11/2026 · Cristian · ✅ verificador 4/12 |
+| 0033 | aprobacion del admin | #58 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 28/11/2026 · Cristian · ✅ verificador 4/12 |
+| 0034 | melamina unificada | #59 / #69 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 28/11/2026 · Cristian · ✅ verificador 4/12 |
+| 0035 | numero de proyecto company | #62 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 28/11/2026 · Cristian · ✅ verificador 4/12 |
+| 0036 | horas extras | #63 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 28/11/2026 · Cristian · ✅ verificador 4/12 |
+| 0037 | nota por correo | #64 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 28/11/2026 · Cristian · ✅ verificador 4/12 |
+| 0038 | cotizador lo minimo | #66 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 28/11/2026 · Cristian · ✅ verificador 4/12 |
+| 0039 | revision aprobaciones | #67 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 28/11/2026 · Cristian · ✅ verificador 4/12 |
+| 0040 | lavamatic ducha higienica | #68 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 28/11/2026 · Cristian · ✅ verificador 4/12 |
+| 0041 | pulido cotizador | #70 | 4/12/2026 · Cristian · ✅ (carga desde cero) | 30/11/2026 · Cristian · ✅ verificador 4/12 |
+| 0042 | pintura por m2 | #71 | 4/12/2026 · Cristian · ✅ (carga desde cero) | 30/11/2026 · Cristian · ✅ verificador 4/12 |
+| 0043 | puerta sin bastidor | #75 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 4/12/2026 (fecha exacta sin registro) · Cristian · ✅ verificador 4/12 |
+| 0044 | mano de obra 45 m2 | #76 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 4/12/2026 (fecha exacta sin registro) · Cristian · ✅ verificador 4/12 |
+| 0045 | mano de obra 80 m2 | #77 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 4/12/2026 (fecha exacta sin registro) · Cristian · ✅ verificador 4/12 |
+| 0046 | contenedores sin insumo | #80 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 4/12/2026 (fecha exacta sin registro) · Cristian · ✅ verificador 4/12 |
+| 0047 | qr del proyecto | #83 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 4/12/2026 (fecha exacta sin registro) · Cristian · ✅ verificador 4/12 |
+| 0048 | mano de obra solo m2 | #84 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 4/12/2026 (fecha exacta sin registro) · Cristian · ✅ verificador 4/12 |
+| 0049 | company desde la nota | #90 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 4/12/2026 (fecha exacta sin registro) · Cristian · ✅ verificador 4/12 |
+| 0050 | techo humedos con precio | #95 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 4/12/2026 (fecha exacta sin registro) · Cristian · ✅ verificador 4/12 |
+| 0051 | ventana company | #96 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 4/12/2026 (fecha exacta sin registro) · Cristian · ✅ verificador 4/12 |
