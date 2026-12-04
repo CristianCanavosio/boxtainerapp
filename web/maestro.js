@@ -159,7 +159,7 @@ function maeInsumosHTML(){
       <div class="flex-btns" style="margin-top:8px;flex-wrap:wrap">
         <label class="btn btn-nar btn-sm" style="cursor:pointer">📥 Importar planilla del cotizador<input type="file" accept=".xlsx,.xls,.ods" style="display:none" onchange="maeLeerPlanilla(this)"></label>
         <button class="btn btn-sec btn-sm" onclick="maeBajarPlanilla()">⬇️ Bajar el maestro en Excel</button></div>
-      <div style="margin-top:6px;font-size:12px;color:var(--gris)">🗑 Los insumos sin tildar que no se usan para calcular precios (ninguna receta ni ítem de proyectos los usa) se pueden borrar. Los que se usan no muestran el botón.</div>
+      <div style="margin-top:6px;font-size:12px;color:var(--gris)"><b>Se usa en el cálculo</b>: si lo destildás, el insumo deja de sumar en las recetas y los presupuestos abiertos (queda escondido; lo ves con "ver desactivados"). <b>Ofrecer al vendedor como adicional</b>: solo decide si el vendedor lo puede sumar como extra en el cotizador; no cambia ningún cálculo. 🗑 Los que tienen algún tilde vacío y no usa ninguna receta ni ítem de proyectos se pueden borrar.</div>
       <div style="margin-top:6px;font-size:12px;color:var(--gris)">Se importa apenas la elegís y te muestra el resultado. La planilla lleva las hojas Insumos_Maestra, Tipologias_DB, Receta_Tipologias y Parametros (como "Cotizador Boxtainer.xlsx"). Cuando conectemos Flexxus, los costos van a llegar solos y esta importación queda como respaldo.</div></div>
     ${mae.imp?maeImpHTML():''}
     ${maeBanoHTML()}
@@ -168,9 +168,9 @@ function maeInsumosHTML(){
     <datalist id="mi-unidades">${unidades.map(u=>`<option value="${esc(u)}">`).join('')}</datalist>
     <div class="card cst-lista"><div class="cst-li mae-enc"><div>Insumo</div><div class="mae-cols"><span class="mae-uni">Unidad</span><span>USD</span><span class="mae-ars">Pesos</span></div></div>${vis.map((x,i)=>`${i===0||vis[i-1]._g!==x._g?`<div class="cst-li" style="display:block;background:var(--gris-l,#f3f4f6);font-weight:800;font-size:13px">${maeGrupoTit(x._g)} <small style="display:inline;font-weight:600;color:var(--gris-m)">· ${cuantos[x._g]}</small></div>`:''}<div class="cst-li ${x.costo==null?'sinp':''}" style="${x.activo?'':'opacity:.5'}">
       <div style="min-width:0"><b>${esc(x.nombre)}</b><small>${esc(x.codigo)} · ${esc(x.rubro||'Sin rubro')}${x.fuente&&x.fuente!=='planilla'?' · '+esc(x.fuente==='flexxus'?'Flexxus':'a mano'):''}</small>
-        <label style="font-size:12px;color:var(--gris-m);display:flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" ${x.para_vendedor?'checked':''} onchange="maeSetIns('${esc(x.codigo)}',{para_vendedor:this.checked})"> el vendedor lo puede agregar como adicional</label>
-        ${x.activo?'':`<label style="font-size:12px;color:var(--gris-m);display:flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" onchange="maeSetIns('${esc(x.codigo)}',{activo:this.checked})"> desactivado: tildalo para volver a usarlo</label>
-          `}${puedeBorrar(x)?`<button class="btn btn-sec btn-sm" style="margin-top:4px" onclick="maeBorrarIns(['${esc(x.codigo)}'])">🗑 Borrar</button>`:''}</div>
+        <label style="font-size:12px;color:var(--gris-m);display:flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" ${x.activo?'checked':''} onchange="maeActivo('${esc(x.codigo)}',this)"> Se usa en el cálculo${x.activo?'':' <b style="color:var(--rojo)">(desactivado: no suma en ningún precio)</b>'}</label>
+        <label style="font-size:12px;color:var(--gris-m);display:flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" ${x.para_vendedor?'checked':''} onchange="maeSetIns('${esc(x.codigo)}',{para_vendedor:this.checked})"> Ofrecer al vendedor como adicional</label>
+        ${puedeBorrar(x)?`<button class="btn btn-sec btn-sm" style="margin-top:4px" onclick="maeBorrarIns(['${esc(x.codigo)}'])">🗑 Borrar</button>`:''}</div>
       <div class="mae-cols">
         <input class="mae-uni" list="mi-unidades" placeholder="UN" value="${esc(x.unidad||'')}" onchange="maeUnidad('${esc(x.codigo)}',this.value)" aria-label="Unidad de medida de ${esc(x.nombre)}">
         <input type="number" step="0.01" min="0" placeholder="USD" value="${x.costo??''}" onchange="maeCosto('${esc(x.codigo)}',this.value)" aria-label="Costo USD de ${esc(x.nombre)}">
@@ -198,6 +198,15 @@ function maeUsos(){
   mae.rec.forEach(r=>add(r.insumo,'receta de '+tipNom(r.tipologia)));
   maeClavesProyectos().forEach(x=>{if(!(mae.eq[x.clave]||[]).length){const i=maeInsIgual(x.clave); if(i) add(i.codigo,'ítem "'+x.clave+'"');}});
   return u;
+}
+// "Se usa en el cálculo" (activo). Desactivar uno que usa una receta o un ítem cambia precios: se avisa antes.
+async function maeActivo(cod,el){
+  const x=mae.ins[cod]; if(!x) return;
+  if(!el.checked){
+    const u=maeUsos()[cod]||[];
+    if(u.length&&!await confirmar(`"${x.nombre}" se usa en ${u.slice(0,4).join(', ')}${u.length>4?'…':''}. Si lo desactivás, deja de sumar en esos precios y los presupuestos abiertos se recalculan.${u.some(t=>t.startsWith('ítem "')&&(mae.eq[t.slice(6,-1)]||[]).length)?' (En los ítems emparejados a mano en Ítems de proyectos se sigue usando: sacalo de ahí si querés que no sume.)':''} ¿Desactivarlo?`)){el.checked=true;return;}
+  }
+  if(await maeSetIns(cod,{activo:el.checked})){if(typeof cot!=='undefined') cot.cat=null; renderMaestro();}
 }
 async function maeBorrarIns(cods){
   const usos=maeUsos();
