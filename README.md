@@ -51,6 +51,8 @@ Correr en orden, una sola vez cada uno:
 
 Para ver cuáles ya están corridas, `tools/verificar-migraciones.sql` (solo lee, no cambia nada).
 
+**Migraciones nuevas:** primero en la base de prueba, después en la real el mismo día que se mergea el PR, y anotadas en la bitácora. Ver [docs/migraciones.md](docs/migraciones.md).
+
 ### 2. Publicar la app (Vercel, gratis)
 
 1. Entrar a vercel.com con la cuenta de GitHub → **Add New… → Project** → importar `boxtainerapp`.
