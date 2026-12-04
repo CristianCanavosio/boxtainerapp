@@ -118,3 +118,4 @@ Lo anterior al 4/12 sale de lo que se fue registrando en el proyecto. El 4/12 Cr
 | 0049 | company desde la nota | #90 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 4/12/2026 (fecha exacta sin registro) · Cristian · ✅ verificador 4/12 |
 | 0050 | techo humedos con precio | #95 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 4/12/2026 (fecha exacta sin registro) · Cristian · ✅ verificador 4/12 |
 | 0051 | ventana company | #96 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 4/12/2026 (fecha exacta sin registro) · Cristian · ✅ verificador 4/12 |
+| 0052 | asistente de IA (funciones ia_* de solo lectura) |  |  |  |

@@ -17,7 +17,7 @@ web/oauth/consent/  página donde el usuario inicia sesión y autoriza a Claude
 - `supabase/functions/asistente/herramientas.ts`: las 10 herramientas. No conoce las tablas: cada una llama a una función `ia_*` de la base.
 - `web/oauth/consent/index.html`: pantalla de autorización (usa `/config.js`, igual que la app).
 - `vercel.json`: agrega la ruta `/oauth/consent`.
-- Falta: `supabase/migrations/0028_asistente_ia.sql` con las funciones `ia_*` (ver "Contrato" abajo).
+- `supabase/migrations/0052_asistente_ia.sql`: las funciones `ia_*` (ver "Contrato" abajo) y la vista `ia_semaforo_pedidos`.
 
 ## Puesta en marcha
 
@@ -32,8 +32,8 @@ Supabase → **Authentication → OAuth Server**:
 
 El **Site URL** ya es la dirección de Vercel (paso 3 del README), así que la pantalla queda en `https://<app>.vercel.app/oauth/consent`.
 
-### 3. Correr la migración 0028
-En el SQL Editor, como las anteriores.
+### 3. Correr la migración 0052
+En el SQL Editor, primero en Boxtainer prueba y después en la real (ver docs/migraciones.md).
 
 ### 4. Publicar la función
 Con la CLI de Supabase (2.117 o más nueva), desde la raíz del repo:
