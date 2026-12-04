@@ -13,7 +13,7 @@
   };
   const PRUEBA = {
     url: '', // https://<referencia del proyecto Boxtainer prueba>.supabase.co
-    key: '', // sb_publishable_… del proyecto Boxtainer prueba (Project Settings → API Keys)
+    key: 'sb_publishable_iSdoXSavUNmTlv4gRMkSmA_QBXTeqAZ', // Boxtainer prueba (Project Settings → API Keys)
   };
   // Direcciones que usan la base REAL. Si algún día la app tiene dominio propio, agregarlo acá.
   const DIRECCIONES_REALES = ['boxtainerapp.vercel.app'];
