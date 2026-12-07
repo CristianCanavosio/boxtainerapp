@@ -4,6 +4,7 @@
 # Sin ese secreto no publica nada: solo avisa y termina.
 # La base real NO se toca desde acá. Para volver a publicar a mano: Actions → este flujo → Run workflow.
 name: Publicar asistente en Boxtainer prueba
+# (se publica también al subir cambios en este archivo)
 
 on:
   push:
