@@ -2,7 +2,7 @@
 # Corre cuando cambia la función en la rama feature/asistente-ia, o a mano desde Actions.
 # Necesita el secreto SUPABASE_ACCESS_TOKEN (GitHub → Settings → Secrets and variables → Actions).
 # Sin ese secreto no publica nada: solo avisa y termina.
-# La base real NO se toca desde acá.
+# La base real NO se toca desde acá. Para volver a publicar a mano: Actions → este flujo → Run workflow.
 name: Publicar asistente en Boxtainer prueba
 
 on:
