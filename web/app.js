@@ -873,7 +873,7 @@ function proyCard(p){
         <div class="proy-nombre">${esc(p.nombre)}</div>
         <div class="proy-cliente">👤 ${esc(p.cli)}${p.emp?` · 🏢 ${esc(p.emp)}`:''}</div>
       </div>
-      ${badgeEstado(p)}
+      ${esBorrador(p)?'<span class="badge b-amar">📝 Borrador</span>':badgeEstado(p)}
     </div>
     ${e==='ejecucion'?`<div style="margin-top:10px">
       <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--gris-m);margin-bottom:4px">
@@ -1006,9 +1006,9 @@ function renderDash(){
 // PROYECTOS
 // ════════════════════════════════════════════════
 // Filtros de Proyectos: cada rol ve solo los que le sirven, con cuántos hay en cada uno
-const FILTROS={todos:'Todos',ventas:'💼 Ventas',arquitectura:'📐 Arquitectura',asignacion:'🧭 Por asignar',
+const FILTROS={todos:'Todos',borradores:'📝 Borradores',ventas:'💼 Ventas',arquitectura:'📐 Arquitectura',asignacion:'🧭 Por asignar',
   'en-curso':'🔨 En curso',pausado:'⏸️ Pausados',desviado:'⚠️ Desviados',finalizado:'✅ Finalizados'};
-const FILTROS_ROL={ventas:['todos','ventas','arquitectura','asignacion','en-curso','finalizado'],
+const FILTROS_ROL={ventas:['todos','borradores','ventas','arquitectura','asignacion','en-curso','finalizado'],
   arquitectura:['todos','arquitectura','asignacion','en-curso','finalizado'],
   supervisor:['todos','en-curso','desviado','pausado','finalizado']};
 function setFiltro(e){filtroEstado=e;renderProyectos();}
@@ -1026,6 +1026,7 @@ function pasaFiltroEstado(p){
   const f=filtroEstado, e=etapaDe(p);
   if(f==='todos') return true;
   if(f==='desviado') return esDesviado(p);
+  if(f==='borradores') return esBorrador(p);
   if(ETAPA[f]&&f!=='ejecucion') return e===f;
   return e==='ejecucion'&&p.estado===f;
 }
@@ -1107,18 +1108,26 @@ const esNota=p=>!!(p&&p.ficha&&p.ficha.v===2);
 const unidadesDe=p=>esNota(p)?Math.max(1,Math.floor(Number(p.ficha.unidades))||1):1;
 // Arquitectura es opcional: la nota dice si necesita plano
 const destinoNota=f=>f&&f.arq==='No'?'asignacion':'arquitectura';
+// Borrador (pedido de Cristian 7/12): nota guardada con "Guardar borrador" o cargada desde el asistente y todavía no
+// guardada de nuevo en la app. Se marca en la ficha (ficha.borrador); sin migración. Solo cuenta mientras está en Ventas.
+const BORR_ASIST='(borrador cargado desde el asistente)';
+function esBorrador(p){
+  if(!esNota(p)||etapaDe(p)!=='ventas') return false;
+  if(p.ficha.borrador!=null) return !!p.ficha.borrador;
+  return (p.flujo||[]).some(x=>String(x.autor||'').includes(BORR_ASIST));
+}
 const esPresupuesto=p=>esNota(p)&&p.ficha.sol==='Presupuesto';
 // el cliente aceptó el presupuesto: con el cotizador, controla el precio; si no, abre la nota como orden de compra
 function pasarAOC(id){if(typeof cotPasarAOC==='function'&&puedeCRM()) cotPasarAOC(id); else{closeOverlay('m-det');editarNota(id,{sol:'Orden de compra confirmada',paso:6});}}
 const pasoPorArq=p=>(p.flujo||[]).some(x=>x.a==='arquitectura');
 // Crea el proyecto con lo que cargó ventas en la nota de pedido
 // extra: datos que vienen del CRM (vendedor de la oportunidad y precio del cliente como valor de venta)
-async function crearDesdeNota(f,{enviar,archivos,valor},extra){
+async function crearDesdeNota(f,{enviar,archivos,valor,borrador},extra){
   const p={id:nuevoId(),creadoTs:Date.now(),creadoPor:currentUser?.nombre||'',creadoPorId:myId,creadoEn:hoyISO(),
     historial:[],costos:[],planos:[],flujo:[],consultas:[],incidencias:[],faltantes:[],estado:'presupuesto',avance:0,
     vendId:rol()==='ventas'?myId:null,nombre:NotaPedido.nombreSugerido(f),cli:(f.cli||'').trim()||'Sin nombre',emp:f.empresa||'',
     tipo:NotaPedido.tipoTrabajo(f),entrega:f.fecha||'',val:'',vend:currentUser?.nombre||'',dep:'',pri:'normal',obs:'',
-    ficha:NotaPedido.compat(f)};
+    ficha:{...NotaPedido.compat(f),borrador:!!borrador}};
   if(extra){const {oportunidad,...resto}=extra;Object.assign(p,resto);}
   if(valor!=null&&f.sol!=='Presupuesto') p.val=valor;   // valor de venta de la orden de compra (obligatorio en la nota)
   p.etapa=rol()==='ventas'||f.sol==='Presupuesto'?'ventas':'asignacion';   // un presupuesto queda en ventas hasta que el cliente lo acepta
@@ -1129,13 +1138,14 @@ async function crearDesdeNota(f,{enviar,archivos,valor},extra){
   try{await guardarProyectoOError(p);}catch(e){return false;}
   if(esperaAprob&&await aprOCPedir(p.id,esperaAprob)===false) await moverEtapa(p.id,esperaAprob);
   for(const a of archivos||[]) await subirCroquis(p.id,a);
-  // presupuesto: guarda el precio y deja al cliente en el CRM (cotizador.js)
-  const msg=window.notaPrecio?await notaPrecio.guardado(p.id,f,extra&&extra.oportunidad):'';
+  // presupuesto: guarda el precio y deja al cliente en el CRM (cotizador.js). Un borrador todavía no: no le llega al administrador
+  const msg=borrador?MSG_BORRADOR:window.notaPrecio?await notaPrecio.guardado(p.id,f,extra&&extra.oportunidad):'';
   if(enviar) await moverEtapa(p.id,destinoNota(f));
   else toast(msg||'✅ Nota de pedido guardada');
   refrescar();
   return p.id;
 }
+const MSG_BORRADOR='📝 Borrador guardado: lo encontrás en Proyectos → 📝 Borradores. El precio se calcula cuando lo termines';
 // ajuste: {sol, paso} para abrirla ya cambiada (por ejemplo, un presupuesto que el cliente aceptó pasa a orden de compra)
 function editarNota(id,ajuste){
   const p=todos[id]; if(!p||!puedeEditar(p)) return;
@@ -1146,7 +1156,7 @@ function editarNota(id,ajuste){
   NotaPedido.abrir({ficha,proyectoId:id,paso:ajuste&&ajuste.paso,cliente:p.cli,empresa:p.emp||perfiles[p.vendId]?.empresa||perfiles[p.creadoPorId]?.empresa||'',croquisPrevios:croquisDe(p),planosPrevios:(p.planos||[]).length,adjuntos:()=>adjuntosPDF(id),titulo:'Nota de pedido · '+p.nombre,enviar:enVentas,
     pideValor:veoPrecio()&&!(typeof cotDeProy==='function'&&cotDeProy(id)),valor:p.val,
     aviso:confirmada?'⚠️ <b>Esta nota ya la confirmó el cliente.</b> Si la cambiás, queda registrado quién y qué cambió, le avisamos a ventas para que se la mande al cliente, y el proyecto no pasa a ejecución hasta que el cliente apruebe el cambio.':'',
-    onGuardar:async(f,{enviar:env,archivos,valor})=>{
+    onGuardar:async(f,{enviar:env,archivos,valor,borrador})=>{
       const q=limpiar(todos[id]); if(!q) return false;
       if(valor!=null&&f.sol!=='Presupuesto') q.val=valor;
       const antes=q.ficha;
@@ -1158,10 +1168,11 @@ function editarNota(id,ajuste){
       // si no cambió nada que vea el cliente, la nota confirmada queda tal cual
       // (en ventas sí se guarda qué dibujo va en el PDF: no es un cambio que tenga que aprobar el cliente)
       if(confirmada&&!cambio.length) q.ficha=enVentas&&f.pdfDibujo?{...antes,pdfDibujo:f.pdfDibujo}:antes;
+      q.ficha={...q.ficha,borrador:!!borrador&&enVentas};   // guardarla completa le saca la marca de borrador
       try{await guardarProyectoOError(q);}catch(e){return false;}
       if(cambio.length) await avisarCambioNota(id,cambio);
       for(const a of archivos||[]) await subirCroquis(id,a);
-      const msg=window.notaPrecio?await notaPrecio.guardado(id,f):'';
+      const msg=borrador?MSG_BORRADOR:window.notaPrecio?await notaPrecio.guardado(id,f):'';
       if(typeof aprReleerOC==='function') await aprReleerOC(todos[id]);   // si la cambió después de aprobada, vuelve a esperar (0039)
       if(env) await moverEtapa(id,destinoNota(f));
       else if(msg&&!cambio.length) toast(msg);
@@ -1265,6 +1276,10 @@ function verDetalle(id){
       // aprobación del administrador (0033): la orden de compra espera; el admin la aprueba o la devuelve desde acá
       acciones+=aprOCAccionHTML(p);
       if(r==='admin') pie.principal={t:'✅ Aprobar',f:`aprOCResponder('${esc(id)}',true)`};
+    }else if(e==='ventas'&&esBorrador(p)&&puedeEditar(p)){
+      // borrador: primero se termina la nota (recién ahí se calcula el precio y le llega al administrador)
+      acciones+=`<div class="accion"><p>📝 Es un <b>borrador</b>. Abrí la nota, completá lo que falta y guardala: recién ahí se calcula el precio${esPresupuesto(p)?' y le llega al administrador para aprobar':''}.</p></div>`;
+      pie.principal={t:'✏️ Terminar la nota',f:`closeOverlay('m-det');editarNota('${esc(id)}')`};
     }else if(e==='ventas'&&(esOp()||(r==='ventas'&&p.creadoPorId===myId))&&esPresupuesto(p)){
       // un presupuesto no va a arquitectura: primero el cliente lo acepta y pasa a orden de compra
       acciones+=`<div class="accion"><p>Es un <b>presupuesto</b>. Cuando el cliente lo acepte, pasalo a orden de compra confirmada: se abre la nota ya cargada, la revisás y la enviás.</p></div>`;
