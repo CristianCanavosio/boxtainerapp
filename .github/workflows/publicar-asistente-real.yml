@@ -1,0 +1,51 @@
+# Publica la función "asistente" en la base REAL. SOLO a mano: Actions → este flujo → Run workflow,
+# escribiendo PUBLICAR en la casilla. Nunca corre solo.
+# Usa el secreto SUPABASE_ACCESS_TOKEN_REAL (un token de Supabase limitado al proyecto real,
+# con Edge Functions lectura y escritura). Ver docs/asistente-produccion.md.
+name: Publicar asistente en la base REAL (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmar:
+        description: 'Escribí PUBLICAR para confirmar que va a la base real'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publicar-asistente-real
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    if: github.event.inputs.confirmar == 'PUBLICAR'
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN_REAL }}
+      PROYECTO_REAL: hdmpauhoeznoowxmgbwn   # Boxtainer (real)
+    steps:
+      - name: ¿Está cargado el secreto?
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "Falta el secreto SUPABASE_ACCESS_TOKEN_REAL: no se publica nada." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Publicar la función asistente en la base real
+        run: supabase functions deploy asistente --project-ref "$PROYECTO_REAL" --no-verify-jwt --use-api --yes
+      - name: Comprobar que responde
+        run: |
+          base="https://$PROYECTO_REAL.supabase.co/functions/v1/asistente"
+          meta=$(curl -s "$base/.well-known/oauth-protected-resource" || true)
+          [ -z "$meta" ] && meta=$(curl -s "$base/oauth-protected-resource" || true)
+          echo "GET oauth-protected-resource: \`$meta\`" >> "$GITHUB_STEP_SUMMARY"
+          code=$(curl -s -o /dev/null -D cabeceras.txt -w '%{http_code}' -X POST "$base" -H 'Content-Type: application/json' -d '{}')
+          www=$(grep -i '^www-authenticate' cabeceras.txt || true)
+          echo "POST sin token: HTTP $code · $www" >> "$GITHUB_STEP_SUMMARY"
+          echo "$meta" | grep -q authorization_servers || { echo "No devolvió authorization_servers"; exit 1; }
+          [ "$code" = "401" ] && [ -n "$www" ] || { echo "El POST sin token no dio 401 con WWW-Authenticate"; exit 1; }

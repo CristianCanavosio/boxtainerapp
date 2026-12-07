@@ -48,6 +48,8 @@ Correr en orden, una sola vez cada uno:
 20. `supabase/migrations/0025_cotizador_de_ventas.sql` (cotizador del vendedor en el CRM, maestro de insumos con tipologías, recetas y parámetros, y costeo de proyectos desde el maestro). Después, el administrador sube la planilla del cotizador en **Materiales y costos → 📦 Insumos → Importar planilla del cotizador**.
 21. `supabase/migrations/0026_revision_cotizador.sql` (revisión del cotizador: una cotización no cambia de contacto y un costo negativo no frena la actualización de costos)
 22. `supabase/migrations/0027_presupuesto_en_la_nota.sql` (precio al cliente dentro de la nota de pedido cuando es un Presupuesto, el cliente queda en el CRM y el presupuesto pasa a orden de compra)
+23. `0028` a `0051`: ver la bitácora en [docs/migraciones.md](docs/migraciones.md).
+24. `supabase/migrations/0052_asistente_ia.sql` (asistente de IA: funciones `ia_*` de solo lectura para el conector de Claude; ver [docs/asistente-ia.md](docs/asistente-ia.md))
 
 Para ver cuáles ya están corridas, `tools/verificar-migraciones.sql` (solo lee, no cambia nada).
 

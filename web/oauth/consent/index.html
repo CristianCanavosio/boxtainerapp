@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autorizar asistente · BoxTainer Gestión Pro</title>
+<style>
+  :root { --tinta:#1d2430; --suave:#5b6573; --borde:#d9dee5; --fondo:#f4f6f8; --marca:#0f5ea8; --peligro:#b42318; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--tinta); background:var(--fondo); }
+  main { max-width:440px; margin:6vh auto; padding:28px 24px; background:#fff; border:1px solid var(--borde); border-radius:14px; }
+  h1 { font-size:1.25rem; margin:0 0 6px; }
+  p { margin:0 0 14px; color:var(--suave); }
+  ul { margin:0 0 18px; padding-left:20px; }
+  li { margin:4px 0; }
+  label { display:block; font-size:.9rem; margin:12px 0 4px; }
+  input { width:100%; padding:11px 12px; font:inherit; border:1px solid var(--borde); border-radius:9px; }
+  .botones { display:flex; gap:10px; margin-top:20px; }
+  button { flex:1; padding:12px; font:inherit; font-weight:600; border-radius:9px; border:1px solid var(--borde); background:#fff; cursor:pointer; }
+  button.principal { background:var(--marca); border-color:var(--marca); color:#fff; }
+  button:disabled { opacity:.6; cursor:wait; }
+  .quien { font-size:.9rem; padding:10px 12px; background:var(--fondo); border-radius:9px; margin-bottom:16px; }
+  .error { color:var(--peligro); }
+  .oculto { display:none; }
+  small { color:var(--suave); }
+</style>
+</head>
+<body>
+<main>
+  <section id="cargando"><p>Cargando…</p></section>
+
+  <section id="ingreso" class="oculto">
+    <h1>Ingresá con tu cuenta</h1>
+    <p>Para conectar el asistente tenés que entrar con el mismo usuario que usás en la app.</p>
+    <form id="form-ingreso">
+      <label for="email">Correo</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label for="clave">Contraseña</label>
+      <input id="clave" type="password" autocomplete="current-password" required>
+      <div class="botones"><button class="principal" type="submit">Ingresar</button></div>
+    </form>
+  </section>
+
+  <section id="consentimiento" class="oculto">
+    <h1><span id="cliente">Un asistente</span> quiere acceder a BoxTainer Gestión Pro</h1>
+    <div class="quien">Vas a conectar la cuenta <strong id="usuario"></strong>.</div>
+    <p>Si lo autorizás, el asistente va a poder:</p>
+    <ul>
+      <li>Leer los proyectos, partes diarios, materiales, pedidos a proveedores, consultas y el CRM que <strong>tu rol ya puede ver</strong> en la app.</li>
+      <li>Nada más: no puede cargar, cambiar ni borrar datos, ni ver lo que tu rol no ve.</li>
+    </ul>
+    <small>Volverá a: <span id="destino"></span></small>
+    <p><a href="#" id="otra-cuenta">Usar otra cuenta</a></p>
+    <div class="botones">
+      <button id="rechazar" type="button">Rechazar</button>
+      <button id="aprobar" class="principal" type="button">Autorizar</button>
+    </div>
+  </section>
+
+  <section id="falla" class="oculto">
+    <h1>No se pudo completar</h1>
+    <p class="error" id="falla-texto"></p>
+  </section>
+</main>
+
+<!-- Misma configuración que la app: URL del proyecto y clave pública. -->
+<script src="/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id)
+  const mostrar = (id) => {
+    for (const s of ['cargando', 'ingreso', 'consentimiento', 'falla']) $(s).classList.toggle('oculto', s !== id)
+  }
+  const fallar = (msg) => { $('falla-texto').textContent = msg; mostrar('falla') }
+
+  // config.js puede usar distintos nombres; tomamos el primero que exista.
+  const c = window.CONFIG || window.APP_CONFIG || window.config || {}
+  const url = window.SUPABASE_URL || c.SUPABASE_URL || c.supabaseUrl || c.url
+  const clave = window.SUPABASE_PUBLISHABLE_KEY || window.SUPABASE_ANON_KEY || window.SUPABASE_KEY ||
+    c.SUPABASE_PUBLISHABLE_KEY || c.SUPABASE_ANON_KEY || c.supabaseKey || c.supabaseAnonKey || c.anonKey || c.key
+  if (!url || !clave) return fallar('No encontré la URL o la clave pública de Supabase en /config.js.')
+
+  const sb = window.supabase.createClient(url, clave)
+  const authId = new URLSearchParams(location.search).get('authorization_id')
+  if (!authId) return fallar('Falta el código de autorización. Volvé a conectar el asistente desde Claude.')
+
+  async function seguir() {
+    mostrar('cargando')
+    const { data: { session } } = await sb.auth.getSession()
+    if (!session) return mostrar('ingreso')
+    // La sesión guardada puede haber vencido o cerrado en otra pestaña: se comprueba con el servidor.
+    const { error: errUsuario } = await sb.auth.getUser()
+    if (errUsuario) return pedirIngreso()
+
+    const { data, error } = await sb.auth.oauth.getAuthorizationDetails(authId)
+    if (error) {
+      if (esSinSesion(error)) return pedirIngreso()
+      return fallar(error.message || 'El pedido de autorización no es válido o venció.')
+    }
+    if (!('authorization_id' in data)) { location.href = data.redirect_url; return } // ya lo había autorizado
+
+    $('cliente').textContent = (data.client && data.client.name) || 'Un asistente'
+    $('usuario').textContent = (data.user && data.user.email) || session.user.email
+    $('destino').textContent = data.redirect_uri
+    mostrar('consentimiento')
+  }
+
+  // Sin sesión válida: se descarta la guardada (solo en este navegador) y se muestra el ingreso.
+  function esSinSesion(err) {
+    return err && (err.name === 'AuthSessionMissingError' || err.status === 401 || /session missing|jwt|not authenticated/i.test(err.message || ''))
+  }
+  async function pedirIngreso() {
+    try { await sb.auth.signOut({ scope: 'local' }) } catch (_) {}
+    mostrar('ingreso')
+  }
+
+  async function decidir(aprobar) {
+    $('aprobar').disabled = $('rechazar').disabled = true
+    const fn = aprobar ? sb.auth.oauth.approveAuthorization : sb.auth.oauth.denyAuthorization
+    const { data, error } = await fn.call(sb.auth.oauth, authId, { skipBrowserRedirect: true })
+    if (error) {
+      if (esSinSesion(error)) { $('aprobar').disabled = $('rechazar').disabled = false; return pedirIngreso() }
+      return fallar(error.message)
+    }
+    location.href = data.redirect_url
+  }
+
+  $('form-ingreso').addEventListener('submit', async (e) => {
+    e.preventDefault()
+    const boton = e.submitter; boton.disabled = true
+    const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('clave').value })
+    boton.disabled = false
+    if (error) { alertaIngreso(error.message); return }
+    seguir()
+  })
+  function alertaIngreso(msg) {
+    let p = document.querySelector('#ingreso .error')
+    if (!p) { p = document.createElement('p'); p.className = 'error'; $('form-ingreso').append(p) }
+    p.textContent = msg === 'Invalid login credentials' ? 'Correo o contraseña incorrectos.' : msg
+  }
+  $('otra-cuenta').addEventListener('click', (e) => { e.preventDefault(); pedirIngreso() })
+  $('aprobar').addEventListener('click', () => decidir(true))
+  $('rechazar').addEventListener('click', () => decidir(false))
+
+  seguir().catch((e) => fallar(e.message || String(e)))
+})()
+</script>
+</body>
+</html>

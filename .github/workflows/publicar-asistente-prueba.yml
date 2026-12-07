@@ -1,0 +1,63 @@
+# Publica la función "asistente" (conector de IA) SOLO en la base de prueba "Boxtainer prueba".
+# Corre cuando cambia la función en la rama feature/asistente-ia, o a mano desde Actions.
+# Necesita el secreto SUPABASE_ACCESS_TOKEN (GitHub → Settings → Secrets and variables → Actions).
+# Sin ese secreto no publica nada: solo avisa y termina.
+# La base real NO se toca desde acá. Para volver a publicar a mano: Actions → este flujo → Run workflow.
+name: Publicar asistente en Boxtainer prueba
+# (se publica también al subir cambios en este archivo)
+
+on:
+  push:
+    branches: [feature/asistente-ia]
+    paths:
+      - 'supabase/functions/asistente/**'
+      - '.github/workflows/publicar-asistente-prueba.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publicar-asistente-prueba
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROYECTO_PRUEBA: rohbckpllymngdobdtjc   # Boxtainer prueba (nunca la real)
+    steps:
+      - name: ¿Está cargado el secreto?
+        id: hay
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "Falta el secreto SUPABASE_ACCESS_TOKEN: no se publica nada." >> "$GITHUB_STEP_SUMMARY"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.hay.outputs.ok == 'true'
+      - uses: supabase/setup-cli@v1
+        if: steps.hay.outputs.ok == 'true'
+        with:
+          version: latest
+      - name: Publicar la función asistente en Boxtainer prueba
+        if: steps.hay.outputs.ok == 'true'
+        # --no-verify-jwt: la función valida el token del usuario por su cuenta y tiene que dejar pasar
+        # el primer pedido sin sesión, que es el que le dice a Claude dónde autorizarse.
+        run: supabase functions deploy asistente --project-ref "$PROYECTO_PRUEBA" --no-verify-jwt --use-api --yes
+      - name: Comprobar que responde
+        if: steps.hay.outputs.ok == 'true'
+        run: |
+          base="https://$PROYECTO_PRUEBA.supabase.co/functions/v1/asistente"
+          echo "### Comprobaciones" >> "$GITHUB_STEP_SUMMARY"
+          meta=$(curl -s "$base/.well-known/oauth-protected-resource" || true)
+          [ -z "$meta" ] && meta=$(curl -s "$base/oauth-protected-resource" || true)
+          echo "GET oauth-protected-resource: \`$meta\`" >> "$GITHUB_STEP_SUMMARY"
+          code=$(curl -s -o /dev/null -D cabeceras.txt -w '%{http_code}' -X POST "$base" -H 'Content-Type: application/json' -d '{}')
+          www=$(grep -i '^www-authenticate' cabeceras.txt || true)
+          echo "POST sin token: HTTP $code · $www" >> "$GITHUB_STEP_SUMMARY"
+          echo "$meta" | grep -q authorization_servers || { echo "No devolvió authorization_servers"; exit 1; }
+          [ "$code" = "401" ] && [ -n "$www" ] || { echo "El POST sin token no dio 401 con WWW-Authenticate"; exit 1; }
