@@ -51,6 +51,7 @@ Correr en orden, una sola vez cada uno:
 23. `0028` a `0051`: ver la bitácora en [docs/migraciones.md](docs/migraciones.md).
 24. `supabase/migrations/0052_asistente_ia.sql` (asistente de IA: funciones `ia_*` de solo lectura para el conector de Claude; ver [docs/asistente-ia.md](docs/asistente-ia.md))
 25. `supabase/migrations/0053_asistente_nota_borrador.sql` (asistente de IA: Claude carga una nota de pedido como borrador en Ventas, con confirmación del usuario; registro en `ia_cargas`)
+26. `supabase/migrations/0054_asistente_cargas_rapidas.sql` (asistente de IA: parte diario, faltante, consulta y respuesta desde Claude, con confirmación)
 
 Para ver cuáles ya están corridas, `tools/verificar-migraciones.sql` (solo lee, no cambia nada).
 
