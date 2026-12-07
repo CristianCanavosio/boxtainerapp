@@ -12,7 +12,7 @@ Usuarios de prueba: contraseña `Prueba2026!`. Datos: pasos 4 y 6 de la base de 
 ## Resultados en Prueba
 - 7/12/2026 · Cristian · admin (Claude en la compu): ✅
 - 7/12/2026 · Cristian · supervisor (Claude en el celular): ✅ "respondió todo bien"
-- ventas y aluminio: pendientes
+- 7/12/2026 · Cristian · ventas y aluminio: ✅ "todo salió bien"
 
 ## Planilla
 
