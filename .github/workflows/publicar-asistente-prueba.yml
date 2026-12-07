@@ -47,7 +47,7 @@ jobs:
         if: steps.hay.outputs.ok == 'true'
         # --no-verify-jwt: la función valida el token del usuario por su cuenta y tiene que dejar pasar
         # el primer pedido sin sesión, que es el que le dice a Claude dónde autorizarse.
-        run: supabase functions deploy asistente --project-ref "$PROYECTO_PRUEBA" --no-verify-jwt --use-api
+        run: supabase functions deploy asistente --project-ref "$PROYECTO_PRUEBA" --no-verify-jwt --use-api --yes
       - name: Comprobar que responde
         if: steps.hay.outputs.ok == 'true'
         run: |
