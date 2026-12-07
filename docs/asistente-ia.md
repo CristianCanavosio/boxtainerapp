@@ -85,3 +85,7 @@ Reglas para todas:
 - **Semáforo**: si la regla de colores (4 h amarillo, 24 h rojo, fechas) vive en el JavaScript de la app, llevarla a una vista SQL para que la app y el asistente calculen lo mismo.
 - Empezar con el administrador y el líder de operaciones; sumar supervisores y ventas cuando las respuestas estén afinadas.
 - Para cortar el acceso de un usuario: quitarle el rol en la app (el asistente deja de ver lo que ya no ve en la app) o desconectar el conector en su Claude.
+
+## Pasar a producción y apagarlo
+Lista paso a paso para la base real (con cómo verificar y cómo volver atrás) y cómo apagar el asistente sin afectar la app:
+ver [asistente-produccion.md](asistente-produccion.md). Para borrar las funciones de la base: `tools/apagar-asistente.sql`.
