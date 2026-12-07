@@ -1,7 +1,26 @@
 -- APAGAR EL ASISTENTE DE IA (deshace la 0052). Solo borra las funciones ia_* y la vista del semáforo.
 -- No toca ninguna tabla ni dato: la app sigue igual. Correr en el SQL Editor de la base que corresponda.
 -- No es una migración numerada a propósito: se usa solo si hay que apagarlo.
--- Para volver a prenderlo: correr de nuevo supabase/migrations/0052_asistente_ia.sql y 0053_asistente_nota_borrador.sql.
+-- Para volver a prenderlo: correr de nuevo supabase/migrations/0052_asistente_ia.sql, 0053_asistente_nota_borrador.sql y 0054_asistente_cargas_rapidas.sql.
+-- 0054 (cargas rápidas)
+drop function if exists ia_cargar_respuesta(jsonb, text);
+drop function if exists ia_preparar_respuesta(jsonb);
+drop function if exists _ia_armar_respuesta(jsonb);
+drop function if exists ia_cargar_consulta(jsonb, text);
+drop function if exists ia_preparar_consulta(jsonb);
+drop function if exists _ia_armar_consulta(jsonb);
+drop function if exists ia_cargar_faltante(jsonb, text);
+drop function if exists ia_preparar_faltante(jsonb);
+drop function if exists _ia_armar_faltante(jsonb);
+drop function if exists ia_cargar_parte(jsonb, text);
+drop function if exists ia_preparar_parte(jsonb);
+drop function if exists _ia_armar_parte(jsonb);
+drop function if exists _ia_errores(text[]);
+drop function if exists _ia_no_encontrado(jsonb);
+drop function if exists _ia_control_carga(jsonb, text, text);
+drop function if exists _ia_preparado(jsonb, text, text);
+drop function if exists _ia_num(jsonb, text);
+drop function if exists _ia_codigo(jsonb);
 -- 0053 (cargas): las funciones; la tabla ia_cargas (registro de lo que cargó el asistente) se deja para no perder el historial
 drop function if exists ia_cargar_nota(jsonb, text);
 drop function if exists ia_preparar_nota(jsonb);

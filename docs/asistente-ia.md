@@ -80,7 +80,7 @@ Reglas para todas:
 | `ia_embudo_ventas(p_etapa, p_vendedor, p_solo_seguimientos boolean)` | | contactos por etapa, último presupuesto, seguimientos vencidos o de hoy |
 | `ia_costeo_proyecto(p_proyecto)` | `p_proyecto` obligatorio | costo por rubro, valor de venta, margen, gasto real vs. presupuesto. Si el rol no es admin: `raise exception ... using errcode = '42501'` |
 
-## Cargas desde el asistente (etapa 2, migración 0053)
+## Cargas desde el asistente (etapa 2, migraciones 0053 y 0054)
 
 Regla: **nada se guarda sin el sí del usuario**. Cada carga son dos funciones:
 1. `ia_preparar_*` — no guarda. Arma lo que se va a cargar, devuelve un resumen, lo que falta y un `codigo_confirmacion`
@@ -94,6 +94,10 @@ así Claude pide permiso antes de usarlas.
 | Función | Quién | Qué hace |
 |---|---|---|
 | `ia_preparar_nota(p_datos jsonb)` / `ia_cargar_nota(p_datos jsonb, p_codigo text)` | admin, líder, ventas (los que crean proyectos en la app) | Nota de pedido como **borrador en Ventas** (como "Guardar borrador"), a nombre del usuario. Lo que contó el cliente y no entra en los datos (distribución, terminaciones, aberturas, instalaciones) va a las notas del proyecto. El vendedor la abre en la app, completa y envía: las reglas de la nota (plazo, correo, valor, aprobación del admin, precio) siguen en la app. |
+| `ia_preparar_parte` / `ia_cargar_parte` | supervisor de la obra en ejecución, líder, admin | Parte diario (comentario, personas, horas, extras, avance, estado). Personas y horas por defecto: las del último parte. Fotos: desde la app. Cambia el avance y el estado del proyecto, como la app. |
+| `ia_preparar_faltante` / `ia_cargar_faltante` | supervisor de la obra, líder, admin | Faltante de material para el líder. |
+| `ia_preparar_consulta` / `ia_cargar_consulta` | quien ve el proyecto (menos lectura) | Consulta a ventas, arquitectura o líder (no a su propia área). |
+| `ia_preparar_respuesta` / `ia_cargar_respuesta` | el área destinataria, líder, admin | Responde una consulta abierta; si hay varias, pide cuál. Los avisos de cambio de nota se aprueban en la app. |
 
 ## Antes del piloto
 - **Valor de venta**: hoy lo ve cualquiera que vea el proyecto, incluido el supervisor (ver "Límites conocidos"). El asistente hereda eso. Si no debe verlo, moverlo a una tabla aparte antes de abrir el asistente a supervisores.

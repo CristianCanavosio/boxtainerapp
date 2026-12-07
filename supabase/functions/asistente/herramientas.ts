@@ -70,6 +70,81 @@ const datosNota = z
   })
   .describe('Datos de la nota de pedido')
 
+const datosParte = z
+  .object({
+    proyecto,
+    comentario: z.string().min(1).describe('Qué se hizo hoy'),
+    personas: z.number().int().min(0).max(200).optional().describe('Si no se dice, las del último parte'),
+    horas: z.number().min(0).max(24).optional().describe('Horas de trabajo del día. Si no se dice, las del último parte'),
+    horas_extras: z.number().min(0).max(24).optional(),
+    avance: z.number().int().min(0).max(100).optional().describe('Avance total de la obra en %. Si no se dice, queda igual'),
+    estado: z.enum(['en-curso', 'pausado', 'finalizado']).optional().describe('Si no se dice, queda igual'),
+  })
+  .describe('Parte diario de obra')
+
+const datosFaltante = z
+  .object({
+    proyecto,
+    material: z.string().min(1),
+    cantidad: z.string().optional().describe('Por ejemplo "3 hojas" o "2 cajas"'),
+    para_fecha: fecha.optional().describe('Para cuándo hace falta. Por defecto hoy'),
+    frena_el_trabajo: z.boolean().optional().describe('true si sin ese material no se puede seguir'),
+  })
+  .describe('Faltante de material')
+
+const datosConsulta = z
+  .object({
+    proyecto,
+    para: z.enum(['ventas', 'arquitectura', 'lider']).describe('Área a la que va (lider = líder de operaciones)'),
+    texto: z.string().min(1),
+  })
+  .describe('Consulta a otra área')
+
+const datosRespuesta = z
+  .object({
+    proyecto,
+    respuesta: z.string().min(1),
+    consulta: z
+      .string()
+      .optional()
+      .describe('Parte del texto de la consulta, si hay más de una sin responder en esa obra'),
+  })
+  .describe('Respuesta a una consulta')
+
+const codigo = z.string().min(4).describe('El codigo_confirmacion que devolvió la herramienta de preparar')
+
+// Cargas rápidas: cada una tiene "preparar" (no guarda) y la que guarda, igual que la nota de pedido
+function carga(que: string, guardar: string, fPrep: string, fCarga: string, datos: z.ZodTypeAny, desc: string): Herramienta[] {
+  return [
+    {
+      nombre: `preparar_${que}`,
+      descripcion: `Primer paso de: ${desc} NO guarda nada: devuelve un resumen y un código de confirmación. ` +
+        'Mostrale el resumen al usuario tal cual y preguntale si lo carga.',
+      funcion: fPrep,
+      parametros: { p_datos: datos },
+    },
+    {
+      nombre: guardar,
+      descripcion: `Guarda: ${desc} Usarla SOLO después de preparar_${que} y de que el usuario dijo que sí, con exactamente ` +
+        'los mismos datos y el código de confirmación. Si cambió algo, volver a preparar.',
+      funcion: fCarga,
+      parametros: { p_datos: datos, p_codigo: codigo },
+      guarda: true,
+    },
+  ]
+}
+
+const CARGAS: Herramienta[] = [
+  ...carga('parte_diario', 'cargar_parte_diario', 'ia_preparar_parte', 'ia_cargar_parte', datosParte,
+    'Parte diario de una obra en ejecución: comentario, personas, horas, horas extras, avance y estado. Lo cargan el supervisor de la obra, el líder o el admin. Las fotos se suben desde la app.'),
+  ...carga('faltante', 'cargar_faltante', 'ia_preparar_faltante', 'ia_cargar_faltante', datosFaltante,
+    'Aviso de faltante de material al líder de operaciones. Lo cargan el supervisor de la obra, el líder o el admin.'),
+  ...carga('consulta', 'enviar_consulta', 'ia_preparar_consulta', 'ia_cargar_consulta', datosConsulta,
+    'Consulta sobre un proyecto a ventas, arquitectura o el líder de operaciones.'),
+  ...carga('respuesta', 'responder_consulta', 'ia_preparar_respuesta', 'ia_cargar_respuesta', datosRespuesta,
+    'Respuesta a una consulta sin responder dirigida al área del usuario (el líder y el admin responden cualquiera).'),
+]
+
 export const HERRAMIENTAS: Herramienta[] = [
   {
     nombre: 'quien_soy',
@@ -190,14 +265,16 @@ export const HERRAMIENTAS: Herramienta[] = [
     },
     guarda: true,
   },
+  ...CARGAS,
 ]
 
 export const INSTRUCCIONES = `Asistente de gestión de BoxTainer. Respondé en español rioplatense, claro y corto.
 Todo lo que devuelven estas herramientas ya está filtrado por el rol del usuario: no ofrezcas datos que no aparezcan ni supongas montos.
 No calcules plata por tu cuenta: los costos, precios y desvíos en USD los calcula la base. Si un dato no está, decilo.
-Lo único que se puede cargar desde acá es una nota de pedido, y queda como borrador para revisar en la app:
-primero preparar_nota_de_pedido, mostrás el resumen, y cargar_nota_de_pedido solo si el usuario dice que sí.
-Nunca cargues sin ese sí. Cualquier otra carga o cambio, por ahora, se hace desde la app.`
+Desde acá se puede cargar: nota de pedido (queda como borrador para revisar en la app), parte diario, faltante de
+material, consulta a otra área y respuesta a una consulta. Siempre en dos pasos: primero la herramienta preparar_*,
+mostrás el resumen tal cual, y la que guarda solo si el usuario dice que sí. Nunca guardes sin ese sí.
+Cualquier otra carga o cambio, por ahora, se hace desde la app.`
 
 function texto(valor: unknown) {
   return { content: [{ type: 'text' as const, text: JSON.stringify(valor, null, 2) }] }
@@ -227,7 +304,7 @@ export function registrarHerramientas(server: McpServer, supabase: SupabaseClien
         if (err) {
           console.error(`${h.funcion} falló`, err)
           if (err.code === '42501') {
-            return error(h.guarda || h.funcion === 'ia_preparar_nota'
+            return error(h.guarda || h.funcion.startsWith('ia_preparar_')
               ? `No tenés permiso para esto con tu rol: ${err.message}`
               : 'No tenés permiso para ver esto con tu rol.')
           }

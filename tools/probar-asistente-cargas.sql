@@ -1,4 +1,4 @@
--- PRUEBA DE LAS CARGAS DEL ASISTENTE (migración 0053: nota de pedido como borrador). Primero en "Boxtainer prueba".
+-- PRUEBA DE LAS CARGAS DEL ASISTENTE (migraciones 0053 nota de pedido como borrador y 0054 cargas rápidas). Primero en "Boxtainer prueba".
 -- Pegar TODO en el SQL Editor y tocar Run. No deja nada guardado: cada bloque termina en ROLLBACK.
 -- Si todo está bien, el resultado es una sola fila "✅ Pasaron todas las pruebas de cargas".
 -- Si algo falla se corta con "❌ ...". "❌ AGUJERO" = alguien pudo cargar algo que no debía: frenar y avisar.
@@ -80,4 +80,67 @@ do $$ begin
 exception when insufficient_privilege then null; end $$;
 rollback;
 
-select '✅ Pasaron todas las pruebas de cargas: el vendedor carga solo con el código del resumen, queda borrador a su nombre, y los demás roles no pueden' as resultado;
+-- ══════════════ PASO 4: CARGAS RÁPIDAS (0054) ══════════════
+-- Supervisor: parte diario, faltante y consulta en una obra suya en ejecución. Un vendedor no carga partes ni faltantes.
+begin;
+select set_config('prueba.usuario', (select id::text from perfiles where email = 'supervisor@example.com'), true);  -- ◀◀
+select set_config('prueba.obra', coalesce((select id::text from proyectos where supervisor_id::text = current_setting('prueba.usuario')
+  and etapa = 'ejecucion' order by actualizado_en desc limit 1), ''), true);
+select set_config('prueba.de_otro', coalesce((select id::text from proyectos where supervisor_id is distinct from current_setting('prueba.usuario')::uuid
+  order by creado_en desc limit 1), ''), true);
+select set_config('request.jwt.claims', json_build_object('sub', current_setting('prueba.usuario'), 'role', 'authenticated')::text, true);
+set local role authenticated;
+do $$
+declare obra text := current_setting('prueba.obra'); d jsonb; prep jsonb; carga jsonb; antes int;
+begin
+  if obra = '' then raise exception '❌ FALTAN DATOS: el supervisor no tiene ninguna obra en ejecución (en prueba: correr el paso 4 de la base de prueba)'; end if;
+  -- parte diario
+  select avance into antes from proyectos where id = obra::uuid;
+  d := jsonb_build_object('proyecto', obra, 'comentario', 'Parte de prueba del asistente', 'personas', 2, 'horas', 8,
+                          'avance', least(antes + 1, 100));
+  prep := ia_preparar_parte(d);
+  if not coalesce((prep->>'se_puede_cargar')::boolean, false) then raise exception '❌ FALLÓ: preparar parte: %', prep; end if;
+  carga := ia_cargar_parte(d, 'ZZZZZZ');
+  if coalesce((carga->>'guardado')::boolean, false) then raise exception '❌ AGUJERO: guardó el parte con un código equivocado'; end if;
+  carga := ia_cargar_parte(d, prep->>'codigo_confirmacion');
+  if not coalesce((carga->>'guardado')::boolean, false) then raise exception '❌ FALLÓ: no guardó el parte: %', carga; end if;
+  if (select avance from proyectos where id = obra::uuid) <> least(antes + 1, 100)
+     or not exists (select 1 from actualizaciones where proyecto_id = obra::uuid and texto = 'Parte de prueba del asistente' and autor_id = auth.uid()) then
+    raise exception '❌ FALLÓ: el parte no quedó guardado o no cambió el avance';
+  end if;
+  -- faltante
+  d := jsonb_build_object('proyecto', obra, 'material', 'Material de prueba del asistente', 'cantidad', '1', 'frena_el_trabajo', true);
+  prep := ia_preparar_faltante(d);
+  carga := ia_cargar_faltante(d, prep->>'codigo_confirmacion');
+  if not exists (select 1 from faltantes where proyecto_id = obra::uuid and material = 'Material de prueba del asistente' and frena) then
+    raise exception '❌ FALLÓ: no guardó el faltante: %', carga;
+  end if;
+  -- consulta al líder
+  d := jsonb_build_object('proyecto', obra, 'para', 'lider', 'texto', 'Consulta de prueba del asistente');
+  prep := ia_preparar_consulta(d);
+  carga := ia_cargar_consulta(d, prep->>'codigo_confirmacion');
+  if not exists (select 1 from consultas where proyecto_id = obra::uuid and texto = 'Consulta de prueba del asistente' and para = 'lider') then
+    raise exception '❌ FALLÓ: no envió la consulta: %', carga;
+  end if;
+  -- obra de otro supervisor: no la encuentra
+  if current_setting('prueba.de_otro') <> '' then
+    prep := ia_preparar_parte(jsonb_build_object('proyecto', current_setting('prueba.de_otro'), 'comentario', 'x', 'personas', 1, 'horas', 1));
+    if coalesce((prep->>'se_puede_cargar')::boolean, false) then raise exception '❌ AGUJERO: el supervisor puede cargar partes en una obra que no es suya'; end if;
+  end if;
+end $$;
+rollback;
+
+begin;
+select set_config('prueba.obra', coalesce((select id::text from proyectos where etapa = 'ejecucion' order by actualizado_en desc limit 1), ''), true);
+select set_config('request.jwt.claims', json_build_object('sub', (select id from perfiles where email = 'ventas@example.com'), 'role', 'authenticated')::text, true);  -- ◀◀
+set local role authenticated;
+do $$ begin
+  perform ia_cargar_parte(jsonb_build_object('proyecto', current_setting('prueba.obra'), 'comentario', 'x', 'personas', 1, 'horas', 1), 'ZZZZZZ');
+  -- si el vendedor no ve la obra, no la encuentra (tampoco guarda): está bien
+  if exists (select 1 from actualizaciones where texto = 'x' and autor_id = auth.uid()) then
+    raise exception '❌ AGUJERO: el vendedor pudo cargar un parte diario';
+  end if;
+exception when insufficient_privilege then null; end $$;
+rollback;
+
+select '✅ Pasaron todas las pruebas de cargas: nota (borrador a nombre del vendedor), parte diario, faltante y consulta; solo con el código del resumen y nadie carga de más' as resultado;
