@@ -50,6 +50,7 @@
       <li>Nada más: no puede cargar, cambiar ni borrar datos, ni ver lo que tu rol no ve.</li>
     </ul>
     <small>Volverá a: <span id="destino"></span></small>
+    <p><a href="#" id="otra-cuenta">Usar otra cuenta</a></p>
     <div class="botones">
       <button id="rechazar" type="button">Rechazar</button>
       <button id="aprobar" class="principal" type="button">Autorizar</button>
@@ -88,9 +89,15 @@
     mostrar('cargando')
     const { data: { session } } = await sb.auth.getSession()
     if (!session) return mostrar('ingreso')
+    // La sesión guardada puede haber vencido o cerrado en otra pestaña: se comprueba con el servidor.
+    const { error: errUsuario } = await sb.auth.getUser()
+    if (errUsuario) return pedirIngreso()
 
     const { data, error } = await sb.auth.oauth.getAuthorizationDetails(authId)
-    if (error) return fallar(error.message || 'El pedido de autorización no es válido o venció.')
+    if (error) {
+      if (esSinSesion(error)) return pedirIngreso()
+      return fallar(error.message || 'El pedido de autorización no es válido o venció.')
+    }
     if (!('authorization_id' in data)) { location.href = data.redirect_url; return } // ya lo había autorizado
 
     $('cliente').textContent = (data.client && data.client.name) || 'Un asistente'
@@ -99,11 +106,23 @@
     mostrar('consentimiento')
   }
 
+  // Sin sesión válida: se descarta la guardada (solo en este navegador) y se muestra el ingreso.
+  function esSinSesion(err) {
+    return err && (err.name === 'AuthSessionMissingError' || err.status === 401 || /session missing|jwt|not authenticated/i.test(err.message || ''))
+  }
+  async function pedirIngreso() {
+    try { await sb.auth.signOut({ scope: 'local' }) } catch (_) {}
+    mostrar('ingreso')
+  }
+
   async function decidir(aprobar) {
     $('aprobar').disabled = $('rechazar').disabled = true
     const fn = aprobar ? sb.auth.oauth.approveAuthorization : sb.auth.oauth.denyAuthorization
     const { data, error } = await fn.call(sb.auth.oauth, authId, { skipBrowserRedirect: true })
-    if (error) return fallar(error.message)
+    if (error) {
+      if (esSinSesion(error)) { $('aprobar').disabled = $('rechazar').disabled = false; return pedirIngreso() }
+      return fallar(error.message)
+    }
     location.href = data.redirect_url
   }
 
@@ -120,6 +139,7 @@
     if (!p) { p = document.createElement('p'); p.className = 'error'; $('form-ingreso').append(p) }
     p.textContent = msg === 'Invalid login credentials' ? 'Correo o contraseña incorrectos.' : msg
   }
+  $('otra-cuenta').addEventListener('click', (e) => { e.preventDefault(); pedirIngreso() })
   $('aprobar').addEventListener('click', () => decidir(true))
   $('rechazar').addEventListener('click', () => decidir(false))
 
