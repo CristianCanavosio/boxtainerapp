@@ -27,7 +27,48 @@ type Herramienta = {
   descripcion: string
   funcion: string // nombre de la función ia_* en la base
   parametros: z.ZodRawShape
+  guarda?: boolean // true: cambia datos (Claude le pide permiso al usuario antes de usarla)
 }
+
+// Datos de una nota de pedido que Claude junta conversando. Lo que no está acá (distribución, terminaciones,
+// aberturas, instalaciones) va como texto en `detalle` y el vendedor lo pasa a la nota en la app.
+const datosNota = z
+  .object({
+    cliente: z.string().min(1).describe('Nombre del cliente'),
+    tipo_solicitud: z
+      .enum(['Presupuesto', 'Orden de compra confirmada'])
+      .optional()
+      .describe('Por defecto Presupuesto'),
+    empresa: z
+      .enum(['LT1 SAS', 'Boxtainers Argentina SAS', 'Refeer Containers SA', 'Total Containers SA', 'Utilbox SAS'])
+      .optional()
+      .describe('Razón social que vende. Si no se dice, la del vendedor'),
+    telefono: z.string().optional(),
+    correo: z.string().optional(),
+    cuit: z.string().optional(),
+    direccion: z.string().optional().describe('Dirección de entrega'),
+    fecha_entrega: fecha.optional().describe('Mínimo 5 días corridos para productos Company y 15 para el resto'),
+    producto: z
+      .string()
+      .min(1)
+      .describe(
+        'Uno de: Módulo habitable, Módulo habitable Company, Oficina, Oficina Company, Matera Company, Garita de seguridad Company, ' +
+          'Sanitario, Pañol, Showroom, o un contenedor: Contenedor 20 DV, Contenedor 20 DV OT, Contenedor 40 HC, Contenedor 40 HC OT, ' +
+          'Contenedor reefers, Cortado 20 DV parte trasera, Cortado 20 DV puerta original, Cortado 40 HC parte trasera, ' +
+          'Cortado 40 HC puerta original, Cortado 20 (3mts), Cortado 40 DV PT, Cortado 40 DV PO',
+      ),
+    tamano: z.enum(['20 DV', '40 DV', '40 HC']).optional().describe('Si el producto no lo fija'),
+    unidades: z.number().int().min(1).max(200).optional().describe('Por defecto 1'),
+    motor: z.enum(['Con motor', 'Sin motor']).optional().describe('Solo reefers'),
+    lado_que_se_conserva: z.enum(['Parte trasera', 'Puertas originales']).optional().describe('Solo contenedores cortados'),
+    largo_corte_cm: z.string().optional().describe('Solo contenedores cortados: largo final en cm'),
+    necesita_arquitectura: z.boolean().optional().describe('Por defecto true'),
+    detalle: z
+      .string()
+      .optional()
+      .describe('Todo lo demás que pidió el cliente: distribución, terminaciones, aberturas, instalaciones, comentarios'),
+  })
+  .describe('Datos de la nota de pedido')
 
 export const HERRAMIENTAS: Herramienta[] = [
   {
@@ -126,12 +167,37 @@ export const HERRAMIENTAS: Herramienta[] = [
     funcion: 'ia_costeo_proyecto',
     parametros: { p_proyecto: proyecto },
   },
+  {
+    nombre: 'preparar_nota_de_pedido',
+    descripcion:
+      'Primer paso para cargar una nota de pedido. NO guarda nada: arma la nota con los datos, devuelve un resumen, ' +
+      'lo que va a faltar completar en la app y un código de confirmación. Antes de llamarla, preguntá lo que falte ' +
+      '(cliente, producto, tamaño, unidades, fecha, contacto y lo que pidió el cliente). Después mostrale el resumen al ' +
+      'usuario tal cual y preguntale si la carga. Solo admin, líder de operaciones y ventas cargan notas.',
+    funcion: 'ia_preparar_nota',
+    parametros: { p_datos: datosNota },
+  },
+  {
+    nombre: 'cargar_nota_de_pedido',
+    descripcion:
+      'Guarda la nota de pedido como BORRADOR en Ventas, a nombre del usuario. Usarla SOLO después de preparar_nota_de_pedido ' +
+      'y de que el usuario haya dicho que sí al resumen, con exactamente los mismos datos y el código de confirmación. ' +
+      'Si cambió algo, volver a preparar. Después el vendedor la abre en la app, completa lo que falta y la envía.',
+    funcion: 'ia_cargar_nota',
+    parametros: {
+      p_datos: datosNota,
+      p_codigo: z.string().min(4).describe('El codigo_confirmacion que devolvió preparar_nota_de_pedido'),
+    },
+    guarda: true,
+  },
 ]
 
 export const INSTRUCCIONES = `Asistente de gestión de BoxTainer. Respondé en español rioplatense, claro y corto.
 Todo lo que devuelven estas herramientas ya está filtrado por el rol del usuario: no ofrezcas datos que no aparezcan ni supongas montos.
 No calcules plata por tu cuenta: los costos, precios y desvíos en USD los calcula la base. Si un dato no está, decilo.
-Estas herramientas solo leen. Si te piden cargar o cambiar algo, explicá que por ahora se hace desde la app.`
+Lo único que se puede cargar desde acá es una nota de pedido, y queda como borrador para revisar en la app:
+primero preparar_nota_de_pedido, mostrás el resumen, y cargar_nota_de_pedido solo si el usuario dice que sí.
+Nunca cargues sin ese sí. Cualquier otra carga o cambio, por ahora, se hace desde la app.`
 
 function texto(valor: unknown) {
   return { content: [{ type: 'text' as const, text: JSON.stringify(valor, null, 2) }] }
@@ -148,7 +214,9 @@ export function registrarHerramientas(server: McpServer, supabase: SupabaseClien
       {
         description: h.descripcion,
         inputSchema: z.object(h.parametros),
-        annotations: { readOnlyHint: true, openWorldHint: false },
+        annotations: h.guarda
+          ? { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+          : { readOnlyHint: true, openWorldHint: false },
       },
       async (args: Record<string, unknown>) => {
         // Los parámetros vacíos no se mandan: la función usa su valor por defecto.
@@ -158,11 +226,15 @@ export function registrarHerramientas(server: McpServer, supabase: SupabaseClien
         const { data, error: err } = await supabase.rpc(h.funcion, params)
         if (err) {
           console.error(`${h.funcion} falló`, err)
-          if (err.code === '42501') return error('No tenés permiso para ver esto con tu rol.')
+          if (err.code === '42501') {
+            return error(h.guarda || h.funcion === 'ia_preparar_nota'
+              ? `No tenés permiso para esto con tu rol: ${err.message}`
+              : 'No tenés permiso para ver esto con tu rol.')
+          }
           if (err.code === 'PGRST202') {
             return error(`La función ${h.funcion} no está instalada en la base (falta correr la migración del asistente).`)
           }
-          return error(`No pude leer los datos: ${err.message}`)
+          return error(h.guarda ? `No se pudo guardar: ${err.message}` : `No pude leer los datos: ${err.message}`)
         }
         return texto(data)
       },

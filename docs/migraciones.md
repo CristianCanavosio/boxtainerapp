@@ -119,3 +119,4 @@ Lo anterior al 4/12 sale de lo que se fue registrando en el proyecto. El 4/12 Cr
 | 0050 | techo humedos con precio | #95 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 4/12/2026 (fecha exacta sin registro) · Cristian · ✅ verificador 4/12 |
 | 0051 | ventana company | #96 | 4/12/2026 · Cristian · ✅ (carga desde cero) | ≤ 4/12/2026 (fecha exacta sin registro) · Cristian · ✅ verificador 4/12 |
 | 0052 | asistente de IA (funciones ia_* de solo lectura) | #99 | 4/12/2026 · Cristian · ✅ (tools/probar-asistente.sql con datos del paso 6: pasaron todas las pruebas, ve lo suyo y no de más) | 7/12/2026 · Cristian · ✅ (10 funciones ia_* sin security definer; prueba de permisos con usuarios reales: pasaron todas) |
+| 0053 | asistente de IA: nota de pedido como borrador |  |  |  |
