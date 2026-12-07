@@ -26,7 +26,8 @@ function aprCotEstado(c){
 function aprCotDeOC(c){const p=c.origen==='nota'&&c.proyecto_id?todos[c.proyecto_id]:null;return !!(p&&esNota(p)&&p.ficha.sol!=='Presupuesto');}
 const aprCotFrena=c=>['pendiente','devuelta'].includes(aprCotEstado(c));
 const APR_EST={pendiente:['🛂','Esperando aprobación','b-amar'],devuelta:['↩️','Devuelto por el administrador','b-rojo']};
-function aprCotsPend(){return (typeof cot!=='undefined'?cot.lista:[]).filter(c=>aprCotEstado(c)==='pendiente')
+// un presupuesto que volvió a quedar en borrador no se muestra para aprobar hasta que el vendedor lo termine
+function aprCotsPend(){return (typeof cot!=='undefined'?cot.lista:[]).filter(c=>aprCotEstado(c)==='pendiente'&&!(c.proyecto_id&&todos[c.proyecto_id]&&esBorrador(todos[c.proyecto_id])))
   .sort((a,b)=>String(a.aprob_pedida_en||a.actualizado_en).localeCompare(String(b.aprob_pedida_en||b.actualizado_en)));}
 // Aviso para el vendedor (y botones para el admin) dentro de la cotización o del presupuesto
 function aprCotAvisoHTML(c){
