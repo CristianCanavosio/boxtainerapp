@@ -22,7 +22,7 @@ Deno.serve(
       const handler = createMcpHandler(
         () => {
           const server = new McpServer(
-            { name: NOMBRE, version: '0.1.0' },
+            { name: NOMBRE, version: '0.2.0' },
             { instructions: INSTRUCCIONES },
           )
           registrarHerramientas(server, supabase)

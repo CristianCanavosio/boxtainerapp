@@ -57,6 +57,7 @@ from (values
   ('0050', not exists(select 1 from cot_equivalencias e where e.clave ~ '^Revestimiento (?!de techo ).+ \(baño/cocina\)$' and jsonb_array_length(e.composicion) > 0
              and not exists(select 1 from cot_equivalencias t where t.clave = 'Revestimiento de techo ' || lower(substring(e.clave from '^Revestimiento (.+) \(baño/cocina\)$')) || ' (baño/cocina)')), 'Techo de baño/cocina con el precio de la pared'),
   ('0051', coalesce((select pg_get_functiondef(f) like '%-- 0051%' from to_regprocedure('public._cot_calc_nota(jsonb,text,text,integer)') f where f is not null), false), 'Ventana Company por unidad'),
-  ('0052', to_regprocedure('public.ia_costeo_proyecto(text)') is not null and to_regclass('public.ia_semaforo_pedidos') is not null, 'Asistente de IA: funciones ia_* de solo lectura')
+  ('0052', to_regprocedure('public.ia_costeo_proyecto(text)') is not null and to_regclass('public.ia_semaforo_pedidos') is not null, 'Asistente de IA: funciones ia_* de solo lectura'),
+  ('0053', to_regprocedure('public.ia_cargar_nota(jsonb,text)') is not null and to_regclass('public.ia_cargas') is not null, 'Asistente de IA: nota de pedido como borrador')
 ) as m(migracion, ok, para_que)
 order by 1;

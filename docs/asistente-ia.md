@@ -80,6 +80,21 @@ Reglas para todas:
 | `ia_embudo_ventas(p_etapa, p_vendedor, p_solo_seguimientos boolean)` | | contactos por etapa, último presupuesto, seguimientos vencidos o de hoy |
 | `ia_costeo_proyecto(p_proyecto)` | `p_proyecto` obligatorio | costo por rubro, valor de venta, margen, gasto real vs. presupuesto. Si el rol no es admin: `raise exception ... using errcode = '42501'` |
 
+## Cargas desde el asistente (etapa 2, migración 0053)
+
+Regla: **nada se guarda sin el sí del usuario**. Cada carga son dos funciones:
+1. `ia_preparar_*` — no guarda. Arma lo que se va a cargar, devuelve un resumen, lo que falta y un `codigo_confirmacion`
+   (depende del usuario, de los datos y del día).
+2. `ia_cargar_*(datos, codigo)` — guarda solo si el código coincide con los mismos datos (si cambió algo, hay que volver a
+   preparar). Es `security invoker` (RLS de siempre) y deja una fila en `ia_cargas` (quién, qué, cuándo; el admin ve todas).
+
+En el conector, las de preparar se marcan como solo lectura y las de cargar como "guarda datos" (`readOnlyHint: false`),
+así Claude pide permiso antes de usarlas.
+
+| Función | Quién | Qué hace |
+|---|---|---|
+| `ia_preparar_nota(p_datos jsonb)` / `ia_cargar_nota(p_datos jsonb, p_codigo text)` | admin, líder, ventas (los que crean proyectos en la app) | Nota de pedido como **borrador en Ventas** (como "Guardar borrador"), a nombre del usuario. Lo que contó el cliente y no entra en los datos (distribución, terminaciones, aberturas, instalaciones) va a las notas del proyecto. El vendedor la abre en la app, completa y envía: las reglas de la nota (plazo, correo, valor, aprobación del admin, precio) siguen en la app. |
+
 ## Antes del piloto
 - **Valor de venta**: hoy lo ve cualquiera que vea el proyecto, incluido el supervisor (ver "Límites conocidos"). El asistente hereda eso. Si no debe verlo, moverlo a una tabla aparte antes de abrir el asistente a supervisores.
 - **Semáforo**: si la regla de colores (4 h amarillo, 24 h rojo, fechas) vive en el JavaScript de la app, llevarla a una vista SQL para que la app y el asistente calculen lo mismo.

@@ -1,7 +1,12 @@
 -- APAGAR EL ASISTENTE DE IA (deshace la 0052). Solo borra las funciones ia_* y la vista del semáforo.
 -- No toca ninguna tabla ni dato: la app sigue igual. Correr en el SQL Editor de la base que corresponda.
 -- No es una migración numerada a propósito: se usa solo si hay que apagarlo.
--- Para volver a prenderlo: correr de nuevo supabase/migrations/0052_asistente_ia.sql.
+-- Para volver a prenderlo: correr de nuevo supabase/migrations/0052_asistente_ia.sql y 0053_asistente_nota_borrador.sql.
+-- 0053 (cargas): las funciones; la tabla ia_cargas (registro de lo que cargó el asistente) se deja para no perder el historial
+drop function if exists ia_cargar_nota(jsonb, text);
+drop function if exists ia_preparar_nota(jsonb);
+drop function if exists _ia_armar_nota(jsonb);
+-- 0052 (consultas)
 drop function if exists ia_quien_soy();
 drop function if exists ia_resumen_operativo();
 drop function if exists ia_buscar_proyectos(text, text, text, text, int);
