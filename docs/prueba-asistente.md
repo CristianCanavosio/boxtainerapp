@@ -9,6 +9,11 @@ Usuarios de prueba: contraseña `Prueba2026!`. Datos: pasos 4 y 6 de la base de 
 3. Se abre la pantalla de BoxTainer (cartel violeta): entrar con el usuario de prueba del rol y tocar **Autorizar**.
 4. Para cambiar de rol: en Claude, desconectar el conector; en la vista previa, cerrar sesión de la app; volver a conectar y entrar con el otro usuario. Abrir un chat nuevo para cada rol.
 
+## Resultados en Prueba
+- 7/12/2026 · Cristian · admin (Claude en la compu): ✅
+- 7/12/2026 · Cristian · supervisor (Claude en el celular): ✅ "respondió todo bien"
+- ventas y aluminio: pendientes
+
 ## Planilla
 
 | # | Usuario | Pregunta | Lo esperado | Lo que respondió | ✅/❌ |
