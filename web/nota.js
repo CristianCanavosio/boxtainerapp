@@ -135,6 +135,14 @@ function murosInternos(){if(!d.espacios.length)return 0;const T=tabs();
 const MURO='Muro interior';
 const COLORES=['Blanco','Gris claro','Gris grafito','Negro','Azul','Verde inglés','Otro'];
 const SIN_PINT='No lleva'; // pintura exterior: el contenedor queda sin pintar por fuera
+// "No lleva" en todas las configuraciones de la nota, también en los Company (pedido de Cristian 8/12).
+// Donde ya había una opción equivalente ('Sin revestimiento', 'Sin pintura', 'No') se guarda el valor de siempre
+// y solo se muestra como "No lleva"; piso, puertas interiores, línea y revestimientos de baño/cocina guardan 'No lleva'.
+// Puertas exteriores, ventanas e instalación eléctrica tienen su tilde: d.sinPuertas, d.sinVentanas, d.sinElec.
+const NO='No lleva', SIN_REV='Sin revestimiento';
+const lleva=v=>!!v&&v!==NO;
+// lo que se sacó al tildar "No lleva" (para devolverlo si se destilda sin salir de la nota)
+let guardadoNo={};
 let paso=0, intento=false, opts={}, archivos=[], ocupado=false;
 // valor de venta de una orden de compra sin presupuesto: obligatorio (pedido de Cristian 27/11). No va en la ficha: la plata no la ven todos
 let valVenta='';
@@ -167,15 +175,20 @@ function nuevo(){return {empresa:'',arq:'Sí',sol:'',cli:'',tel:'',mail:'',cuit:
   unidades:1,prod:'',cont:'',ot:false,tam:'',motor:'',corte:'',lado:'',largo:'',ancho:'',alto:'',
   espacios:[],tab:null,
   pExt:'',pExtOtro:'',pExtP:false,pInt:'',pIntOtro:'',piso:'',rev:[],revAsig:{},revExt:'',pInterior:'',
-  linea:'',vidrio:'',puertas:[nuevaPuerta()],puertaP:false,ventanas:[],segunPlano:false,
-  ventInst:'',elec:{},aa:'',aaFrig:'',aaEsp:'',aaCant:'',termo:'',termoL:'',termoTipo:'',tanque:'',tanqueL:'',
+  linea:'',vidrio:'',puertas:[nuevaPuerta()],puertaP:false,ventanas:[],segunPlano:false,sinPuertas:false,sinVentanas:false,
+  ventInst:'',elec:{},sinElec:false,aa:'',aaFrig:'',aaEsp:'',aaCant:'',termo:'',termoL:'',termoTipo:'',tanque:'',tanqueL:'',
   obs:'',archivos:[],confirmado:false}}
 let d=nuevo();
 const raiz=()=>document.getElementById('nota');
 const $=s=>raiz().querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function ops(key,lista,val,extra=''){return `<div class="ops">${lista.map(o=>`<div class="op ${val===o?'sel':''}" data-k="${key}" data-v="${esc(o)}" ${extra}>${esc(o)}</div>`).join('')}</div>`}
+// Opciones con un "No lleva" al principio: noV es el valor que se guarda (el de siempre, si ya existía)
+function opsNo(key,lista,val,noV=NO){return `<div class="ops"><div class="op no ${val===noV?'sel':''}" data-k="${key}" data-v="${esc(noV)}">${NO}</div>`+ops(key,lista.filter(o=>o!==noV),val).slice('<div class="ops">'.length)}
+// Varias opciones con un "No lleva" que excluye a las demás
+function multiNo(key,lista,vals,noV){return `<div class="ops"><div class="op no ${vals.includes(noV)?'sel':''}" data-m="${key}" data-v="${esc(noV)}">${NO}</div>`+multi(key,lista.filter(o=>o!==noV),vals).slice('<div class="ops">'.length)}
 function multi(key,lista,vals,lab){return `<div class="ops">${lista.map(o=>`<div class="op ${vals.includes(o)?'sel':''}" data-m="${key}" data-v="${esc(o)}">${esc(lab?lab(o):o)}</div>`).join('')}</div>`}
+function noBox(key,lab){return `<label class="chk" style="margin-bottom:8px"><input type="checkbox" data-c="${key}" ${d[key]?'checked':''}> <b>${esc(lab)}</b></label>`}
 function confBox(key,val){return `<label class="conf"><input type="checkbox" data-c="${key}" ${val?'checked':''}> A confirmar</label>`}
 function setPath(path,v){const ks=path.split('.');let o=d;ks.slice(0,-1).forEach(k=>o=o[k]);o[ks.at(-1)]=v}
 const total=()=>d.espacios.length;
@@ -188,8 +201,8 @@ const nid=()=>Math.random().toString(36).slice(2,8);
 function nuevoEsp(tipo,ubi){
   const x={id:nid(),tipo,ubi:ubi||'',items:(DEF_ITEMS[tipo]||[]).slice()};if(tipo==='cocina')x.ml=ML_COCINA;if(tipo==='bano')x.rev=REV_BANO;
   d.espacios.push(x);
-  if(tipo==='bano')d.ventanas.push({esp:etiqueta(x),med:'60 × 40 (baño)',ancho:'60',alto:'40',tipo:tiposVentana().includes('Ventiluz')?'Ventiluz':'',pared:'',pos:x.ubi||'',prot:'',auto:x.id});
-  if(tipo==='habitacion')d.ventanas.push({esp:etiqueta(x),med:'',ancho:'',alto:'',tipo:'',pared:'',pos:x.ubi||'',prot:'',auto:x.id});
+  if(tipo==='bano'&&!d.sinVentanas)d.ventanas.push({esp:etiqueta(x),med:'60 × 40 (baño)',ancho:'60',alto:'40',tipo:tiposVentana().includes('Ventiluz')?'Ventiluz':'',pared:'',pos:x.ubi||'',prot:'',auto:x.id});
+  if(tipo==='habitacion'&&!d.sinVentanas)d.ventanas.push({esp:etiqueta(x),med:'',ancho:'',alto:'',tipo:'',pared:'',pos:x.ubi||'',prot:'',auto:x.id});
   return x}
 // las ventanas que trajo un espacio siguen su nombre (Baño → Baño 1 cuando se agrega otro)
 function syncAuto(){d.ventanas.forEach(v=>{if(!v.auto)return;const x=d.espacios.find(y=>y.id===v.auto);if(x)v.esp=etiqueta(x)})}
@@ -211,8 +224,8 @@ function errores(){
     const u=Number(d.unidades);if(!Number.isInteger(u)||u<1)e.push('La cantidad de unidades tiene que ser un número entero, 1 o más');else if(u>MAX_U)e.push(`Máximo ${MAX_U} unidades por nota`)}
   if(esSolo(d.prod)&&paso>=2&&paso<=5)return e;
   if(paso===2){if(esModulo(d.prod)&&!total())e.push('Elegí al menos un espacio');d.espacios.forEach(x=>{if(!x.ubi)e.push(`Elegí dónde va ${etiqueta(x).toLowerCase()}`);});if(!revisandoGuardada)e.push(...cortos())}
-  if(paso===3){if(!d.pExt&&!d.pExtP)e.push('Elegí la pintura exterior o marcala a confirmar');if(d.pExt==='Otro'&&!d.pExtOtro.trim()&&!d.pExtP)e.push('Escribí el color o código exterior');if(d.pInt==='Otro'&&!d.pIntOtro.trim())e.push('Escribí el color o código interior');if(!d.revExt)e.push('Elegí el revestimiento exterior');if(!d.piso)e.push('Elegí el piso');if(!d.rev.length)e.push('Elegí el revestimiento interior');if(d.rev.length>1)revDestinos().forEach(x=>{if(!d.rev.includes(d.revAsig[x.k]))e.push(`Elegí qué revestimiento va en ${x.n.toLowerCase()}`)});if(nPuertasInt()&&!d.pInterior)e.push('Elegí las puertas interiores')}
-  if(paso===4){if(!d.linea&&!d.segunPlano)e.push('Elegí la línea de aberturas');if(d.ventanas.length&&!soloHueco()&&!d.vidrio&&!esDVH()&&!revisandoGuardada)e.push('Elegí el tipo de vidrio de las ventanas');
+  if(paso===3){if(!d.pExt&&!d.pExtP)e.push('Elegí la pintura exterior o marcala a confirmar');if(d.pExt==='Otro'&&!d.pExtOtro.trim()&&!d.pExtP)e.push('Escribí el color o código exterior');if(d.pInt==='Otro'&&!d.pIntOtro.trim())e.push('Escribí el color o código interior');if(!d.revExt)e.push('Elegí el revestimiento exterior');if(!d.piso)e.push('Elegí el piso');if(!d.rev.length)e.push('Elegí el revestimiento interior o marcá que no lleva');if(d.rev.length>1)revDestinos().forEach(x=>{if(!d.rev.includes(d.revAsig[x.k]))e.push(`Elegí qué revestimiento va en ${x.n.toLowerCase()}`)});if(nPuertasInt()&&!d.pInterior)e.push('Elegí las puertas interiores o marcá que no lleva')}
+  if(paso===4){if(!d.linea&&!d.segunPlano)e.push('Elegí la línea de aberturas o marcá que no lleva');if(d.linea===NO&&d.ventanas.length&&!soloHueco())e.push('Hay ventanas cargadas: elegí la línea o tildá que no lleva ventanas');if(d.ventanas.length&&!soloHueco()&&!d.vidrio&&!esDVH()&&!revisandoGuardada)e.push('Elegí el tipo de vidrio de las ventanas');
     if(!d.puertaP)puertasVal().forEach((p,i)=>{const n=d.puertas.length>1?' '+(i+1):'';if(!p.tipo||!p.pared||!p.mano)e.push(`Completá tipo, pared y apertura de la puerta${n} (o marcá las puertas a confirmar)`);else if(esLateral(p.pared)&&!p.pos)e.push(`Elegí en qué parte del ${p.pared.toLowerCase()} va la puerta${n}`);if(p.med==='Otra'&&(!p.ancho||!p.alto))e.push(`Poné ancho y alto de la puerta${n}`);if(!revisandoGuardada){const m=msgExceso(p,true,'Puerta'+n);if(m)e.push(m)}});
     d.ventanas.forEach((v,i)=>{if(!v.esp||!v.ancho||!v.alto||!v.tipo||!v.pared)e.push(`Completá la ventana ${i+1}`);else if(esLateral(v.pared)&&!v.pos)e.push(`Elegí en qué parte del ${v.pared.toLowerCase()} va la ventana ${i+1}`);if(!revisandoGuardada){const m=msgExceso(v,false,'Ventana '+(i+1));if(m)e.push(m)}});
     const L=largoTot(),A=Number(d.ancho)||244;
@@ -276,7 +289,7 @@ function render(){
     h=`<div class="paso-t">Distribución</div><div class="paso-s">Cada espacio se personaliza por separado. Elegí qué querés poner y tocá en el dibujo dónde va.</div><div class="card" id="np-croq">${croquisEsp()}</div><div class="card">
     ${Object.keys(ESP).map(k=>`<div class="esp"><div class="esp-h"><b>${ESP[k]}</b><div class="cnt"><button data-menos="${k}">−</button><span>${cuenta(k)}</span><button data-mas="${k}">+</button></div></div>
       ${d.espacios.filter(x=>x.tipo===k).map(x=>`<div class="sub"><div class="lbl">${esc(etiqueta(x))}: ¿dónde va?</div>${ops('ubi.'+x.id,UBI,x.ubi||'')}${puertaOps(x)}${k==='habitacion'?`<div class="auto" style="margin-top:6px">Ya trae su ventana (elegí medida y pared en Aberturas), tabique y puerta.</div>`:''}
-      ${ITEMS[k]?`${k==='bano'?`<div class="auto" style="margin-top:10px">🚽 El baño lleva siempre <b>inodoro, vanitory con grifería, lavamatic (ducha higiénica) y espejo</b>, con revestimiento símil mármol. También ventiluz (elegí la pared en Aberturas), tabique y puerta.</div><div class="lbl" style="margin-top:10px">Opcionales <small>tocá lo que lleve</small></div>${multi('it.'+x.id,ITEMS.bano.filter(i=>!BANO_FIJO.includes(i)),x.items,itemTxt)}${(x.items||[]).includes('Termotanque')?`<div class="auto" style="margin-top:6px">Los litros y el tipo del termotanque se eligen en Instalaciones.</div>`:''}`:`<div class="lbl" style="margin-top:10px">¿Qué lleva ${esc(etiqueta(x).toLowerCase())}? <small>tocá todo lo que aplique</small></div>${multi('it.'+x.id,ITEMS[k],x.items,itemTxt)}`}${k==='cocina'?`<div class="lbl" style="margin-top:10px">Metros de mesada <small>bajo mesada y alacena se cotizan por metro</small></div><div class="unidad"><input type="number" inputmode="decimal" step="0.1" min="0.5" data-esml="${esc(x.id)}" value="${esc(x.ml??ML_COCINA)}"><b>m</b></div>`:''}<div class="lbl" style="margin-top:10px">Revestimiento de paredes <small>opcional · tocá de nuevo para sacarlo</small></div>${ops('rh.'+x.id,REV_HUM,x.rev||'')}<div class="lbl" style="margin-top:10px">Revestimiento de techo <small>opcional · tocá de nuevo para sacarlo</small></div>${ops('rt.'+x.id,REV_HUM,x.revT||'')}`:''}</div>`).join('')}</div>`).join('')}
+      ${ITEMS[k]?`${k==='bano'?`<div class="auto" style="margin-top:10px">🚽 El baño lleva siempre <b>inodoro, vanitory con grifería, lavamatic (ducha higiénica) y espejo</b>, con revestimiento símil mármol. También ventiluz (elegí la pared en Aberturas), tabique y puerta.</div><div class="lbl" style="margin-top:10px">Opcionales <small>tocá lo que lleve</small></div>${multi('it.'+x.id,ITEMS.bano.filter(i=>!BANO_FIJO.includes(i)),x.items,itemTxt)}${(x.items||[]).includes('Termotanque')?`<div class="auto" style="margin-top:6px">Los litros y el tipo del termotanque se eligen en Instalaciones.</div>`:''}`:`<div class="lbl" style="margin-top:10px">¿Qué lleva ${esc(etiqueta(x).toLowerCase())}? <small>tocá todo lo que aplique</small></div>${multi('it.'+x.id,ITEMS[k],x.items,itemTxt)}`}${k==='cocina'?`<div class="lbl" style="margin-top:10px">Metros de mesada <small>bajo mesada y alacena se cotizan por metro</small></div><div class="unidad"><input type="number" inputmode="decimal" step="0.1" min="0.5" data-esml="${esc(x.id)}" value="${esc(x.ml??ML_COCINA)}"><b>m</b></div>`:''}<div class="lbl" style="margin-top:10px">Revestimiento de paredes</div>${opsNo('rh.'+x.id,REV_HUM,x.rev||NO)}<div class="lbl" style="margin-top:10px">Revestimiento de techo</div>${opsNo('rt.'+x.id,REV_HUM,x.revT||NO)}`:''}</div>`).join('')}</div>`).join('')}
     </div><div class="card"><div class="lbl">Croquis o plano del cliente <small>recomendado · hasta ${MAX_CROQUIS} archivos</small></div>
       ${opts.croquisPrevios?`<div class="auto">Ya ${opts.croquisPrevios===1?'hay 1 archivo subido':'hay '+opts.croquisPrevios+' archivos subidos'} en este proyecto.</div>`:''}
       ${archivos.map((f,i)=>`<div class="auto">📎 ${esc(f.name)}: se sube al guardar <button class="x" data-quitaf="${i}">Quitar</button></div>`).join('')}
@@ -285,15 +298,15 @@ function render(){
   }
   if(paso===3){
     h=`<div class="paso-t">Terminaciones</div><div class="paso-s">&nbsp;</div>
-    <div class="card ${d.pExtP?'pend':''}"><div class="lbl">Pintura exterior ${confBox('pExtP',d.pExtP)}</div>${ops('pExt',[...COLORES,SIN_PINT],d.pExt)}
+    <div class="card ${d.pExtP?'pend':''}"><div class="lbl">Pintura exterior ${confBox('pExtP',d.pExtP)}</div>${opsNo('pExt',COLORES,d.pExt,SIN_PINT)}
       ${d.pExt==='Otro'?`<div class="fila"><input type="text" data-i="pExtOtro" placeholder="Color o código (ej: RAL 5010)" value="${esc(d.pExtOtro)}"></div>`:''}</div>
-    <div class="card"><div class="lbl">Revestimiento exterior</div>${ops('revExt',REV_EXT,d.revExt)}</div>
-    <div class="card"><div class="lbl">Pintura interior</div>${ops('pInt',['Blanco','Gris claro','Sin pintura','Otro'],d.pInt)}
+    <div class="card"><div class="lbl">Revestimiento exterior</div>${opsNo('revExt',REV_EXT,d.revExt,SIN_REV)}</div>
+    <div class="card"><div class="lbl">Pintura interior</div>${opsNo('pInt',['Blanco','Gris claro','Otro'],d.pInt,'Sin pintura')}
       ${d.pInt==='Otro'?`<div class="fila"><input type="text" data-i="pIntOtro" placeholder="Color o código (ej: RAL 9002)" value="${esc(d.pIntOtro)}"></div>`:''}</div>
-    <div class="card"><div class="lbl">Piso</div>${ops('piso',['Original','Original epoxy alto tránsito','Original laqueado','Flotante madera','Flotante PVC','Goma','Vinílico'],d.piso)}</div>
-    <div class="card"><div class="lbl">Revestimiento interior <small>podés elegir más de uno</small></div>${d.espacios.some(x=>ITEMS[x.tipo])?'<div class="aviso" style="text-align:left;margin:-4px 0 8px">Baños y cocina ya tienen su revestimiento elegido en Distribución.</div>':''}${multi('rev',REV_INT,d.rev)}
+    <div class="card"><div class="lbl">Piso</div>${opsNo('piso',['Original','Original epoxy alto tránsito','Original laqueado','Flotante madera','Flotante PVC','Goma','Vinílico'],d.piso)}</div>
+    <div class="card"><div class="lbl">Revestimiento interior <small>podés elegir más de uno</small></div>${d.espacios.some(x=>ITEMS[x.tipo])?'<div class="aviso" style="text-align:left;margin:-4px 0 8px">Baños y cocina ya tienen su revestimiento elegido en Distribución.</div>':''}${multiNo('rev',REV_INT,d.rev,SIN_REV)}
       ${d.rev.length>1?`<div class="auto" style="margin-top:12px"><b>Elegiste ${d.rev.length} revestimientos.</b> Indicá cuál va en cada ${d.espacios.length?'espacio':'parte del contenedor'}:</div>${revDestinos().map(x=>`<div class="sub"><div class="lbl">${esc(x.n)}</div>${ops('ra.'+x.k,d.rev,d.revAsig[x.k]||'')}</div>`).join('')}`:''}</div>
-    ${nPuertasInt()?`<div class="card"><div class="lbl">Puertas interiores${cerrados()?' <small>cada baño y habitación lleva la suya</small>':''}</div>${ops('pInterior',['Aluminio','Chapa contenedor','Madera'],d.pInterior)}</div>`:''}`;
+    ${nPuertasInt()?`<div class="card"><div class="lbl">Puertas interiores${cerrados()?' <small>cada baño y habitación lleva la suya</small>':''}</div>${opsNo('pInterior',['Aluminio','Chapa contenedor','Madera'],d.pInterior)}</div>`:''}`;
   }
   if(paso===4){
     const espOps=d.espacios.map(etiqueta);
@@ -301,11 +314,12 @@ function render(){
     ${hayPlano()?`<div class="card ${d.segunPlano?'pend':''}"><label class="chk"><input type="checkbox" data-c="segunPlano" ${d.segunPlano?'checked':''}> <b>Seguir tal cual plano adjunto</b></label>
       <div class="aviso" style="text-align:left">${d.segunPlano?'Puertas y ventanas van como en el plano. Podés avanzar sin cargarlas, o cargar alguna igual si querés dejarla aclarada.':'Si el cliente o arquitectura ya mandaron un plano con las aberturas, tildalo y avanzá sin cargarlas una por una.'}</div></div>`
       :`<div class="aviso" style="text-align:left;margin-bottom:8px">¿Hay un plano con las aberturas? Subilo en Distribución y vas a poder seguirlo tal cual.</div>`}
-    <div class="card"><div class="lbl">Línea de aberturas${d.segunPlano?' <small>opcional</small>':''}</div>${ops('linea',listaCon(LINEAS,d.linea),d.linea)}</div>
-    ${soloHueco()?'':`<div class="card"><div class="lbl">Tipo de vidrio de las ventanas${d.ventanas.length?'':' <small>si hay ventanas</small>'}</div>${ops('vidrio',listaCon(VIDRIOS,d.vidrio),d.vidrio)}</div>`}
+    <div class="card"><div class="lbl">Línea de aberturas${d.segunPlano?' <small>opcional</small>':''}</div>${opsNo('linea',listaCon(LINEAS,d.linea),d.linea)}</div>
+    ${soloHueco()||d.sinVentanas?'':`<div class="card"><div class="lbl">Tipo de vidrio de las ventanas${d.ventanas.length?'':' <small>si hay ventanas</small>'}</div>${ops('vidrio',listaCon(VIDRIOS,d.vidrio),d.vidrio)}</div>`}
     <div class="card" id="np-croqa">${barraAbert()}<div id="np-croqa-d">${abertSVG(true)}</div></div>
-    <div class="card ${d.puertaP?'pend':''}"><div class="lbl">Puertas exteriores <small>${d.puertas.length} cargada${d.puertas.length>1?'s':''}</small> ${confBox('puertaP',d.puertaP)}</div>
-      ${d.puertas.map((p,i)=>`<div class="abert"><div class="abert-h">Puerta ${i+1} <span style="color:var(--nar)">(P${i+1})</span>${d.puertas.length>1?`<button class="x" data-quitarp="${i}">Quitar</button>`:''}</div>
+    <div class="card ${d.puertaP?'pend':''}"><div class="lbl">Puertas exteriores ${d.sinPuertas?'':`<small>${d.puertas.length} cargada${d.puertas.length>1?'s':''}</small> ${confBox('puertaP',d.puertaP)}`}</div>
+      ${noBox('sinPuertas','No lleva puertas exteriores')}
+      ${d.sinPuertas?'<div class="aviso" style="text-align:left">No se agrega ninguna puerta exterior.</div>':d.puertas.map((p,i)=>`<div class="abert"><div class="abert-h">Puerta ${i+1} <span style="color:var(--nar)">(P${i+1})</span>${d.puertas.length>1?`<button class="x" data-quitarp="${i}">Quitar</button>`:''}</div>
       <div class="lbl" style="font-weight:600">Tipo</div>${ops('pu.'+i+'.tipo',listaCon(tiposPuerta(),p.tipo),p.tipo)}
       <div class="lbl" style="font-weight:600;margin-top:10px">Medida (ancho)</div>${ops('pu.'+i+'.med',['80','90','Otra'],p.med)}
       ${p.med==='Otra'?`<div class="fila"><div class="unidad"><input type="number" data-pui="${i}.ancho" placeholder="Ancho" value="${esc(p.ancho)}"><b>cm</b></div><div class="unidad"><input type="number" data-pui="${i}.alto" placeholder="Alto" value="${esc(p.alto)}"><b>cm</b></div></div>`:''}
@@ -314,8 +328,10 @@ function render(){
       ${esLateral(p.pared)?`<div class="lbl" style="font-weight:600;margin-top:10px">¿En qué parte del ${p.pared.toLowerCase()}?</div>${ops('pu.'+i+'.pos',UBI,p.pos)}`:''}
       <div class="lbl" style="font-weight:600;margin-top:10px">Apertura</div>${ops('pu.'+i+'.mano',['Hacia afuera, bisagra izquierda','Hacia afuera, bisagra derecha','Hacia adentro, bisagra izquierda','Hacia adentro, bisagra derecha'],p.mano)}
       <div class="lbl" style="font-weight:600;margin-top:10px">Protección</div>${ops('pu.'+i+'.prot',['Reja','Postigón','Sin protección'],p.prot)}</div>`).join('')}
-      <button class="add" id="np-add-p">+ Agregar puerta</button></div>
-    <div class="card"><div class="lbl">Ventanas <small>${d.ventanas.length} cargadas</small></div>
+      ${d.sinPuertas?'':'<button class="add" id="np-add-p">+ Agregar puerta</button>'}</div>
+    <div class="card"><div class="lbl">Ventanas ${d.sinVentanas?'':`<small>${d.ventanas.length} cargadas</small>`}</div>
+      ${noBox('sinVentanas','No lleva ventanas')}
+      ${d.sinVentanas?'<div class="aviso" style="text-align:left">No se agrega ninguna ventana (tampoco el ventiluz del baño ni la ventana de las habitaciones).</div>':''}
       ${d.ventanas.length?`<div class="lbl" style="font-weight:600">¿Colocamos las ventanas?</div>${ops('ventInst',VENT_INST,soloHueco()?VENT_INST[1]:VENT_INST[0])}${soloHueco()?'<div class="auto" style="margin-top:6px">Dejamos los huecos con su bastidor, sin ventana ni vidrio. Igual cargá medida y pared de cada una.</div>':''}`:''}
       ${d.ventanas.map((v,i)=>`<div class="abert"><div class="abert-h">Ventana ${i+1} <span style="color:var(--azul)">(V${i+1})</span><button class="x" data-quitar="${i}">Quitar</button></div>
         <div class="lbl" style="font-weight:600">Espacio</div>${ops('v.'+i+'.esp',espOps.length?espOps:['General'],v.esp)}
@@ -327,22 +343,22 @@ function render(){
         ${esLateral(v.pared)?`<div class="lbl" style="font-weight:600;margin-top:8px">¿En qué parte del ${v.pared.toLowerCase()}?</div>${ops('v.'+i+'.pos',UBI,v.pos)}`:''}
         <div class="lbl" style="font-weight:600;margin-top:8px">Protección</div>${ops('v.'+i+'.prot',['Reja','Mosquitero','Sin protección'],v.prot)}
         ${soloHueco()?'':`<div class="lbl" style="font-weight:600;margin-top:8px">Cortina</div>${ops('v.'+i+'.cortina',[CORTINA,'Sin cortina'],v.cortina||'Sin cortina')}`}</div>`).join('')}
-      <button class="add" id="np-add-v">+ Agregar ventana</button></div>`;
+      ${d.sinVentanas?'':'<button class="add" id="np-add-v">+ Agregar ventana</button>'}</div>`;
   }
   if(paso===5){
-    const esps=d.espacios.map(etiqueta);if(!esps.length)esps.push('General');Object.keys(d.elec).forEach(k=>{if(!esps.includes(k))delete d.elec[k]});
-    h=`<div class="paso-t">Instalaciones</div><div class="paso-s">Tablero y disyuntor van incluidos.</div>
-    <div class="card"><div class="lbl">Electricidad por espacio</div>${esps.map(e=>{const x=d.elec[e]||(d.elec[e]={tomas:2,luces:1,tipo:'Plafón',luz:'Fría'});return `<div class="esp"><div class="esp-h"><b>${esc(e)}</b></div>
+    const esps=d.sinElec?[]:d.espacios.map(etiqueta);if(!esps.length&&!d.sinElec)esps.push('General');Object.keys(d.elec).forEach(k=>{if(!esps.includes(k))delete d.elec[k]});
+    h=`<div class="paso-t">Instalaciones</div><div class="paso-s">${d.sinElec?'Sin instalación eléctrica.':'Tablero y disyuntor van incluidos.'}</div>
+    <div class="card"><div class="lbl">Electricidad por espacio</div>${noBox('sinElec','No lleva instalación eléctrica')}${esps.map(e=>{const x=d.elec[e]||(d.elec[e]={tomas:2,luces:1,tipo:'Plafón',luz:'Fría'});return `<div class="esp"><div class="esp-h"><b>${esc(e)}</b></div>
       <div class="fila"><div><div class="lbl" style="font-weight:600">Tomas</div><div class="cnt"><button data-em="${esc(e)}|tomas">−</button><span>${x.tomas}</span><button data-ep="${esc(e)}|tomas">+</button></div></div>
       <div><div class="lbl" style="font-weight:600">Luces</div><div class="cnt"><button data-em="${esc(e)}|luces">−</button><span>${x.luces}</span><button data-ep="${esc(e)}|luces">+</button></div></div></div>
       <div class="fila">${ops('elec.'+e+'.tipo',['Plafón','Tubo LED'],x.tipo)}</div><div class="fila">${ops('elec.'+e+'.luz',['Fría','Cálida'],x.luz)}</div></div>`}).join('')}</div>
-    <div class="card"><div class="lbl">Aire acondicionado</div>${ops('aa',['No','Solo pre-instalación','Sí, con equipo'],d.aa)}
+    <div class="card"><div class="lbl">Aire acondicionado</div>${opsNo('aa',['Solo pre-instalación','Sí, con equipo'],d.aa,'No')}
       ${d.aa==='Sí, con equipo'?`<div class="fila">${ops('aaFrig',['2.250 fg','3.000 fg','4.500 fg'],d.aaFrig)}</div>`:''}
       ${d.aa&&d.aa!=='No'?`<div class="fila"><div class="lbl" style="margin:4px 0">Cantidad de equipos por unidad${/Company$/.test(d.prod||'')?` <small>(${esc(d.prod)} lleva ${aaPorDefecto()})</small>`:''}</div>
         <input type="number" inputmode="numeric" min="1" max="10" step="1" data-i="aaCant" placeholder="${aaPorDefecto()}" value="${esc(d.aaCant||'')}" style="max-width:120px"></div>`:''}</div>
-    <div class="card"><div class="lbl">Termotanque</div>${ops('termo',['No','Sí'],d.termo)}
+    <div class="card"><div class="lbl">Termotanque</div>${opsNo('termo',['Sí'],d.termo,'No')}
       ${d.termo==='Sí'?`<div class="fila"><div class="unidad"><input type="number" data-i="termoL" placeholder="Capacidad" value="${esc(d.termoL)}"><b>litros</b></div></div><div class="fila">${ops('termoTipo',['Eléctrico','Gas'],d.termoTipo)}</div>`:''}</div>
-    <div class="card"><div class="lbl">Tanque de agua</div>${ops('tanque',['No','Sí'],d.tanque)}
+    <div class="card"><div class="lbl">Tanque de agua</div>${opsNo('tanque',['Sí'],d.tanque,'No')}
       ${d.tanque==='Sí'?`<div class="fila"><div class="unidad"><input type="number" data-i="tanqueL" placeholder="Capacidad" value="${esc(d.tanqueL)}"><b>litros</b></div></div>`:''}</div>`;
   }
   if(paso===6){
@@ -375,14 +391,14 @@ function espDesc(x){const g=geoEsp(x);return `${etiqueta(x)} (${(x.ubi||'?').toL
 function puertaTxt(x){const g=geoEsp(x),pu=g&&puertaDe(x,g.i,g.j,g.n);if(!pu)return '';const q=posTxt(pu.pared,pu.pos);return ', puerta interior hacia '+haciaTxt(x,g,pu.pared).toLowerCase()+' '+q[0].toLowerCase()+q.slice(1)}
 function sinTabTxt(){const T=tabs();return [0,1].filter(k=>T.off[k]&&tabUsada(k)).map(k=>`. Sin tabique entre ${(nomZona(k)||'el espacio libre').toLowerCase()} y ${(nomZona(k+1)||'el espacio libre').toLowerCase()}`).join('')}
 function resumenCuerpo(){
-  const espTxt=(d.espacios.map(x=>`${espDesc(x)}${x.items&&x.items.length?' con '+x.items.join(', ').toLowerCase():''}${x.rev?', revestimiento '+x.rev.toLowerCase():''}${x.revT?', techo '+x.revT.toLowerCase():''}${x.art&&Object.keys(x.art).length?', sanitarios ubicados como en el dibujo':''}${puertaTxt(x)}`).join('; ')||'sin divisiones')+sinTabTxt();
+  const espTxt=(d.espacios.map(x=>`${espDesc(x)}${x.items&&x.items.length?' con '+x.items.join(', ').toLowerCase():''}${x.rev?(lleva(x.rev)?', revestimiento '+x.rev.toLowerCase():', sin revestimiento'):''}${x.revT?(lleva(x.revT)?', techo '+x.revT.toLowerCase():', techo sin revestimiento'):''}${x.art&&Object.keys(x.art).length?', sanitarios ubicados como en el dibujo':''}${puertaTxt(x)}`).join('; ')||'sin divisiones')+sinTabTxt();
   return `      <h4>Pedido</h4><p>${d.empresa?`Vende <b>${esc(d.empresa)}</b>. `:''}<b>${esc(d.sol||'?')}</b> para <b>${esc(d.cli||'?')}</b>${d.tel||d.mail?` (${esc([d.tel,d.mail].filter(Boolean).join(' · '))})`:''}, entrega en ${esc(d.loc||'?')}${d.maps?' (<a href="'+esc(d.maps)+'" target="_blank" rel="noopener">ubicación</a>)':''} el ${esc(d.fecha?d.fecha.split('-').reverse().join('/'):'?')}.</p>
       <h4>Producto</h4><p>${unidades()>1?`<b>${unidades()} unidades iguales</b>, cada una: `:''}${esc(d.cont||((d.prod||'?')+' '+d.tam))}${d.prod==='Contenedor cortado'?`, cortado a ${esc(d.corte)} cm conservando ${esc(d.lado.toLowerCase())}`:PROD_CORTE[d.prod]?`, cortado a ${esc(d.corte)} cm`:''}${d.prod==='Reefer'&&d.cont?' '+esc(d.tam):''}${d.motor?', '+esc(d.motor.toLowerCase()):''}. Medidas exteriores ${esc(d.largo)} × ${esc(d.ancho)} × ${esc(d.alto)} cm.</p>
       <h4>Distribución</h4><p>${esc(espTxt)}.</p>
-      <h4>Terminaciones</h4><p>Pintura exterior ${d.pExtP?'<span class="tag">a confirmar</span>':(d.pExt===SIN_PINT?'no lleva':esc((d.pExt==='Otro'?d.pExtOtro:d.pExt)||'?'))}, revestimiento exterior ${esc((d.revExt||'?').toLowerCase())}, pintura interior ${esc((d.pInt==='Otro'?d.pIntOtro:d.pInt)||'—')}. Piso ${esc(d.piso.toLowerCase()||'?')}, revestimiento interior ${esc(revTexto())}.</p>
-      <h4>Aberturas</h4><p>${d.segunPlano?'<b>Tal cual plano adjunto.</b> ':''}${d.linea||!d.segunPlano?`Línea ${esc(d.linea||'?')}. `:''}${soloHueco()&&d.ventanas.length?'<b>Ventanas: solo el hueco con bastidor, sin ventana ni vidrio.</b> ':d.vidrio&&(d.ventanas.length||d.segunPlano)?`Vidrio ${esc(d.vidrio)}. `:''}${d.puertaP?'Puertas exteriores <span class="tag">a confirmar</span>.':puertasVal().map((p,i)=>`Puerta ${i+1} (P${i+1}): ${esc(p.tipo.toLowerCase())} de ${p.med==='Otra'?esc(p.ancho)+' × '+esc(p.alto):esc(p.med||'?')} cm en ${esc(dondeTxt(p))}, ${esc(p.mano.toLowerCase())}${p.prot?', '+esc(p.prot.toLowerCase()):''}.`).join(' ')}
-        ${d.ventanas.length?d.ventanas.map((v,i)=>` Ventana ${i+1} (V${i+1}): ${esc(v.esp)}, ${esc(v.ancho)} × ${esc(v.alto)} cm en ${esc(dondeTxt(v))}, ${esc([(v.tipo||''),(v.prot||''),(!soloHueco()&&v.cortina===CORTINA?CORTINA:'')].filter(Boolean).join(', ').toLowerCase())}.`).join(''):d.segunPlano?'':' Sin ventanas.'}</p>
-      <h4>Instalaciones</h4><p>${Object.entries(d.elec).map(([e,x])=>`${esc(e)}: ${x.tomas} tomas, ${x.luces} luces ${esc(x.tipo.toLowerCase())} ${esc(x.luz.toLowerCase())}`).join(' · ')||'—'}. Aire: ${esc(d.aa||'?')}${d.aa&&d.aa!=='No'?' × '+aaCant():''}${d.aaFrig?' '+esc(d.aaFrig):''}. Termotanque: ${esc(d.termo||'?')}${d.termoL?' '+esc(d.termoL)+' l '+esc(d.termoTipo.toLowerCase()):''}. Tanque: ${esc(d.tanque||'?')}${d.tanqueL?' '+esc(d.tanqueL)+' l':''}.</p>`;
+      <h4>Terminaciones</h4><p>Pintura exterior ${d.pExtP?'<span class="tag">a confirmar</span>':(d.pExt===SIN_PINT?'no lleva':esc((d.pExt==='Otro'?d.pExtOtro:d.pExt)||'?'))}, revestimiento exterior ${d.revExt===SIN_REV?'no lleva':esc((d.revExt||'?').toLowerCase())}, pintura interior ${d.pInt==='Sin pintura'?'no lleva':esc((d.pInt==='Otro'?d.pIntOtro:d.pInt)||'—')}. Piso ${d.piso===NO?'no lleva':esc(d.piso.toLowerCase()||'?')}, revestimiento interior ${d.rev.length===1&&d.rev[0]===SIN_REV?'no lleva':esc(revTexto())}.${nPuertasInt()&&d.pInterior?` Puertas interiores: ${d.pInterior===NO?'no lleva':esc(d.pInterior.toLowerCase())}.`:''}</p>
+      <h4>Aberturas</h4><p>${d.segunPlano?'<b>Tal cual plano adjunto.</b> ':''}${d.linea===NO?'Línea de aberturas: no lleva. ':d.linea||!d.segunPlano?`Línea ${esc(d.linea||'?')}. `:''}${soloHueco()&&d.ventanas.length?'<b>Ventanas: solo el hueco con bastidor, sin ventana ni vidrio.</b> ':d.vidrio&&(d.ventanas.length||d.segunPlano)?`Vidrio ${esc(d.vidrio)}. `:''}${d.sinPuertas?'Puertas exteriores: no lleva.':d.puertaP?'Puertas exteriores <span class="tag">a confirmar</span>.':puertasVal().map((p,i)=>`Puerta ${i+1} (P${i+1}): ${esc(p.tipo.toLowerCase())} de ${p.med==='Otra'?esc(p.ancho)+' × '+esc(p.alto):esc(p.med||'?')} cm en ${esc(dondeTxt(p))}, ${esc(p.mano.toLowerCase())}${p.prot?', '+esc(p.prot.toLowerCase()):''}.`).join(' ')}
+        ${d.ventanas.length?d.ventanas.map((v,i)=>` Ventana ${i+1} (V${i+1}): ${esc(v.esp)}, ${esc(v.ancho)} × ${esc(v.alto)} cm en ${esc(dondeTxt(v))}, ${esc([(v.tipo||''),(v.prot||''),(!soloHueco()&&v.cortina===CORTINA?CORTINA:'')].filter(Boolean).join(', ').toLowerCase())}.`).join(''):d.segunPlano&&!d.sinVentanas?'':' Ventanas: no lleva.'}</p>
+      <h4>Instalaciones</h4><p>${d.sinElec?'Instalación eléctrica: no lleva':Object.entries(d.elec).map(([e,x])=>`${esc(e)}: ${x.tomas} tomas, ${x.luces} luces ${esc(x.tipo.toLowerCase())} ${esc(x.luz.toLowerCase())}`).join(' · ')||'—'}. Aire: ${d.aa==='No'?'no lleva':esc(d.aa||'?')}${d.aa&&d.aa!=='No'?' × '+aaCant():''}${d.aaFrig&&d.aa==='Sí, con equipo'?' '+esc(d.aaFrig):''}. Termotanque: ${d.termo==='No'?'no lleva':esc(d.termo||'?')}${d.termoL?' '+esc(d.termoL)+' l '+esc(d.termoTipo.toLowerCase()):''}. Tanque: ${d.tanque==='No'?'no lleva':esc(d.tanque||'?')}${d.tanqueL?' '+esc(d.tanqueL)+' l':''}.</p>`;
 }
 // Íconos de lo que lleva cada baño o cocina, con la pared en y=0 y hacia y positivo
 function icono(n,t,sz){const h=sz,a=sz*.5;switch(n){ // íconos con la pared en y=0, hacia y positivo
@@ -747,9 +763,9 @@ function tocarCroquis(e){
   if(c==='pared'){const p=puntoSVG(e,t);if(!p)return true;const {pared,pos}=paredDe(p,t.dataset.g);
     const o=abertDe(herr.sel),cen=centroEn(p,t.dataset.g,pared);
     if(o){const r=ubicarAb(herr.sel,pared,cen);render();if(r.lleno)toast('⚠️ No hay lugar libre en esa pared: quedó encima de otra abertura');return true}
-    if(herr.pon==='puerta'){let i=d.puertas.findIndex(x=>!x.pared);if(i<0){d.puertas.push(nuevaPuerta());i=d.puertas.length-1}
+    if(herr.pon==='puerta'){if(d.sinPuertas)noLleva('sinPuertas',false);let i=d.puertas.findIndex(x=>!x.pared);if(i<0){d.puertas.push(nuevaPuerta());i=d.puertas.length-1}
       Object.assign(d.puertas[i],{pared,pos});ubicarAb('p'+i,pared,cen);d.puertaP=false;render();toast(`Puerta ${i+1} en ${dondeTxt(d.puertas[i])}. Completá tipo, medida y apertura abajo.`);return true}
-    if(herr.pon==='ventana'){let i=d.ventanas.findIndex(x=>!x.pared);if(i<0){d.ventanas.push({esp:'',med:'',ancho:'',alto:'',tipo:'',pared:'',pos:'',prot:''});i=d.ventanas.length-1}
+    if(herr.pon==='ventana'){if(d.sinVentanas)noLleva('sinVentanas',false);let i=d.ventanas.findIndex(x=>!x.pared);if(i<0){d.ventanas.push({esp:'',med:'',ancho:'',alto:'',tipo:'',pared:'',pos:'',prot:''});i=d.ventanas.length-1}
       const w=d.ventanas[i];Object.assign(w,{pared,pos});ubicarAb('v'+i,pared,cen);if(!w.esp)w.esp=(w.pos&&espEn(w.pos))||(d.espacios.length?'':'General');
       render();toast(`Ventana ${i+1} en ${dondeTxt(w)}. Completá medida y tipo abajo.`);return true}
     toast('Primero elegí arriba si es una puerta o una ventana');return true}
@@ -897,7 +913,7 @@ function modelo(m){
     vivienda:{prod:'Módulo habitable',tam:'40 HC',espacios:[E('habitacion','Extremo izquierdo'),E('habitacion','Extremo derecho'),E('cocina','Centro',['Bacha monocomando','Bajo mesada','Alacena']),E('bano','Centro',['Inodoro','Bidet','Bacha','Ducha','Espejo'])],piso:'Flotante madera',rev:['Durlock'],pInterior:'Madera',linea:'Módena',vidrio:'DVH (3+3 / Cam 9)'},
     otro:{}}[m];
   d.modelo=m;if(m==='otro'){render();toast('Empezás de cero: cargá todo en los pasos siguientes');return}
-  Object.assign(d,limpio(base));d.espacios=base.espacios;d.tab=null;d.revAsig={};d.elec={};const [l,a,h]=MED[d.tam];d.largo=l;d.ancho=a;d.alto=h;
+  Object.assign(d,limpio(base));d.espacios=base.espacios;d.tab=null;d.revAsig={};d.elec={};d.sinElec=false;const [l,a,h]=MED[d.tam];d.largo=l;d.ancho=a;d.alto=h;
   render();toast('Modelo cargado: revisá y cambiá lo que haga falta');
 }
 // ---- Configuración estándar de los productos Company (Cristian 3/12) ----
@@ -909,7 +925,7 @@ const STD_OBS_TECHO='Techo exterior de chapa trapezoidal cincada. Revestimiento 
 function stdVent(esp,ancho,alto,tipo,pared,pos,cm){return {esp,med:ancho==100&&alto==100?'100 × 100':ancho==60&&alto==40?'60 × 40 (baño)':'Otra',ancho:String(ancho),alto:String(alto),tipo,pared,pos,prot:'Sin protección',cortina:CORTINA,cm}}
 function stdPuerta(pared,pos,cm){return Object.assign(nuevaPuerta(),{tipo:'Puerta ingreso',med:'90',pared,pos,cm,mano:'Hacia afuera, bisagra izquierda',prot:'Sin protección'})}
 const STD_TERM={pExt:SIN_PINT,pExtOtro:'',pExtP:false,revExt:'Megacold',pInt:'Sin pintura',pIntOtro:'',piso:'Flotante PVC',rev:['Melamina'],revAsig:{},
-  pInterior:'Madera',linea:'Módena',vidrio:'DVH (3+3 / Cam 9)',puertaP:false,segunPlano:false,ventInst:'',aa:'Sí, con equipo',aaFrig:'3.000 fg',termo:'Sí',termoL:'40',termoTipo:'Eléctrico',tanque:'No',tanqueL:''};
+  pInterior:'Madera',linea:'Módena',vidrio:'DVH (3+3 / Cam 9)',puertaP:false,segunPlano:false,ventInst:'',aa:'Sí, con equipo',aaFrig:'3.000 fg',termo:'Sí',termoL:'40',termoTipo:'Eléctrico',tanque:'No',tanqueL:'',sinPuertas:false,sinVentanas:false,sinElec:false};
 const stdElec=(t,l)=>({tomas:t,luces:l,tipo:'Plafón',luz:'Fría'});
 const STD_COMPANY={
   // Vivienda: replica el plano de Cristian (COMPANY MEDIDAS INTERIOR / ABERTURAS): habitaciones de 2,65 m en los extremos,
@@ -965,6 +981,14 @@ function cargarEstandar(){
 function pintarLim(k,i){const el=$(`[data-lim="${k}${i}"]`);if(!el)return;const esP=k==='p',o=(esP?d.puertas:d.ventanas)[i];
   const m=msgExceso(o,esP,esP?'Puerta'+(d.puertas.length>1?' '+(i+1):''):'Ventana '+(i+1));el.textContent=m?'⚠️ '+m:'';el.style.display=m?'':'none'}
 function limpio(o){return JSON.parse(JSON.stringify(o))}
+// Tildar "No lleva" en puertas exteriores, ventanas o electricidad vacía esa lista; destildarlo la devuelve
+// (si se tildó en esta misma carga) o deja una puerta en blanco para completar.
+function noLleva(k,si){const campo={sinPuertas:'puertas',sinVentanas:'ventanas',sinElec:'elec'}[k];d[k]=si;
+  if(si){guardadoNo[k]=limpio(d[campo]);d[campo]=k==='sinElec'?{}:[];if(k==='sinPuertas')d.puertaP=false;if(k==='sinVentanas')d.ventInst='';herr={};return}
+  const g=guardadoNo[k];delete guardadoNo[k];
+  if(k==='sinPuertas')d.puertas=g&&g.length?g:[nuevaPuerta()];
+  else if(k==='sinVentanas')d.ventanas=g||[];
+  else d.elec=g||{}}
 function toast(t){let el=document.getElementById('np-tt');if(!el){el=document.createElement('div');el.id='np-tt';document.body.appendChild(el)}el.textContent=t;el.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.opacity=0,/^⚠️/.test(t)?7000:2400)}
 function conectar(R0){
 R0.addEventListener('click',e=>{
@@ -990,7 +1014,9 @@ R0.addEventListener('click',e=>{
     if(v==='Termotanque'){const hay=d.espacios.some(y=>y.tipo==='bano'&&(y.items||[]).includes('Termotanque'));
       if(hay){d.termo='Sí';if(!d.termoTipo)d.termoTipo='Eléctrico'}else if(d.termo==='Sí'){d.termo='No';d.termoL=''}}
     render();return}
-  if(t.dataset.m){const arr=d[t.dataset.m],v=t.dataset.v,i=arr.indexOf(v);i>=0?arr.splice(i,1):arr.push(v);if(t.dataset.m==='rev'){Object.keys(d.revAsig).forEach(k=>{if(!d.rev.includes(d.revAsig[k]))delete d.revAsig[k]})}render();return}
+  if(t.dataset.m){const arr=d[t.dataset.m],v=t.dataset.v,i=arr.indexOf(v);i>=0?arr.splice(i,1):arr.push(v);
+    // "No lleva" (Sin revestimiento) va solo: elegirlo saca los otros y elegir otro lo saca a él
+    if(t.dataset.m==='rev'&&i<0){if(v===SIN_REV)arr.splice(0,arr.length,v);else{const j=arr.indexOf(SIN_REV);if(j>=0)arr.splice(j,1)}}if(t.dataset.m==='rev'){Object.keys(d.revAsig).forEach(k=>{if(!d.rev.includes(d.revAsig[k]))delete d.revAsig[k]})}render();return}
   const k=t.dataset.k,v=t.dataset.v;
   if(k.startsWith('v.')){const [,i,c]=k.split('.');const w=d.ventanas[+i];w[c]=v;if(c==='pared'||c==='pos')delete w.cm;if(c==='med'&&v!=='Otra'){const m=v.match(/(\d+) × (\d+)/);w.ancho=m[1];w.alto=m[2]}if(c==='med'&&v==='Otra'){w.ancho='';w.alto=''}if(c==='esp'&&!w.pos){const x=d.espacios.find(y=>etiqueta(y)===v);if(x&&x.ubi)w.pos=x.ubi}render();return}
   if(k.startsWith('pu.')){const [,i,c]=k.split('.');const p=d.puertas[+i];p[c]=v;if(c==='pared'||c==='pos')delete p.cm;if(c==='med'&&v==='Otra'){p.ancho='';p.alto=''}render();return}
@@ -1044,6 +1070,7 @@ R0.addEventListener('input',e=>{const t=e.target;
 });
 R0.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.tabcm!=null){const k=+t.dataset.tabcm,T=tabs(),c=cortesTab(T),q=c.indexOf(T.p[k]);const r=moverTab(k,c[q-1]+(Number(t.value)||0));render();if(r.tope)toast(`⚠️ Hasta ahí: mínimos ${MIN_TXT()}`);return}
+  if(t.dataset.c==='sinPuertas'||t.dataset.c==='sinVentanas'||t.dataset.c==='sinElec'){noLleva(t.dataset.c,t.checked);render();return}
   if(t.dataset.c){d[t.dataset.c]=t.checked;render()}
   if(t.dataset.i==='unidades'){if(t.value!=='')d.unidades=Math.min(MAX_U,Math.max(1,Math.floor(Number(t.value))||1));render()}
   if(t.id==='np-confirmado'){d.confirmado=t.checked}
@@ -1087,7 +1114,8 @@ function abrir(o){
   opts=o||{};archivos=Array.isArray(opts.archivos)?opts.archivos.slice(0,MAX_CROQUIS):[];intento=false;  // archivos: croquis que ya vienen (copia de un pedido anterior)
   valVenta=opts.valor==null?'':String(opts.valor);paso=Math.min(6,Math.max(0,Number(opts.paso)||0));herr={};
   d=normProd(Object.assign(nuevo(),o&&o.ficha&&o.ficha.v===2?limpio(o.ficha):{}));
-  if(!d.puertas||!d.puertas.length)d.puertas=[nuevaPuerta()];
+  if((!d.puertas||!d.puertas.length)&&!d.sinPuertas)d.puertas=[nuevaPuerta()];
+  if(d.sinPuertas)d.puertas=[];if(d.sinVentanas)d.ventanas=[];guardadoNo={};
   fecha0=d.fecha||'';
   if(!d.cli&&o&&o.cliente)d.cli=o.cliente;
   if(!d.empresa&&o&&o.empresa)d.empresa=o.empresa;
@@ -1102,7 +1130,7 @@ function faltantes(f){return conD(f,()=>{const out=[];revisandoGuardada=true;try
 // largo, ancho, alto y elec ya vienen de la nota (en cm y por espacio); solo se suman las que faltan.
 function compat(f){return conD(f,()=>({v:2,...limpio(d),
     // la base exige 'puerta' para pasar de ventas: la venta del contenedor sin aberturas y "tal cual plano" también cuentan
-    puerta:d.puertaP?'A confirmar':(d.puertas.map(p=>p.tipo).filter(Boolean).join(' + ')||(d.segunPlano?'Según plano':esSolo(d.prod)?'Sin puertas nuevas':'')),
+    puerta:d.sinPuertas?'No lleva':d.puertaP?'A confirmar':(d.puertas.map(p=>p.tipo).filter(Boolean).join(' + ')||(d.segunPlano?'Según plano':esSolo(d.prod)?'Sin puertas nuevas':'')),
     sani:d.espacios.some(x=>ITEMS[x.tipo])?'Sí':'No',confirmada:!!d.confirmado}))}
 function nombreSugerido(f){const M={oficina:'Oficina',vivienda:'Vivienda',sanitario:'Sanitario'};const u=Math.floor(Number(f.unidades))||1;const pr=normProd({prod:f.prod}).prod;const c=normProd(limpio(f)).cont;if(c)return (u>1?u+' × ':'')+c+(c==='Contenedor reefers'&&f.tam?' '+f.tam:'')+(f.cli?' — '+f.cli:'');return (u>1?u+' × ':'')+[(pr&&pr!=='Módulo habitable'?pr:(M[f.modelo]||pr||'Pedido')),f.tam].filter(Boolean).join(' ')+(f.cli?' — '+f.cli:'')}
 function tipoTrabajo(f){if(f.prod==='Contenedor')return 'Contenedor '+(/^40/.test(f.tam||'')?'40':'20')+' pies';if(f.prod==='Reefer')return 'Reefer';if(f.prod==='Contenedor cortado')return 'Modificación contenedor';const pr=normProd({prod:f.prod}).prod;if(pr&&pr!=='Módulo habitable')return pr;return f.modelo==='oficina'?'Oficina':'Módulo habitable'}
@@ -1137,9 +1165,9 @@ function lineasCosteo(){
   let humedoT=0;
   // Company con interior de melamina: los 140 / 70 m² ya incluyen las paredes de baño y cocina, y el techo de PVC va entero
   const companyMel=/Company$/.test(d.prod||'')&&(d.rev||[]).length===1&&d.rev[0]==='Melamina';
-  humedos.forEach(x=>{const m=2*(Lz(x.ubi)+A)*H/enZona(x.ubi)*REV_DESP;humedo+=m;if(companyMel&&(x.rev==='Melamina'||!x.rev))return;if(x.rev)x.rev==='Melamina'?add(MELAMINA,'mat','m²',m):add('Revestimiento '+x.rev.toLowerCase()+' (baño/cocina)','mat','m²',m,etiqueta(x));
-    const mT=Lz(x.ubi)*A/enZona(x.ubi)*REV_DESP;if(companyMel&&x.revT==='PVC')return;if(x.revT)humedoT+=mT;
-    if(x.revT)x.revT==='Melamina'?add(MELAMINA,'mat','m²',mT):add('Revestimiento de techo '+x.revT.toLowerCase()+' (baño/cocina)','mat','m²',mT,etiqueta(x))});
+  humedos.forEach(x=>{const m=2*(Lz(x.ubi)+A)*H/enZona(x.ubi)*REV_DESP;humedo+=m;if(companyMel&&(x.rev==='Melamina'||!lleva(x.rev)))return;if(lleva(x.rev))x.rev==='Melamina'?add(MELAMINA,'mat','m²',m):add('Revestimiento '+x.rev.toLowerCase()+' (baño/cocina)','mat','m²',m,etiqueta(x));
+    const mT=Lz(x.ubi)*A/enZona(x.ubi)*REV_DESP;if(companyMel&&x.revT==='PVC')return;if(lleva(x.revT))humedoT+=mT;
+    if(lleva(x.revT))x.revT==='Melamina'?add(MELAMINA,'mat','m²',mT):add('Revestimiento de techo '+x.revT.toLowerCase()+' (baño/cocina)','mat','m²',mT,etiqueta(x))});
   // terminaciones
   // pintura: un solo ítem (exterior + interior), en tachos de 20 l. Se redondea para arriba al final.
   // Los m² de cada cara salen de la medida del módulo (m2Cara, pedido de Cristian 30/11).
@@ -1153,7 +1181,7 @@ function lineasCosteo(){
   if(d.revExt&&d.revExt!=='Sin revestimiento')add('Revestimiento exterior · '+d.revExt,'mat','m²',compExt?Math.max(cara-techo,0):cara);
   // aislación de paredes y techo en los módulos armados
   if(esModulo(d.prod))add('Aislación térmica','mat','m²',paredes+techo);
-  if(d.piso)add('Piso · '+d.piso,'mat','m²',piso);
+  if(lleva(d.piso))add('Piso · '+d.piso,'mat','m²',piso);
   // la cara entera, sin descontar lo que ocupa el baño o la cocina (Cristian 30/11)
   const resto=cara, dest=revDestinos();
   // si todos los espacios cargados son baño o cocina, el resto del módulo (lo que no es baño ni cocina) igual lleva el revestimiento interior
@@ -1169,10 +1197,10 @@ function lineasCosteo(){
     if(!dest.length){add(v==='Melamina'?MELAMINA:'Revestimiento interior · '+v,'mat','m²',resto/d.rev.length);return}
     const n=d.rev.length>1?dest.filter(x=>d.revAsig[x.k]===v).length:dest.length;
     if(n)add(v==='Melamina'?MELAMINA:'Revestimiento interior · '+v,'mat','m²',resto*n/dest.length)});
-  if(nPInt)add(d.pInterior?'Puerta interior · '+d.pInterior:'Puerta interior','mat','c/u',nPInt);
+  if(nPInt&&d.pInterior!==NO)add(d.pInterior?'Puerta interior · '+d.pInterior:'Puerta interior','mat','c/u',nPInt);
   // aberturas
   if(d.puertaP)add('Puerta exterior (a confirmar)','mat','c/u',d.puertas.length||1,'',true);
-  else if(d.segunPlano&&!d.puertas.some(p=>p.tipo))add('Puerta exterior (según plano)','mat','c/u',1,'',true);
+  else if(d.segunPlano&&!d.sinPuertas&&!d.puertas.some(p=>p.tipo))add('Puerta exterior (según plano)','mat','c/u',1,'',true);
   else d.puertas.forEach(p=>{if(!p.tipo)return;add('Puerta exterior · '+(PUERTA_MAT[p.tipo]||p.tipo)+(p.tipo===PUERTA_ORIG?'':' '+(p.med==='Otra'?'medida especial':(p.med||'90')+' cm')),'mat','c/u',1,p.med==='Otra'?p.ancho+' × '+p.alto+' cm':'');
     if(p.prot==='Reja')add('Reja de puerta','mat','c/u',1);if(p.prot==='Postigón')add('Postigón','mat','c/u',1)});
   // ventanas: el costo es uno solo por m² (MO+MAT) y el DVH suma un adicional por m² (pedido de Cristian 26/11).
@@ -1187,13 +1215,13 @@ function lineasCosteo(){
   else if(/Company$/.test(d.prod||''))add('Ventana Company','ter','c/u',d.ventanas.length);
   else{add(VENT_M2,'ter','m²',m2V);if(esDVH())add(DVH_M2,'ter','m²',m2V)}
   d.ventanas.forEach(v=>{if(hueco){if(v.prot==='Reja')add('Reja de ventana','mat','c/u',1);return}
-    add('Ventana '+(d.linea||'')+(esDVH()&&d.linea!=='DVH'?' DVH':'')+' · '+(v.med==='Otra'?'medida especial':(v.med||'').replace(' (baño)','')),'mat','c/u',1,v.med==='Otra'?v.ancho+' × '+v.alto+' cm':'');
+    add('Ventana '+(lleva(d.linea)?d.linea:'')+(esDVH()&&d.linea!=='DVH'?' DVH':'')+' · '+(v.med==='Otra'?'medida especial':(v.med||'').replace(' (baño)','')),'mat','c/u',1,v.med==='Otra'?v.ancho+' × '+v.alto+' cm':'');
     if(v.prot==='Reja')add('Reja de ventana','mat','c/u',1);if(v.prot==='Mosquitero')add('Mosquitero','mat','c/u',1);
     // cortina opcional por ventana (decisión de Cristian 30/11): una por ventana marcada, insumo de "Cortina roller"
     if(v.cortina===CORTINA)add(CORTINA,'mat','c/u',1)});
   // instalaciones
   const el=Object.values(d.elec||{});
-  if(!esSolo(d.prod))add('Tablero y disyuntor','mat','c/u',1);
+  if(!esSolo(d.prod)&&!d.sinElec)add('Tablero y disyuntor','mat','c/u',1);
   add('Toma','mat','c/u',el.reduce((s,x)=>s+(x.tomas||0),0));
   ['Plafón','Tubo LED'].forEach(t=>add('Luz · '+t,'mat','c/u',el.filter(x=>x.tipo===t).reduce((s,x)=>s+(x.luces||0),0)));
   if(d.aa==='Solo pre-instalación')add('Pre-instalación de aire','mat','c/u',aaCant());
@@ -1205,7 +1233,9 @@ function lineasCosteo(){
   // Baño, sanitaria y pintura suman solo como materiales.
   if(!esSolo(d.prod))add('Mano de obra general','mo','m²',piso);
   // todo lo eléctrico se costea por m² (pedido de Cristian 26/11): los ítems de arriba quedan para el taller con costo 0
-  if(!esSolo(d.prod))add('Instalación eléctrica','mo','m²',piso);
+  if(!esSolo(d.prod)&&!d.sinElec)add('Instalación eléctrica','mo','m²',piso);
+  // sin instalación eléctrica: va en 0 para que la base no la calcule sola desde los m² de la mano de obra (regla de la 0030)
+  if(!esSolo(d.prod)&&d.sinElec)out.push({clave:'Instalación eléctrica',rubro:'mo',unidad:'m²',cant:0,det:'no lleva',pend:false});
   add('Flete','ter','c/u',1,d.loc||'');
   // van en todos los pedidos, sea cual sea el producto (pedido de Cristian 19/11): el administrador carga en Costos cuánto es por unidad
   add('Comisión de venta','otr','c/u',1);
@@ -1222,18 +1252,20 @@ function breve(){
   out.push(`${u>1?u+' × ':''}${nomProd()||'?'}${d.tam&&!d.cont?' '+d.tam:''}${m2?` · ${n2(L)} × ${n2(A)} m (${n2(m2)} m²)`:''}${d.sol?' · '+lc(d.sol):''}`);
   if(d.espacios.length){const c={};d.espacios.forEach(x=>c[x.tipo]=(c[x.tipo]||0)+1);
     out.push('Ambientes: '+Object.keys(ESP).filter(k=>c[k]).map(k=>(c[k]>1?c[k]+' ':'')+(c[k]>1&&k==='habitacion'?'habitaciones':c[k]>1&&k==='libre'?'plantas libres':lc(ESP[k])+(c[k]>1?'s':''))).join(', ')+'.');
-    d.espacios.filter(x=>ITEMS[x.tipo]).forEach(x=>{const it=(x.items||[]).map(itemTxt);out.push(`${etiqueta(x)}: ${it.length?lc(it.join(', ')):'sin artefactos marcados'}${x.tipo==='cocina'&&(x.items||[]).some(i=>i==='Bajo mesada'||i==='Alacena')?' ('+n2(mlDe(x))+' m de mesada)':''}${x.rev?', revestimiento '+lc(x.rev):''}.`)})}
+    d.espacios.filter(x=>ITEMS[x.tipo]).forEach(x=>{const it=(x.items||[]).map(itemTxt);out.push(`${etiqueta(x)}: ${it.length?lc(it.join(', ')):'sin artefactos marcados'}${x.tipo==='cocina'&&(x.items||[]).some(i=>i==='Bajo mesada'||i==='Alacena')?' ('+n2(mlDe(x))+' m de mesada)':''}${lleva(x.rev)?', revestimiento '+lc(x.rev):''}.`)})}
   else if(!esSolo(d.prod))out.push('Sin divisiones.');
   const term=[];if(esModulo(d.prod))term.push('aislado');
   const ri=(d.rev||[]).filter(v=>v!=='Sin revestimiento');if(ri.length)term.push('interior '+lc(ri.join(' y ')));
   if(d.revExt&&d.revExt!=='Sin revestimiento')term.push('exterior '+lc(d.revExt));
-  if(d.piso)term.push('piso '+lc(d.piso));
+  if(lleva(d.piso))term.push('piso '+lc(d.piso));
   if(term.length)out.push('Terminaciones: '+term.join(', ')+'.');
   const pu=d.puertaP?['puertas a confirmar']:puertasVal().filter(p=>p.tipo).map(p=>lc(p.tipo)+(p.tipo===PUERTA_ORIG?'':' '+(p.med==='Otra'?p.ancho+' × '+p.alto:(p.med||'?'))+' cm'));
   const ve=d.ventanas.map(v=>(v.ancho&&v.alto?v.ancho+' × '+v.alto:'medida a elegir')+(v.esp?' en '+lc(v.esp):''));
-  if(pu.length||ve.length||d.segunPlano)out.push(`Aberturas: ${d.segunPlano?'tal cual plano. ':''}${pu.length?pu.length+' puerta'+(pu.length>1?'s':'')+' ('+pu.join(', ')+')':'sin puertas nuevas'}${ve.length?', '+ve.length+' ventana'+(ve.length>1?'s':'')+' ('+ve.join('; ')+')':''}${d.linea?', línea '+d.linea:''}${soloHueco()&&ve.length?', ventanas: solo el hueco con bastidor':esDVH()?', vidrio DVH':''}.`);
+  if(d.sinPuertas&&d.sinVentanas&&!d.segunPlano)out.push('Aberturas: no lleva.');
+  else if(pu.length||ve.length||d.segunPlano)out.push(`Aberturas: ${d.segunPlano?'tal cual plano. ':''}${pu.length?pu.length+' puerta'+(pu.length>1?'s':'')+' ('+pu.join(', ')+')':'sin puertas nuevas'}${ve.length?', '+ve.length+' ventana'+(ve.length>1?'s':'')+' ('+ve.join('; ')+')':''}${lleva(d.linea)?', línea '+d.linea:''}${soloHueco()&&ve.length?', ventanas: solo el hueco con bastidor':esDVH()?', vidrio DVH':''}.`);
   const ins=[];if(d.aa&&d.aa!=='No')ins.push(aaCant()+' aire'+(aaCant()>1?'s':'')+(d.aa==='Solo pre-instalación'?' (solo pre-instalación)':d.aaFrig?' de '+d.aaFrig:''));
   if(d.termo==='Sí')ins.push('termotanque'+(d.termoL?' '+d.termoL+' l':''));if(d.tanque==='Sí')ins.push('tanque de agua'+(d.tanqueL?' '+d.tanqueL+' l':''));
+  if(d.sinElec)ins.push('sin instalación eléctrica');
   if(ins.length)out.push('Instalaciones: '+ins.join(', ')+'.');
   if(d.obs&&d.obs.trim())out.push('Observaciones: '+d.obs.trim().slice(0,160)+(d.obs.trim().length>160?'…':''));
   return out}
