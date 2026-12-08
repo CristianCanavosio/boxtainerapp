@@ -1130,7 +1130,9 @@ async function crearDesdeNota(f,{enviar,archivos,valor,borrador},extra){
     ficha:{...NotaPedido.compat(f),borrador:!!borrador}};
   if(extra){const {oportunidad,...resto}=extra;Object.assign(p,resto);}
   if(valor!=null&&f.sol!=='Presupuesto') p.val=valor;   // valor de venta de la orden de compra (obligatorio en la nota)
-  p.etapa=rol()==='ventas'||f.sol==='Presupuesto'?'ventas':'asignacion';   // un presupuesto queda en ventas hasta que el cliente lo acepta
+  // un presupuesto queda en ventas hasta que el cliente lo acepta. Un borrador también, aunque lo cargue el líder o el
+  // admin: sin esto la orden de compra a medio cargar pasaba directo a "Por asignar" (o a Para aprobar) sin la marca de borrador
+  p.etapa=rol()==='ventas'||f.sol==='Presupuesto'||borrador?'ventas':'asignacion';
   // con la aprobación del administrador prendida, la orden de compra que carga el líder también espera (0033)
   const esperaAprob=p.etapa!=='ventas'&&typeof aprOCNecesita==='function'&&aprOCNecesita(p)?p.etapa:null;
   if(esperaAprob) p.etapa='ventas';
@@ -1154,6 +1156,7 @@ function editarNota(id,ajuste){
   const confirmada=notaConfirmada(p);
   const ficha=esNota(p)?(ajuste&&ajuste.sol?{...p.ficha,sol:ajuste.sol}:p.ficha):null;
   NotaPedido.abrir({ficha,proyectoId:id,paso:ajuste&&ajuste.paso,cliente:p.cli,empresa:p.emp||perfiles[p.vendId]?.empresa||perfiles[p.creadoPorId]?.empresa||'',croquisPrevios:croquisDe(p),planosPrevios:(p.planos||[]).length,adjuntos:()=>adjuntosPDF(id),titulo:'Nota de pedido · '+p.nombre,enviar:enVentas,
+    borrador:enVentas,   // fuera de Ventas no hay borrador: el botón guardaba sin recalcular el precio y avisaba "borrador guardado"
     pideValor:veoPrecio()&&!(typeof cotDeProy==='function'&&cotDeProy(id)),valor:p.val,
     aviso:confirmada?'⚠️ <b>Esta nota ya la confirmó el cliente.</b> Si la cambiás, queda registrado quién y qué cambió, le avisamos a ventas para que se la mande al cliente, y el proyecto no pasa a ejecución hasta que el cliente apruebe el cambio.':'',
     onGuardar:async(f,{enviar:env,archivos,valor,borrador})=>{
