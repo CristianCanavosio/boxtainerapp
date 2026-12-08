@@ -55,7 +55,8 @@ const aprOCEsperando=p=>!!(apr.activa&&p&&etapaDe(p)==='ventas'&&p.aprob==='pend
 const aprOCDevuelta=p=>!!(apr.activa&&p&&etapaDe(p)==='ventas'&&p.aprob==='devuelta');
 function aprOCNecesita(p){return !!(apr.activa&&rol()!=='admin'&&p&&esNota(p)&&p.ficha.sol!=='Presupuesto'&&p.aprob!=='aprobada');}
 function aprOCsPend(){return proyectos.filter(aprOCEsperando).sort((a,b)=>(a.aprobEn||0)-(b.aprobEn||0));}
-const aprPendientes=()=>rol()==='admin'&&apr.activa?aprCotsPend().length+aprOCsPend().length:0;
+// + las bonificaciones pedidas (bonificaciones.js): le llegan al administrador aunque la aprobación esté apagada
+const aprPendientes=()=>rol()==='admin'?(apr.activa?aprCotsPend().length+aprOCsPend().length:0)+(typeof bonPend==='function'?bonPend().length:0):0;
 // Enviar una orden de compra: queda esperando al administrador.
 // true = quedó esperando · false = no hace falta (se mueve como siempre) · null = error
 async function aprOCPedir(id,destino){
@@ -183,7 +184,7 @@ function aprCotCardHTML(c,dentro){
     ${c.origen==='nota'&&c.proyecto_id&&todos[c.proyecto_id]?aprResumenHTML(todos[c.proyecto_id].ficha,c.proyecto_id):''}
     <div class="drow"><span class="lbl">Precio al cliente</span><span class="val"><b>${usd(p)}</b> + IVA</span></div>
     ${c.origen==='nota'&&c.proyecto_id&&todos[c.proyecto_id]?aprM2HTML(todos[c.proyecto_id].ficha,p):''}
-    ${Number(c.precio_lista)!==p?`<div class="drow"><span class="lbl">Precio de lista</span><span class="val">${usd(c.precio_lista)}${p<Number(c.precio_lista)?' · descuento autorizado por el líder de ventas':''}</span></div>`:''}
+    ${Number(c.precio_lista)!==p?`<div class="drow"><span class="lbl">Precio de lista</span><span class="val">${usd(c.precio_lista)}${p<Number(c.precio_lista)?' · bonificación autorizada':''}</span></div>`:''}
     ${k?aprGanancia(p,k.costo):''}
     ${c.sin_costo&&!aprFilasCot(c).length?`<div class="cst-aviso">⚠️ ${c.sin_costo} ítem${c.sin_costo>1?'s':''} sin costo cargado: el precio no está completo.</div>`:''}
     ${aprDetalleHTML(aprFilasCot(c))}
@@ -268,12 +269,14 @@ function renderAprobar(){
   const el=document.getElementById('lista-aprobar'); if(!el) return;
   if(rol()!=='admin'){el.innerHTML='';return;}
   if(!apr.listo){el.innerHTML='<div class="card">⚠️ Falta correr la migración 0033 (aprobación del administrador).</div>';return;}
-  const cs=aprCotsPend(), os=aprOCsPend();
+  const cs=aprCotsPend(), os=aprOCsPend(), bs=typeof bonPend==='function'?bonPend():[];
   let h=aprInterruptorHTML()+aprBannerAvisos();
+  if(bs.length) h+=`<div class="sec-title" style="font-size:15px">🎁 Bonificaciones pedidas (${bs.length})</div>${bs.map(bonCardHTML).join('')}`;
+  if(!apr.activa&&!bs.length) h+=`<div class="card hoy-ok">✅ No hay bonificaciones esperando tu aprobación.</div>`;
   if(apr.activa){
     if(os.length) h+=`<div class="sec-title" style="font-size:15px">📦 Órdenes de compra (${os.length})</div>${os.map(p=>aprOCCardHTML(p)).join('')}`;
     if(cs.length) h+=`<div class="sec-title" style="font-size:15px">📝 Presupuestos (${cs.length})</div>${cs.map(c=>aprCotCardHTML(c)).join('')}`;
-    if(!os.length&&!cs.length) h+=`<div class="card hoy-ok">✅ No hay nada esperando tu aprobación.</div>`;
+    if(!os.length&&!cs.length&&!bs.length) h+=`<div class="card hoy-ok">✅ No hay nada esperando tu aprobación.</div>`;
   }
   el.innerHTML=h;
   if(typeof pintarBnav==='function') pintarBnav();
@@ -283,7 +286,7 @@ function aprBloqueHoy(){
   const r=rol();
   if(r==='admin'){
     const n=aprPendientes(); if(!n) return '';
-    return bloqueLista('amarillo','🛂 Para aprobar',[...aprOCsPend().map(p=>`<div class="fila-click" onclick="showView('aprobar')"><div style="min-width:0"><div class="fh-t">📦 ${esc(p.nombre.slice(0,34))}</div><div class="fh-s">Orden de compra · ${esc(p.cli)}</div></div><span class="badge b-amar">Revisar</span></div>`),
+    return bloqueLista('amarillo','🛂 Para aprobar',[...(typeof bonPend==='function'?bonPend():[]).map(c=>`<div class="fila-click" onclick="showView('aprobar')"><div style="min-width:0"><div class="fh-t">🎁 ${esc(c.cliente||'')}</div><div class="fh-s">Bonificación ${bonPctTxt(bonPctDe(c.precio_pedido,c.precio_lista))}% · Presupuesto N° ${esc(c.numero)} · ${esc(nombreDe(c.vendedor_id))}</div></div><span class="badge b-amar">Revisar</span></div>`),...aprOCsPend().map(p=>`<div class="fila-click" onclick="showView('aprobar')"><div style="min-width:0"><div class="fh-t">📦 ${esc(p.nombre.slice(0,34))}</div><div class="fh-s">Orden de compra · ${esc(p.cli)}</div></div><span class="badge b-amar">Revisar</span></div>`),
       ...aprCotsPend().map(c=>`<div class="fila-click" onclick="showView('aprobar')"><div style="min-width:0"><div class="fh-t">📝 ${esc(c.cliente||'')}</div><div class="fh-s">Presupuesto N° ${esc(c.numero)} · ${usd(c.precio_final)} · ${esc(nombreDe(c.vendedor_id))}</div></div><span class="badge b-amar">Revisar</span></div>`)]);
   }
   if(r==='ventas'&&apr.activa){

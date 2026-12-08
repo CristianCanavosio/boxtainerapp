@@ -76,7 +76,7 @@ function cotPintar(){
   m.querySelector('.crm-body').innerHTML=`<div class="crm-det-top"><div style="min-width:0"><div class="modal-title" style="margin-bottom:2px">🧮 ${c?'Cotización N° '+esc(c.numero):'Nueva cotización'}</div>
       <div class="crm-sub">${esc(o?.cliente||c?.cliente||'')}${estado?` <span class="badge ${estado[2]}">${estado[0]} ${estado[1]}</span>`:''}</div></div>
       <button class="btn btn-sec btn-sm" onclick="cotCerrar()" aria-label="Cerrar">✕</button></div>
-    ${c&&c.estado==='rechazada'&&c.respuesta?`<div class="cst-aviso">❌ El líder de ventas no autorizó el precio: ${esc(c.respuesta)}</div>`:''}
+    ${c&&c.estado==='rechazada'&&c.respuesta?`<div class="cst-aviso">❌ No se autorizó el precio: ${esc(c.respuesta)}</div>`:''}
     ${c&&c.estado==='autorizada'&&c.respuesta?`<div class="cst-aviso amar" style="background:var(--verde-l,#e8f6ee);color:inherit">✅ ${esc(c.respuesta)}</div>`:''}
     <div class="fg"><label>Producto</label><select onchange="cotTip(this.value)"><option value="">Elegí la tipología…</option>
       ${T.map(t=>`<option value="${esc(t.codigo)}" ${t.codigo===e.tip?'selected':''}>${esc(t.nombre)}</option>`).join('')}</select></div>
@@ -94,9 +94,9 @@ function cotPintar(){
       ${baseL.map(x=>`<div class="mp-f"><div class="mp-n" style="${x.n!==x.b?'font-weight:800':''}">${esc(cotLindo(x.i.nombre))}</div>${paso(x.k,x.n,x.i.unidad)}</div>`).join('')}</details>
     <div id="cot-precio">${cotPrecioHTML()}</div>
     <details class="dsec crm-sec" ${e.precio?'open':''} ontoggle="cot.ed&&(cot.ed.precio=this.open)"><summary style="cursor:pointer;font-weight:800">✏️ Cambiar el precio</summary>
-      <p class="crm-ayuda" style="margin-top:6px">Precio total en USD sin IVA${e.uni>1?' (las '+e.uni+' unidades)':''}. Si es más bajo que el de lista, lo tiene que autorizar el líder de ventas${lider?' (vos lo autorizás al guardar)':''}.</p>
+      <p class="crm-ayuda" style="margin-top:6px">Precio total en USD sin IVA${e.uni>1?' (las '+e.uni+' unidades)':''}. Si es más bajo que el de lista, lo tiene que autorizar el administrador${lider?' (vos lo autorizás al guardar)':''}.</p>
       <div class="fg"><input type="number" inputmode="decimal" min="0" placeholder="USD" value="${esc(e.pedido)}" oninput="cot.ed.pedido=this.value;cot.ed.sucio=true;cotPintarPrecio();cotPintarBotones()"></div>
-      <div class="fg"><textarea rows="2" placeholder="¿Por qué? (lo lee el líder de ventas)" oninput="cot.ed.motivo=this.value;cot.ed.sucio=true">${esc(e.motivo)}</textarea></div></details>
+      <div class="fg"><textarea rows="2" placeholder="¿Por qué? (lo lee el administrador)" oninput="cot.ed.motivo=this.value;cot.ed.sucio=true">${esc(e.motivo)}</textarea></div></details>
     <div class="fg"><label>Notas para el cliente <small>(opcional, van en el PDF)</small></label><textarea rows="2" oninput="cot.ed.notas=this.value;cot.ed.sucio=true;cotPintarBotones()">${esc(e.notas)}</textarea></div>
     <div id="cot-botones">${cotBotonesHTML()}</div>`
     :'<p class="crm-ayuda">Elegí el producto y la app arma la cotización con lo que trae la tipología.</p>'}`;
@@ -136,7 +136,7 @@ function cotPrecioHTML(){
   return `<div class="card cot-precio">
     <div class="crm-n">Precio al cliente${e.uni>1?` · ${e.uni} unidades`:''}</div>
     <div class="cot-grande">${usd(fin)} <small>+ IVA</small></div>
-    ${pedido&&pedido!==lista?`<div class="crm-n">Precio de lista: ${usd(lista)}${pedido<lista?(cotAutorizado(e,pedido)?' · <b style="color:var(--verde)">autorizado por el líder de ventas</b>':' · <b style="color:var(--amarillo)">más bajo: lo autoriza el líder de ventas</b>'):''}</div>`:''}
+    ${pedido&&pedido!==lista?`<div class="crm-n">Precio de lista: ${usd(lista)}${pedido<lista?(cotAutorizado(e,pedido)?' · <b style="color:var(--verde)">autorizado por el administrador</b>':' · <b style="color:var(--amarillo)">más bajo: lo autoriza el administrador</b>'):''}</div>`:''}
     ${e.uni>1?`<div class="crm-n">${usd(fin/e.uni)} cada una</div>`:''}
     <div class="crm-n">Con IVA (${maePct(iva)}%): <b>${usd(fin*(1+iva))}</b>${tc?` · ${cotArs(fin*(1+iva)*tc)} (dólar ${crmNum(tc)})`:''}</div>
     ${k.costo_total!=null?`<div class="crm-n" style="margin-top:4px">🔒 Costo ${usd(k.costo_total)} · ganancia ${usd(fin-k.costo_total)} (${fin?Math.round((fin-k.costo_total)/fin*100):0}% del precio)</div>`:''}
@@ -149,15 +149,16 @@ function cotBotonesHTML(){
   const pedido=Number(e.pedido)||0, lista=Number(k?.precio_total)||0, pide=pedido&&lista&&pedido<lista&&!veTodoCRM();
   if(!c||e.sucio) return `<div class="flex-btns"><button class="btn btn-sec" onclick="cotCerrar()">Cancelar</button>
     <button class="btn btn-nar" id="cot-ok" onclick="cotGuardar()">${pide?'⏳ Pedir autorización':'💾 Guardar'}</button></div>`;
-  if(c.estado==='pendiente') return `<p class="crm-ayuda">⏳ Esperando que el líder de ventas autorice ${usd(c.precio_pedido)}. Te avisamos acá cuando responda.</p>${cotLiderHTML(c)}
+  if(c.estado==='pendiente') return `${typeof bonBotonHTML==='function'&&!veTodoCRM()?bonBotonHTML(c):`<p class="crm-ayuda">⏳ Esperando que el administrador autorice ${usd(c.precio_pedido)}. Te avisamos acá cuando responda.</p>`}${cotLiderHTML(c)}
     <button class="btn btn-sec" style="width:100%" onclick="cotPdf('${esc(c.id)}')">📄 Ver PDF (borrador)</button>`;
-  if(c.estado==='rechazada') return `<p class="crm-ayuda">Cambiá el precio (o borralo para usar el de lista) y guardá de nuevo.</p>`;
+  const bonB=typeof bonBotonHTML==='function'?bonBotonHTML(c):'';
+  if(c.estado==='rechazada') return `<p class="crm-ayuda">Cambiá el precio (o borralo para usar el de lista) y guardá de nuevo.</p>${bonB}`;
   // aprobación del administrador (aprobaciones.js, migración 0033)
   if(typeof aprCotFrena==='function'&&aprCotFrena(c)) return `${aprCotAvisoHTML(c)}
-    <button class="btn btn-sec" style="width:100%" onclick="cotPdf('${esc(c.id)}')">📄 Ver PDF (borrador)</button>`;
+    <button class="btn btn-sec" style="width:100%" onclick="cotPdf('${esc(c.id)}')">📄 Ver PDF (borrador)</button>${bonB}`;
   return `<button class="btn btn-nar" style="width:100%" onclick="cotEnviar('${esc(c.id)}')">📤 Enviar al cliente</button>
     <div class="crm-sec-btns"><button class="btn btn-sec btn-sm" onclick="cotPdf('${esc(c.id)}')">📄 Descargar PDF</button>
-      <button class="btn btn-sec btn-sm" style="color:var(--rojo)" onclick="cotBorrar('${esc(c.id)}')">🗑️ Borrar</button></div>`;
+      <button class="btn btn-sec btn-sm" style="color:var(--rojo)" onclick="cotBorrar('${esc(c.id)}')">🗑️ Borrar</button></div>${bonB}`;
 }
 function cotPintarPrecio(){const el=document.getElementById('cot-precio'); if(el&&cot.ed) el.innerHTML=cotPrecioHTML();}
 function cotPintarBotones(){const el=document.getElementById('cot-botones'); if(el&&cot.ed) el.innerHTML=cotBotonesHTML();}
@@ -174,7 +175,7 @@ async function cotGuardar(){
     if(f.error) throw f.error;
     const i=cot.lista.findIndex(x=>x.id===id); if(i>=0) cot.lista[i]=f.data; else cot.lista.push(f.data);
     e.id=id; cot.ver=id; e.sucio=false;
-    toast(f.data.estado==='pendiente'?'⏳ Guardada: le pedimos la autorización al líder de ventas':'✅ Cotización guardada');
+    toast(f.data.estado==='pendiente'?'⏳ Guardada: le pedimos la autorización al administrador':'✅ Cotización guardada');
     cotPintar(); cotCalcular(0); crmRefrescar();
   }catch(err){toast(msgError(err));if(b)b.disabled=false;}
   finally{guardando--;}
@@ -434,9 +435,9 @@ const notaPrecio={
     n.uni=dat.uni;
     el.innerHTML=`<div class="card"><div class="lbl">💲 Precio al cliente</div><div id="np-precio-n">${cotNotaPrecioHTML()}</div>
       <details style="margin-top:8px" ${n.abierto?'open':''} ontoggle="cot.nota&&(cot.nota.abierto=this.open)"><summary style="cursor:pointer;font-weight:700">✏️ Cambiar el precio</summary>
-        <div class="aviso" style="text-align:left;margin:6px 0">Precio total en USD sin IVA${dat.uni>1?' (las '+dat.uni+' unidades)':''}. Si es más bajo que el de lista, lo tiene que autorizar el líder de ventas${veTodoCRM()?' (vos lo autorizás al guardar)':''}.</div>
+        <div class="aviso" style="text-align:left;margin:6px 0">Precio total en USD sin IVA${dat.uni>1?' (las '+dat.uni+' unidades)':''}. Si es más bajo que el de lista, lo tiene que autorizar el administrador${veTodoCRM()?' (vos lo autorizás al guardar)':''}.</div>
         <input type="number" inputmode="decimal" min="0" placeholder="USD" value="${esc(n.pedido)}" oninput="cot.nota.pedido=this.value;cotNotaPintarPrecio()">
-        <div class="fila"><textarea rows="2" placeholder="¿Por qué? (lo lee el líder de ventas)" oninput="cot.nota.motivo=this.value">${esc(n.motivo)}</textarea></div></details></div>`;
+        <div class="fila"><textarea rows="2" placeholder="¿Por qué? (lo lee el administrador)" oninput="cot.nota.motivo=this.value">${esc(n.motivo)}</textarea></div></details></div>`;
   },
   // Aprobación del administrador (0033): '' si el PDF del presupuesto se puede bajar, o el motivo por el que no
   bloqueoPDF(f,pid){
@@ -521,10 +522,10 @@ const notaPrecio={
       crmRefrescar();
       const cli=o.data?.cliente||f.cli||'El cliente';
       if(ganado) return `✅ Orden de compra con ${usd(c.precio_final)} + IVA · ${cli} pasó a Ganado en el CRM`;
-      if(!presu) return c.estado==='pendiente'?'⏳ Nota guardada: el precio cambió y espera la autorización del líder de ventas':'✅ Nota guardada';
+      if(!presu) return c.estado==='pendiente'?'⏳ Nota guardada: el precio cambió y espera la autorización del administrador':'✅ Nota guardada';
       const crmTxt=nuevo?` · ${cli} quedó en el CRM en Presupuesto`:` · ${cli} está en el CRM en ${crmEt(o.data?.etapa||'presupuesto').t}`;
       if(c.sin_costo) return `⚠️ Presupuesto guardado, pero el precio no está completo (${c.sin_costo} ítem${c.sin_costo>1?'s':''} sin costo): avisale al administrador`+crmTxt;
-      if(c.estado==='pendiente') return '⏳ Presupuesto guardado: el precio más bajo espera la autorización del líder de ventas'+crmTxt;
+      if(c.estado==='pendiente') return '⏳ Presupuesto guardado: el precio más bajo espera la autorización del administrador'+crmTxt;
       if(typeof aprCotFrena==='function'&&aprCotFrena(c)) return '🛂 Presupuesto guardado: espera la aprobación del administrador antes de mandarlo'+crmTxt;
       return `✅ Presupuesto guardado: ${usd(c.precio_final)} + IVA`+crmTxt;
     }catch(e){console.error(e);return '⚠️ La nota se guardó, pero no el precio: '+msgError(e).replace(/^⚠️ /,'');}
@@ -543,9 +544,10 @@ const notaPrecio={
       <div class="cot-grande">${usd(pr)} <small>+ IVA</small></div>
       ${c.precio_final!=null&&c.precio_final<c.precio_lista?`<div class="crm-n">Precio de lista: ${usd(c.precio_lista)}</div>`:''}
       ${cot.costos[c.id]?`<div class="crm-n">🔒 Costo ${usd(cot.costos[c.id].costo)} · ganancia ${usd((c.precio_final??c.precio_lista)-cot.costos[c.id].costo)}</div>`:''}
-      ${c.estado==='rechazada'&&c.respuesta?`<div class="cst-aviso">❌ El líder de ventas no autorizó el precio: ${esc(c.respuesta)}. Editá la nota y cambiá el precio.</div>`:''}
+      ${c.estado==='rechazada'&&c.respuesta?`<div class="cst-aviso">❌ No se autorizó el precio: ${esc(c.respuesta)}. Editá la nota y cambiá el precio.</div>`:''}
       ${c.sin_costo?`<div class="cst-aviso">⚠️ Hay ${c.sin_costo} ítem${c.sin_costo>1?'s':''} sin costo cargado: el precio no está completo. Avisale al administrador.</div>`:''}
       ${typeof aprCotAvisoHTML==='function'&&rol()!=='admin'?aprCotAvisoHTML(c):''}
+      ${typeof bonBotonHTML==='function'?bonBotonHTML(c):''}
       ${puede?`<button class="btn btn-verde" style="width:100%;margin-top:8px" onclick="cotPasarAOC('${id}')">✅ El cliente aceptó: pasar a orden de compra</button>`:''}
       ${typeof puedeReusar==='function'&&puedeReusar(p)?`<button class="btn btn-sec" style="width:100%;margin-top:8px" onclick="reusarAbrir('${id}')">♻️ Usar como base para un pedido nuevo</button>`:''}
     </div>${c.estado==='pendiente'?cotLiderHTML(c):''}${typeof aprCotAvisoHTML==='function'&&rol()==='admin'?aprCotAvisoHTML(c):''}`;
@@ -557,7 +559,7 @@ async function cotPasarAOC(pid,sinPreguntar){
   const p=todos[pid]; if(!p) return;
   const c=cotDeProy(pid);
   if(c&&c.sin_costo){toast('⚠️ El precio no está completo (hay ítems sin costo): avisale al administrador');return;}
-  if(c&&!['lista','autorizada'].includes(c.estado)){toast(c.estado==='pendiente'?'⏳ El precio todavía espera la autorización del líder de ventas':'⚠️ Primero corregí el precio del presupuesto');return;}
+  if(c&&!['lista','autorizada'].includes(c.estado)){toast(c.estado==='pendiente'?'⏳ El precio todavía espera la autorización del administrador':'⚠️ Primero corregí el precio del presupuesto');return;}
   if(!sinPreguntar&&!await confirmar(`¿${p.cli} aceptó el presupuesto${c?' de '+usd(c.precio_final)+' + IVA':''}? Se abre la nota como orden de compra confirmada: revisala, tildá que el cliente la confirmó y enviala.`)) return;
   closeOverlay('m-det'); if(document.getElementById('m-crm')?.classList.contains('active')) crmCerrar(); closeOverlay('m-cot');
   editarNota(pid,{sol:'Orden de compra confirmada',paso:6});
@@ -581,7 +583,7 @@ function cotNotaPrecioHTML(){
   if(!k) return '<div class="aviso" style="text-align:left">Calculando el precio…</div>';
   const c=cotDeProy(n.pid), ped=Number(n.pedido)||0, lista=Number(k.precio_total)||0, fin=ped||lista, iva=Number(k.iva)||0, tc=Number(k.tipo_cambio)||0, u=n.uni||1;
   return `<div class="cot-grande">${usd(fin)} <small>+ IVA</small></div>
-    ${ped&&ped!==lista?`<div class="crm-n">Precio de lista: ${usd(lista)}${ped<lista?(veTodoCRM()?' · lo autorizás vos al guardar':cotNotaAutorizado(c,ped,lista)?' · <b style="color:var(--verde)">autorizado por el líder de ventas</b>':c&&c.estado==='pendiente'&&Number(c.precio_pedido)===ped?' · <b style="color:var(--amarillo)">esperando al líder de ventas</b>':' · <b style="color:var(--amarillo)">más bajo: al guardar se lo pedimos al líder de ventas</b>'):''}</div>`:''}
+    ${ped&&ped!==lista?`<div class="crm-n">Precio de lista: ${usd(lista)}${ped<lista?(veTodoCRM()?' · lo autorizás vos al guardar':cotNotaAutorizado(c,ped,lista)?' · <b style="color:var(--verde)">autorizado por el administrador</b>':c&&c.estado==='pendiente'&&Number(c.precio_pedido)===ped?' · <b style="color:var(--amarillo)">esperando al administrador</b>':' · <b style="color:var(--amarillo)">más bajo: al guardar se lo pedimos al administrador</b>'):''}</div>`:''}
     ${u>1?`<div class="crm-n">${usd(fin/u)} cada una</div>`:''}
     ${(()=>{const i=typeof precioM2Info==='function'&&n.f?precioM2Info(n.f,fin):null;if(!i) return '';const pct=Math.round(Math.abs(i.dif)*100);
       return `<div class="crm-n">Precio por m²: <b>${usd(i.pm)}</b> (lo habitual: ${usd(i.ref)})</div>${i.fuera?`<div class="aviso" style="text-align:left;color:var(--warn,#C98A00)">⚠️ Está ${pct}% ${i.dif<0?'por debajo':'por encima'} de lo habitual: revisá que no falte o sobre nada.</div>`:''}`;})()}
@@ -607,6 +609,7 @@ cotAbrir=async function(id){
       ${cot.costos[c.id]?`<div class="crm-n">🔒 Costo ${usd(cot.costos[c.id].costo)} · ganancia ${usd((c.precio_final??c.precio_lista)-cot.costos[c.id].costo)}</div>`:''}
       ${c.estado==='rechazada'&&c.respuesta?`<div class="cst-aviso">❌ ${esc(c.respuesta)}</div>`:''}</div>
     ${cotLiderHTML(c)}${typeof aprCotAvisoHTML==='function'?aprCotAvisoHTML(c):''}
+    ${typeof bonBotonHTML==='function'?bonBotonHTML(c,'margin:0 0 8px'):''}
     ${puede?`<button class="btn btn-verde" style="width:100%;margin-bottom:8px" onclick="cotPasarAOC('${esc(c.proyecto_id)}')">✅ El cliente aceptó: pasar a orden de compra</button>`:''}
     <div class="flex-btns">${p?`<button class="btn btn-sec" onclick="pdfNota('${esc(p.id)}',this)">📄 PDF</button>
       ${typeof correoBotonHTML==='function'?correoBotonHTML(p).replace('btn-sm',''):''}
