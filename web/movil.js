@@ -98,7 +98,7 @@ function claveSec(h3){
 }
 function secAbiertasDe(p){
   const r=rol(), e=etapaDe(p);
-  if(r==='supervisor') return ['mp','faltantes','pc','planos'];
+  if(r==='supervisor') return e==='ventas'?['nota','consultas']:['mp','faltantes','pc','planos'];   // 0056: su nota en Ventas
   if(r==='ventas') return ['nota','consultas'];
   if(r==='arquitectura') return ['nota','planos'];
   if(r==='lectura') return ['info','hist'];

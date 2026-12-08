@@ -36,6 +36,9 @@ const ROLES={admin:'👑 Administrador',lider:'🧭 Líder de operaciones',super
 // rol que se muestra (y se elige en Usuarios): el supervisor marcado como company es "Supervisor Company"
 function rolVisible(uid){const x=perfiles[uid];if(!x) return '';return x.rol==='supervisor'&&x.company?'supervisor_company':x.rol;}
 const esSupCompany=uid=>!!(perfiles[uid]&&perfiles[uid].rol==='supervisor'&&perfiles[uid].company);
+// El Supervisor Company también carga notas de pedido, como un vendedor y sin plata (pedido de Cristian 8/12, migración 0056)
+const soySupCompany=()=>rol()==='supervisor'&&esSupCompany(myId);
+const cargoComoVentas=()=>rol()==='ventas'||soySupCompany();
 // producto Company (Módulo habitable, Oficina, Matera y Garita de seguridad Company): producción estándar
 function esCompany(p){return !!(p&&esNota(p)&&/Company$/.test(NotaPedido.tipologia(p.ficha).prod||''));}
 const TABS={
@@ -74,7 +77,7 @@ function supNombre(p){return p.supId?nombreDe(p.supId):(p.sup||'')}
 function puedeVer(p){
   const r=rol(); if(!r) return false;
   if(r==='admin'||r==='lider'||r==='lectura') return true;
-  if(r==='supervisor') return p.supId===myId;
+  if(r==='supervisor') return p.supId===myId||(p.creadoPorId===myId&&esSupCompany(myId));   // 0056: sus notas
   if(r==='ventas') return p.creadoPorId===myId||p.vendId===myId;
   // arquitectura: lo que está en su etapa, donde subió un plano o lo que mandó / devolvió (migración 0023)
   if(r==='arquitectura') return etapaDe(p)==='arquitectura'||(p.planos||[]).some(x=>x.autorId===myId)||(p.flujo||[]).some(x=>x.autorId===myId);
@@ -497,7 +500,7 @@ function entrarApp(u){
   marcarSolicitudes();
   showView(t.includes(vistaActual)?vistaActual:t[0]);
 }
-function puedeCrear(){return ['admin','lider','ventas'].includes(rol())}
+function puedeCrear(){return ['admin','lider','ventas'].includes(rol())||soySupCompany()}
 function marcarSolicitudes(){
   const b=document.querySelector('.nav-btn[data-view="usuarios"]'); if(!b) return;
   const n=Object.keys(solicitudes).length;
@@ -903,7 +906,7 @@ function proyCard(p){
 // ════════════════════════════════════════════════
 function pendientesDeMiArea(){
   const r=rol();
-  const etapa=r==='ventas'?'ventas':r==='arquitectura'?'arquitectura':(r==='lider'||r==='admin')?'asignacion':null;
+  const etapa=cargoComoVentas()?'ventas':r==='arquitectura'?'arquitectura':(r==='lider'||r==='admin')?'asignacion':null;
   if(!etapa) return {etapa:null,items:[]};
   return {etapa,items:proyectos.filter(p=>etapaDe(p)===etapa)};
 }
@@ -950,13 +953,13 @@ function renderDash(){
       :`<div class="empty"><div class="em">🔨</div><h3>Sin obras en curso</h3><p>Cuando el líder te asigne un proyecto, aparece acá.</p></div>`);
   }
   const btnNueva=`<button class="btn btn-nar hoy-nueva" onclick="showView('proyectos');abrirNuevoProy()">+ Nueva nota de pedido</button>`;
-  if(r==='ventas') bloques.push(btnNueva);
+  if(cargoComoVentas()) bloques.push(btnNueva);
   // lo que espera una respuesta mía
   const cp=consultasPendientesParaMi();
   bloques.push(bloqueLista('amarillo','❓ Consultas para responder',cp.map(({p,c})=>{const h=horasDesde(c.ts);
     return filaHoy(p.id,(c.incidencia?'⚠️ ':'')+esc(c.texto.slice(0,60)),esc(p.nombre.slice(0,30))+' · de '+esc(c.deNombre),`<span class="sla ${claseSla(h)}">${fmtHoras(h)}</span>`);})));
   if(typeof aprBloqueHoy==='function') bloques.push(aprBloqueHoy());   // aprobación del administrador (0033)
-  if(r==='ventas'){
+  if(cargoComoVentas()){
     const cam=proyectos.filter(p=>esNota(p)&&notaPendiente(p)&&(p.creadoPorId===myId||p.vendId===myId));
     bloques.push(bloqueLista('rojo','✋ Cambios que el cliente tiene que aprobar',cam.map(p=>filaHoy(p.id,esc(p.nombre.slice(0,34)),'Cliente: '+esc(p.cli)+' · mandale la nota nueva y marcá que la aprobó','<span class="badge b-rojo">Abrir</span>'))));
   }
@@ -1100,7 +1103,7 @@ function prepararModalProy(){
 }
 function abrirNuevoProy(){
   if(!puedeCrear()) return;
-  const v=rol()==='ventas';
+  const v=cargoComoVentas();
   NotaPedido.abrir({titulo:'Nueva nota de pedido',enviar:v,empresa:perfiles[myId]?.empresa||'',pideValor:veoPrecio(),
     onGuardar:(f,o)=>crearDesdeNota(f,o)});
 }
@@ -1132,7 +1135,7 @@ async function crearDesdeNota(f,{enviar,archivos,valor,borrador},extra){
   if(valor!=null&&f.sol!=='Presupuesto') p.val=valor;   // valor de venta de la orden de compra (obligatorio en la nota)
   // un presupuesto queda en ventas hasta que el cliente lo acepta. Un borrador también, aunque lo cargue el líder o el
   // admin: sin esto la orden de compra a medio cargar pasaba directo a "Por asignar" (o a Para aprobar) sin la marca de borrador
-  p.etapa=rol()==='ventas'||f.sol==='Presupuesto'||borrador?'ventas':'asignacion';
+  p.etapa=cargoComoVentas()||f.sol==='Presupuesto'||borrador?'ventas':'asignacion';
   // con la aprobación del administrador prendida, la orden de compra que carga el líder también espera (0033)
   const esperaAprob=p.etapa!=='ventas'&&typeof aprOCNecesita==='function'&&aprOCNecesita(p)?p.etapa:null;
   if(esperaAprob) p.etapa='ventas';
@@ -1251,7 +1254,7 @@ async function guardarProy(){
 }
 function puedeEditar(p){
   if(esOp()) return true;
-  return rol()==='ventas'&&etapaDe(p)==='ventas'&&p.creadoPorId===myId;
+  return cargoComoVentas()&&etapaDe(p)==='ventas'&&p.creadoPorId===myId;
 }
 function esSupDe(p){return p.supId===myId||esOp()}
 
@@ -1283,11 +1286,11 @@ function verDetalle(id){
       // borrador: primero se termina la nota (recién ahí se calcula el precio y le llega al administrador)
       acciones+=`<div class="accion"><p>📝 Es un <b>borrador</b>. Abrí la nota, completá lo que falta y guardala: recién ahí se calcula el precio${esPresupuesto(p)?' y le llega al administrador para aprobar':''}.</p></div>`;
       pie.principal={t:'✏️ Terminar la nota',f:`closeOverlay('m-det');editarNota('${esc(id)}')`};
-    }else if(e==='ventas'&&(esOp()||(r==='ventas'&&p.creadoPorId===myId))&&esPresupuesto(p)){
+    }else if(e==='ventas'&&(esOp()||(cargoComoVentas()&&p.creadoPorId===myId))&&esPresupuesto(p)){
       // un presupuesto no va a arquitectura: primero el cliente lo acepta y pasa a orden de compra
       acciones+=`<div class="accion"><p>Es un <b>presupuesto</b>. Cuando el cliente lo acepte, pasalo a orden de compra confirmada: se abre la nota ya cargada, la revisás y la enviás.</p></div>`;
       pie.principal={t:'✅ El cliente aceptó',f:`pasarAOC('${esc(id)}')`};
-    }else if(e==='ventas'&&(esOp()||(r==='ventas'&&p.creadoPorId===myId))){
+    }else if(e==='ventas'&&(esOp()||(cargoComoVentas()&&p.creadoPorId===myId))){
       if(typeof aprOCAccionHTML==='function') acciones+=aprOCAccionHTML(p);   // devuelta por el administrador: su comentario
       acciones+=`<div class="accion"><p>Cuando el pedido del cliente esté completo, envialo a arquitectura para que agregue el plano.</p>
         ${sinPlano(p)?`<button class="btn btn-sec" onclick="moverEtapa('${esc(id)}','arquitectura')">📐 Mejor mandarlo a Arquitectura</button>

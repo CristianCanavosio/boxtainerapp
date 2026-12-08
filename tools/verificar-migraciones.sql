@@ -60,6 +60,7 @@ from (values
   ('0052', to_regprocedure('public.ia_costeo_proyecto(text)') is not null and to_regclass('public.ia_semaforo_pedidos') is not null, 'Asistente de IA: funciones ia_* de solo lectura'),
   ('0053', to_regprocedure('public.ia_cargar_nota(jsonb,text)') is not null and to_regclass('public.ia_cargas') is not null, 'Asistente de IA: nota de pedido como borrador'),
   ('0054', to_regprocedure('public.ia_cargar_respuesta(jsonb,text)') is not null, 'Asistente de IA: parte diario, faltante y consultas'),
-  ('0055', coalesce((select pg_get_functiondef(f) like '%-- 0055%' from to_regprocedure('public._ia_armar_parte(jsonb)') f where f is not null), false), 'Asistente: parte diario solo en obras en ejecución')
+  ('0055', coalesce((select pg_get_functiondef(f) like '%-- 0055%' from to_regprocedure('public._ia_armar_parte(jsonb)') f where f is not null), false), 'Asistente: parte diario solo en obras en ejecución'),
+  ('0056', to_regprocedure('public.es_sup_company()') is not null and coalesce((select pg_get_functiondef(f) like '%-- 0056%' from to_regprocedure('public.oc_pedir_aprobacion(uuid,etapa_proy)') f where f is not null), false), 'El Supervisor Company carga notas de pedido')
 ) as m(migracion, ok, para_que)
 order by 1;
