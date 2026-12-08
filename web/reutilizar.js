@@ -61,7 +61,7 @@ async function reusarSeguir(){
   if(document.getElementById('m-crm')?.classList.contains('active')&&typeof crmCerrar==='function') crmCerrar();
   const c=typeof cotDeProy==='function'?cotDeProy(p.id):null;
   NotaPedido.abrir({titulo:'Presupuesto nuevo',ficha,archivos,cliente:otro?'':p.cli,
-    empresa:ficha.empresa||perfiles[myId]?.empresa||'',enviar:rol()==='ventas',pideValor:veoPrecio(),
+    empresa:ficha.empresa||perfiles[myId]?.empresa||'',enviar:cargoComoVentas(),pideValor:veoPrecio(),
     aviso:`♻️ <b>Copia de ${esc(p.nombre||'un pedido anterior')}${c?' (presupuesto N° '+esc(c.numero)+')':''}.</b> El original no cambia. `
       +(otro?'Cargá los datos del cliente nuevo. ':'')+'Revisá todo, poné la fecha de entrega'
       +(archivos.length?' y fijate si los croquis del cliente siguen sirviendo (los podés quitar)':'')+'.'
