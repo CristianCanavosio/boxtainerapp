@@ -271,7 +271,7 @@ function renderAprobar(){
   if(!apr.listo){el.innerHTML='<div class="card">⚠️ Falta correr la migración 0033 (aprobación del administrador).</div>';return;}
   const cs=aprCotsPend(), os=aprOCsPend(), bs=typeof bonPend==='function'?bonPend():[];
   let h=aprInterruptorHTML()+aprBannerAvisos();
-  if(bs.length) h+=`<div class="sec-title" style="font-size:15px">🎁 Bonificaciones pedidas (${bs.length})</div>${bs.map(bonCardHTML).join('')}`;
+  if(bs.length) h+=`<div class="sec-title" style="font-size:15px">🎁 Bonificaciones y precios más bajos (${bs.length})</div>${bs.map(bonCardHTML).join('')}`;
   if(!apr.activa&&!bs.length) h+=`<div class="card hoy-ok">✅ No hay bonificaciones esperando tu aprobación.</div>`;
   if(apr.activa){
     if(os.length) h+=`<div class="sec-title" style="font-size:15px">📦 Órdenes de compra (${os.length})</div>${os.map(p=>aprOCCardHTML(p)).join('')}`;
@@ -286,10 +286,11 @@ function aprBloqueHoy(){
   const r=rol();
   if(r==='admin'){
     const n=aprPendientes(); if(!n) return '';
-    return bloqueLista('amarillo','🛂 Para aprobar',[...(typeof bonPend==='function'?bonPend():[]).map(c=>`<div class="fila-click" onclick="showView('aprobar')"><div style="min-width:0"><div class="fh-t">🎁 ${esc(c.cliente||'')}</div><div class="fh-s">Bonificación ${bonPctTxt(bonPctDe(c.precio_pedido,c.precio_lista))}% · Presupuesto N° ${esc(c.numero)} · ${esc(nombreDe(c.vendedor_id))}</div></div><span class="badge b-amar">Revisar</span></div>`),...aprOCsPend().map(p=>`<div class="fila-click" onclick="showView('aprobar')"><div style="min-width:0"><div class="fh-t">📦 ${esc(p.nombre.slice(0,34))}</div><div class="fh-s">Orden de compra · ${esc(p.cli)}</div></div><span class="badge b-amar">Revisar</span></div>`),
+    return bloqueLista('amarillo','🛂 Para aprobar',[...(typeof bonPend==='function'?bonPend():[]).map(c=>`<div class="fila-click" onclick="showView('aprobar')"><div style="min-width:0"><div class="fh-t">${bonEsBon(c)?'🎁':'💲'} ${esc(c.cliente||'')}</div><div class="fh-s">${bonEsBon(c)?'Bonificación':'Precio más bajo'} ${bonPctTxt(bonPctDe(c.precio_pedido,c.precio_lista))}% · Presupuesto N° ${esc(c.numero)} · ${esc(nombreDe(c.vendedor_id))}</div></div><span class="badge b-amar">Revisar</span></div>`),...aprOCsPend().map(p=>`<div class="fila-click" onclick="showView('aprobar')"><div style="min-width:0"><div class="fh-t">📦 ${esc(p.nombre.slice(0,34))}</div><div class="fh-s">Orden de compra · ${esc(p.cli)}</div></div><span class="badge b-amar">Revisar</span></div>`),
       ...aprCotsPend().map(c=>`<div class="fila-click" onclick="showView('aprobar')"><div style="min-width:0"><div class="fh-t">📝 ${esc(c.cliente||'')}</div><div class="fh-s">Presupuesto N° ${esc(c.numero)} · ${usd(c.precio_final)} · ${esc(nombreDe(c.vendedor_id))}</div></div><span class="badge b-amar">Revisar</span></div>`)]);
   }
-  if(r==='ventas'&&apr.activa){
+  // también el Supervisor Company, que carga notas como un vendedor (0056): si no, no se enteraba de la orden de compra devuelta
+  if((r==='ventas'||(typeof cargoComoVentas==='function'&&cargoComoVentas()))&&apr.activa){
     const ocs=proyectos.filter(p=>aprOCDevuelta(p)&&(p.creadoPorId===myId||p.vendId===myId));
     const cs=(typeof cot!=='undefined'?cot.lista:[]).filter(c=>c.vendedor_id===myId&&aprCotEstado(c)==='devuelta');
     return bloqueLista('rojo','↩️ Devueltos por el administrador',[...ocs.map(p=>filaHoy(p.id,esc(p.nombre.slice(0,34)),esc(p.aprobCom||''),'<span class="badge b-rojo">Corregir</span>')),

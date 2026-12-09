@@ -118,12 +118,14 @@ function bonPend(){
     .sort((a,b)=>String(a.actualizado_en||'').localeCompare(String(b.actualizado_en||'')));
 }
 const bonMotivo=c=>String(c.motivo_pedido||'').replace(/^🎁 Bonificación: /,'');
+// pedida con el botón 🎁 o con el "Cambiar el precio" de siempre (para el título de la tarjeta)
+const bonEsBon=c=>/^🎁 Bonificación: /.test(String(c.motivo_pedido||''));
 function bonCardHTML(c){
   const id=esc(c.id), k=cot.costos[c.id], lista=Number(c.precio_lista);
   const a=bon.adm[c.id]||(bon.adm[c.id]={precio:String(Math.round(c.precio_pedido)),pct:String(bonPctDe(c.precio_pedido,lista)),resp:''});
   const p=Number(a.precio)||0, pid=c.origen==='nota'&&c.proyecto_id&&todos[c.proyecto_id]?c.proyecto_id:null;
   return `<div class="card" style="border-left:5px solid var(--amarillo)">
-    <div class="card-title">🎁 Bonificación · Presupuesto N° ${esc(c.numero)} · ${esc(c.cliente||'')}</div>
+    <div class="card-title">${bonEsBon(c)?'🎁 Bonificación':'💲 Precio más bajo que el de lista'} · ${c.origen==='nota'&&c.proyecto_id&&todos[c.proyecto_id]&&todos[c.proyecto_id].ficha.sol!=='Presupuesto'?'Orden de compra':'Presupuesto'} N° ${esc(c.numero)} · ${esc(c.cliente||'')}</div>
     <div class="crm-n">${esc(c.tipologia_nombre||'Nota de pedido')}${c.unidades>1?' × '+c.unidades:''} · ${c.origen==='nota'?'nota de pedido':'cotizador'} · ${esc(nombreDe(c.vendedor_id))}${typeof aprHace==='function'?aprHace(c.actualizado_en):''}</div>
     ${pid&&typeof aprResumenHTML==='function'?aprResumenHTML(todos[pid].ficha,pid):''}
     <div class="drow"><span class="lbl">Precio de lista</span><span class="val">${usd(lista)} + IVA</span></div>
