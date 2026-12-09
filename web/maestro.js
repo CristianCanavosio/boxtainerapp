@@ -84,12 +84,14 @@ function subsMateriales(){
   // Recetas de obra salió de la pantalla (pedido de Cristian 9/12): estaba vacía en la base real y todo sale de la nota.
   // El código y la tabla recetas_tipologia quedan: para volver a mostrarla, agregar ['recetas','📐 Recetas de obra'] acá.
   if(esOp()) s.push(['aberturas','🪟 Aberturas']);
-  s.push(['compras','🛒 Compras']);
+  // Compras salió de la pantalla (Cristian 9/12): estaba vacía en la real; el stock se valida por proyecto (Hay/Pedido/Falta).
+  // La tabla materiales y el código quedan: para volver a mostrarla, agregar ['compras','🛒 Compras'] acá.
   return s;
 }
 function renderMaterialesTab(){
   const subs=subsMateriales();
   // Tipologías salió de la pantalla (pedido de Cristian 9/12): la nota de pedido no la usa; las tablas quedan en la base
+  if(!subs.length) return;
   if(!subs.some(x=>x[0]===mae.sub)) mae.sub=subs[0][0];
   const chips=document.getElementById('mat-subs');
   if(chips) chips.innerHTML=subs.length>1?`<div class="chips" style="margin-bottom:10px">${subs.map(([k,t])=>`<button class="chip${mae.sub===k?' active':''}" onclick="mae.sub='${k}';renderMaterialesTab()">${t}</button>`).join('')}</div>`:'';

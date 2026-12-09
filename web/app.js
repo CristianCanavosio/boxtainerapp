@@ -45,7 +45,8 @@ function esCompany(p){return !!(p&&esNota(p)&&/Company$/.test(NotaPedido.tipolog
 const TABS={
   admin:['dashboard','aprobar','proyectos','kanban','alertas','pedidos','personal','contenedores','materiales','crm','usuarios','reportes','sugerencias','recursos'],
   lider:['dashboard','proyectos','kanban','alertas','pedidos','personal','contenedores','materiales','reportes','sugerencias','recursos'],
-  supervisor:['dashboard','proyectos','kanban','alertas','pedidos','materiales','sugerencias','recursos'],
+  // sin 'materiales' (Cristian 9/12): su única subsolapa era Compras, que se ocultó
+  supervisor:['dashboard','proyectos','kanban','alertas','pedidos','sugerencias','recursos'],
   ventas:['dashboard','crm','proyectos','reportes','sugerencias','recursos'],
   // líder de ventas: el CRM de todos los vendedores (comisión, entregado y cobrado). Migración 0024.
   lider_ventas:['crm','sugerencias','recursos'],
