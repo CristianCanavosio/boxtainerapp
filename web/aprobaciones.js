@@ -113,17 +113,19 @@ function aprNomIns(cod){const i=typeof mae!=='undefined'&&mae.ins?mae.ins[cod]:n
 function aprDetalleHTML(filas,titulo){
   if(!filas||!filas.length) return `<div class="crm-n" style="margin-top:6px">No hay detalle guardado: abrilo y guardalo de nuevo para verlo.</div>`;
   const sin=filas.filter(x=>x.costo==null), tot=filas.reduce((t,x)=>t+(x.costo?Number(x.cant)*Number(x.costo):0),0);
+  const ceros=filas.filter(x=>!(x.costo&&Number(x.cant))).length;
   const orden=[...filas].sort((a,b)=>(a.costo==null?0:1)-(b.costo==null?0:1)||(b.cant*(b.costo||0))-(a.cant*(a.costo||0)));
   return `<details style="margin-top:8px"${sin.length?' open':''}><summary style="cursor:pointer;font-weight:800">📋 ${titulo||'Qué lleva'} (${filas.length} ítems${sin.length?`, <span style="color:var(--rojo)">${sin.length} sin costo</span>`:''})</summary>
     ${sin.length?`<div class="cst-aviso" style="margin-top:6px">⚠️ Sin costo cargado: ${esc(sin.map(x=>x.nombre).join(', '))}. El costo (y el precio) no los incluye.</div>`:''}
     <div style="font-size:12px;margin-top:6px">
       <div style="display:grid;grid-template-columns:1fr auto auto auto;gap:2px 10px;font-weight:700;color:var(--gris-m);border-bottom:1px solid var(--borde);padding-bottom:3px">
         <span>Ítem</span><span style="text-align:right">Cant.</span><span style="text-align:right">Costo u.</span><span style="text-align:right">Subtotal</span></div>
-      ${orden.map(x=>`<div style="display:grid;grid-template-columns:1fr auto auto auto;gap:2px 10px;padding:3px 0;border-bottom:1px solid var(--borde);${x.costo==null?'background:#FDECEA;color:var(--rojo);font-weight:700':''}">
+      ${orden.filter(x=>x.costo&&Number(x.cant)).map(x=>`<div style="display:grid;grid-template-columns:1fr auto auto auto;gap:2px 10px;padding:3px 0;border-bottom:1px solid var(--borde);${x.costo==null?'background:#FDECEA;color:var(--rojo);font-weight:700':''}">
         <span>${esc(x.nombre)}${x.de?`<small style="display:block;color:var(--gris-m);font-weight:400">${esc(x.de)}</small>`:''}</span>
         <span style="text-align:right">${aprNum(x.cant)}${x.unidad?' '+esc(String(x.unidad).toLowerCase()):''}</span>
         <span style="text-align:right">${x.costo==null?'⚠️ falta':x.costo===0?'incluido':usd(x.costo)}</span>
         <span style="text-align:right">${x.costo?usd(Number(x.cant)*Number(x.costo)):'—'}</span></div>`).join('')}
+      ${ceros?`<div style="color:var(--gris-m);padding-top:3px">${ceros} ítem${ceros>1?'s':''} sin precio o en cero no se muestran${sin.length?' (los que faltan están en el aviso de arriba)':''}.</div>`:''}
       <div style="display:flex;justify-content:space-between;font-weight:800;padding-top:4px"><span>Costo total</span><span>${usd(tot)}</span></div>
     </div></details>`;
 }
