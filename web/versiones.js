@@ -21,7 +21,8 @@ const notaConfirmada=p=>etapaDe(p)!=='ventas'&&esNota(p);
 function notaPendiente(p){const vs=p.versiones||[];return vs.length>0&&vs[vs.length-1].tipo==='cambio';}
 function puedeReconfirmar(p){
   if(!notaPendiente(p)) return false;
-  const r=rol(); return r==='admin'||(r==='ventas'&&(p.creadoPorId===myId||p.vendId===myId));
+  const r=rol(); return r==='admin'||(r==='ventas'&&(p.creadoPorId===myId||p.vendId===myId))
+    ||(typeof soySupCompany==='function'&&soySupCompany()&&p.creadoPorId===myId);   // 0057
 }
 
 // ── seccionesNota / cambiosEntre: qué partes de la nota cambiaron ──
