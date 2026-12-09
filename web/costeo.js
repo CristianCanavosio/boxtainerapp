@@ -30,8 +30,10 @@ function costeoDe(p){
   // 0049 (Cristian 3/12): los Company se costean desde la nota como el resto, igual que el precio (_cot_calc_nota)
   const company=false;
   const elec=typeof esElectrico==='function'&&!company&&base.some(x=>x.clave===ELEC_M2);
-  // ventanas por m² (migración 0031): cada ventana suelta queda incluida en el costo por m², con costo 0
-  const vent=typeof esVentana==='function'&&!company&&base.some(x=>x.clave===VENT_M2);
+  // ventanas por m² (migración 0031): cada ventana suelta queda incluida en el costo por m², con costo 0.
+  // En los Company el costo es "Ventana Company" por unidad (0051): las sueltas también van en 0 y esa se cobra
+  // (igual que _cot_calc_nota; antes se cobraban dos veces en este costeo, Cristian 9/12)
+  const vent=typeof esVentana==='function'&&!company&&base.some(x=>x.clave===VENT_M2||x.clave==='Ventana Company');
   // baño (migración 0041): las piezas fijas quedan incluidas en el ítem "Baño"; lo que se sacó del maestro no suma
   const bano=typeof esPiezaBano==='function'&&!company&&base.some(x=>x.clave===BANO_M);
   const ret=typeof esRetirado==='function'&&!company;
@@ -39,7 +41,7 @@ function costeoDe(p){
   const lineas=base.map(x=>{
     const k=x.clave+(x.det?' | '+x.det:'');
     // costo: del maestro de insumos (migración 0025); si el ítem no está emparejado, la lista de costos vieja
-    const precio=(elec&&x.clave!==ELEC_M2&&esElectrico(x.clave))||(vent&&esVentana(x.clave))||(bano&&esPiezaBano(x.clave))||(ret&&esRetirado(x.clave))||(pintM2&&x.clave==='Pintura')?{costo:0,fuente:'incluido'}:typeof precioItem==='function'?precioItem(x.clave):listaCostos[x.clave];
+    const precio=(elec&&x.clave!==ELEC_M2&&esElectrico(x.clave))||(vent&&esVentana(x.clave)&&x.clave!=='Ventana Company')||(bano&&esPiezaBano(x.clave))||(ret&&esRetirado(x.clave))||(pintM2&&x.clave==='Pintura')?{costo:0,fuente:'incluido'}:typeof precioItem==='function'?precioItem(x.clave):listaCostos[x.clave];
     const cant=c.ajustes[k]!=null?Number(c.ajustes[k]):x.cant;
     return {...x,k,cant,cantNota:x.cant,ajustada:c.ajustes[k]!=null,
       rubro:precio?.rubro||x.rubro,unidad:precio?.unidad||x.unidad,costo:precio?precio.costo:null,fuente:precio?.fuente||'',
