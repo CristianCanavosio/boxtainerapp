@@ -28,11 +28,12 @@ let vistaActual='dashboard';
 
 // Supervisor Company: para la base es un supervisor (mismos permisos) marcado como company
 // (migración 0019). Los productos Company se le asignan a él. Los roles de Utilbox conservan
-// su nombre interno (carp_aluminio / carp_madera) para no tocar permisos ni pedidos ya cargados.
+// su nombre interno (carp_aluminio) para no tocar permisos ni pedidos ya cargados. Desde la migración 0058
+// aberturas y muebles son un solo rol: carp_madera ya no se asigna (si quedara, funciona igual).
 const ROLES={admin:'👑 Administrador',lider:'🧭 Líder de operaciones',supervisor:'🔨 Supervisor',
   supervisor_company:'🏭 Supervisor Company',
   ventas:'💼 Ventas',lider_ventas:'📈 Líder de ventas',arquitectura:'📐 Arquitectura',lectura:'👁️ Solo lectura',
-  carp_aluminio:'🪟 Supervisor Aberturas (Utilbox)',carp_madera:'🪑 Supervisor Muebles (Utilbox)',tecnico_aires:'❄️ Técnico aire acondicionado'};
+  carp_aluminio:'🪟 Supervisor Aberturas y Muebles (Utilbox)',carp_madera:'🪑 Supervisor Aberturas y Muebles (Utilbox)',tecnico_aires:'❄️ Técnico aire acondicionado'};
 // rol que se muestra (y se elige en Usuarios): el supervisor marcado como company es "Supervisor Company"
 function rolVisible(uid){const x=perfiles[uid];if(!x) return '';return x.rol==='supervisor'&&x.company?'supervisor_company':x.rol;}
 const esSupCompany=uid=>!!(perfiles[uid]&&perfiles[uid].rol==='supervisor'&&perfiles[uid].company);
@@ -540,7 +541,7 @@ async function abrirPlano(ev,ruta){
 // ════════════════════════════════════════════════
 function selectRol(id,actual){
   return `<select id="${id}" style="padding:7px;border:1.5px solid var(--borde);border-radius:8px;font-size:12px">
-    ${['ventas','lider_ventas','arquitectura','lider','supervisor','supervisor_company','carp_aluminio','carp_madera','tecnico_aires','admin','lectura'].map(r=>`<option value="${r}" ${r===actual?'selected':''}>${ROLES[r]}</option>`).join('')}</select>`;
+    ${['ventas','lider_ventas','arquitectura','lider','supervisor','supervisor_company','carp_aluminio',...(actual==='carp_madera'?['carp_madera']:[]),'tecnico_aires','admin','lectura'].map(r=>`<option value="${r}" ${r===actual?'selected':''}>${ROLES[r]}</option>`).join('')}</select>`;
 }
 function renderUsuarios(){
   const lista=document.getElementById('lista-usuarios');

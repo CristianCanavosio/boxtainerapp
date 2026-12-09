@@ -1,7 +1,8 @@
 // Función "avisar-pedido" (Supabase Edge Function).
 // La llama la base (migración 0018) cada vez que se crea o cambia un pedido a carpinterías / técnicos
 // de aire, y manda el aviso al celular (Web Push) de quien corresponde:
-//   - pedido nuevo, corregido o cancelado  → la gente del taller (rol carp_aluminio, carp_madera o tecnico_aires)
+//   - pedido nuevo, corregido o cancelado  → la gente del taller (rol carp_aluminio o tecnico_aires;
+//     desde la migración 0058 el Supervisor Aberturas y Muebles recibe las órdenes de aberturas y de muebles)
 //   - el taller acepta, rechaza, empieza, termina o corre la fecha → quien lo pidió y el supervisor del proyecto
 // Nunca se avisa a quien hizo el cambio. Los equipos dados de baja se borran solos.
 // Desde la migración 0033 también avisa de la aprobación del administrador ({tipo: "aprobacion"}):
@@ -13,7 +14,9 @@
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
-const ROL_DE: Record<string, string> = { aluminio: "carp_aluminio", madera: "carp_madera", aires: "tecnico_aires" };
+const ROL_DE: Record<string, string[]> = {
+  aluminio: ["carp_aluminio", "carp_madera"], madera: ["carp_aluminio", "carp_madera"], aires: ["tecnico_aires"],
+};
 const NOMBRE: Record<string, string> = { aluminio: "Carpintería de aluminio", madera: "Carpintería de madera", aires: "Técnicos de aire" };
 const ESTADO: Record<string, string> = { aceptado: "👍 Aceptado", rechazado: "⛔ Rechazado", en_fabricacion: "🔨 En fabricación", listo: "✅ Listo para retirar" };
 const ESTADO_AIRE: Record<string, string> = { en_fabricacion: "🔧 Colocando", listo: "✅ Colocado" };
@@ -40,7 +43,7 @@ Deno.serve(async (req) => {
   let destinos: string[] = [], titulo = "", cuerpo = "", alTaller = false;
   if (ev.nuevo || (ev.estado === "enviado" && ev.estado_antes === "rechazado") || (ev.estado === "cancelado" && ev.estado_antes !== "cancelado")) {
     alTaller = true;
-    const { data } = await sb.from("perfiles").select("id").eq("rol", ROL_DE[x.taller]);
+    const { data } = await sb.from("perfiles").select("id").in("rol", ROL_DE[x.taller] ?? []);
     destinos = (data || []).map((r) => r.id);
     if (ev.estado === "cancelado") { titulo = `✖️ Pedido cancelado #${x.numero}`; cuerpo = x.proyecto_nombre; }
     else {

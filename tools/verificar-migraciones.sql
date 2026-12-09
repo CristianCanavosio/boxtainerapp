@@ -63,6 +63,8 @@ from (values
   ('0055', coalesce((select pg_get_functiondef(f) like '%-- 0055%' from to_regprocedure('public._ia_armar_parte(jsonb)') f where f is not null), false), 'Asistente: parte diario solo en obras en ejecución'),
   ('0056', to_regprocedure('public.es_sup_company()') is not null and coalesce((select pg_get_functiondef(f) like '%-- 0056%' from to_regprocedure('public.oc_pedir_aprobacion(uuid,etapa_proy)') f where f is not null), false), 'El Supervisor Company carga notas de pedido'),
   ('0057', coalesce((select pg_get_functiondef(f) like '%-- 0057%' from to_regprocedure('public.reconfirmar_nota(uuid)') f where f is not null), false)
-           and exists(select 1 from pg_policies where schemaname='public' and tablename='consultas' and policyname='cons_responder' and qual like '%es_sup_company%'), 'El Supervisor Company responde consultas para Ventas y reconfirma su nota')
+           and exists(select 1 from pg_policies where schemaname='public' and tablename='consultas' and policyname='cons_responder' and qual like '%es_sup_company%'), 'El Supervisor Company responde consultas para Ventas y reconfirma su nota'),
+  ('0058', to_regprocedure('public.es_mi_taller(text)') is not null and to_regprocedure('public.cargar_stock_taller(jsonb,text)') is not null
+           and not exists(select 1 from perfiles where rol::text='carp_madera'), 'Un solo rol: Supervisor Aberturas y Muebles (Utilbox)')
 ) as m(migracion, ok, para_que)
 order by 1;
