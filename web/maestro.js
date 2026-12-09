@@ -431,7 +431,9 @@ async function maeAgregarRec(tip){
 function maeParametrosHTML(){
   const fila=([k,t,d,u])=>`<div class="fg"><label>${t} <small>${d}</small></label>
     <div style="display:flex;gap:6px;align-items:center"><input type="text" inputmode="decimal" value="${u==='%'?maePct(mae.par[k]):mae.par[k]??''}" onchange="maePar('${k}',this.value,${u==='%'})"> ${u}</div></div>`;
-  const P=[['margen_default','Margen','Se suma al costo de cada presupuesto de la nota de pedido (precio = costo × (1 + margen))','%'],
+  // margen por tamaño (pedido de Cristian 9/12, migración 0059): 20 DV y sus cortados usan margen_20; 40 DV/HC, margen_default
+  const P=[['margen_default','Margen 40 pies','Se suma al costo de los presupuestos de 40 DV y 40 HC (precio = costo × (1 + margen))','%'],
+    ['margen_20','Margen 20 pies','Para los de 20 DV, también los cortados de un 20 (10 pies, garita Company)','%'],
     ['iva','IVA','Se suma al precio de lista','%'],['tipo_cambio','Tipo de cambio','Pesos por dólar, para mostrar el precio en pesos',''],
     ['validez_dias','Validez del presupuesto','Días que figuran en el PDF y en el mensaje al cliente','días']];
   // precio de venta por m² habitual (pedido de Cristian 27/11): no entra en el cálculo, solo avisa si un presupuesto se aleja
