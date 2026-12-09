@@ -61,6 +61,8 @@ from (values
   ('0053', to_regprocedure('public.ia_cargar_nota(jsonb,text)') is not null and to_regclass('public.ia_cargas') is not null, 'Asistente de IA: nota de pedido como borrador'),
   ('0054', to_regprocedure('public.ia_cargar_respuesta(jsonb,text)') is not null, 'Asistente de IA: parte diario, faltante y consultas'),
   ('0055', coalesce((select pg_get_functiondef(f) like '%-- 0055%' from to_regprocedure('public._ia_armar_parte(jsonb)') f where f is not null), false), 'Asistente: parte diario solo en obras en ejecución'),
-  ('0056', to_regprocedure('public.es_sup_company()') is not null and coalesce((select pg_get_functiondef(f) like '%-- 0056%' from to_regprocedure('public.oc_pedir_aprobacion(uuid,etapa_proy)') f where f is not null), false), 'El Supervisor Company carga notas de pedido')
+  ('0056', to_regprocedure('public.es_sup_company()') is not null and coalesce((select pg_get_functiondef(f) like '%-- 0056%' from to_regprocedure('public.oc_pedir_aprobacion(uuid,etapa_proy)') f where f is not null), false), 'El Supervisor Company carga notas de pedido'),
+  ('0057', coalesce((select pg_get_functiondef(f) like '%-- 0057%' from to_regprocedure('public.reconfirmar_nota(uuid)') f where f is not null), false)
+           and exists(select 1 from pg_policies where schemaname='public' and tablename='consultas' and policyname='cons_responder' and qual like '%es_sup_company%'), 'El Supervisor Company responde consultas para Ventas y reconfirma su nota')
 ) as m(migracion, ok, para_que)
 order by 1;

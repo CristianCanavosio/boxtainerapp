@@ -1165,7 +1165,9 @@ function lineasCosteo(){
   let humedoT=0;
   // Company con interior de melamina: los 140 / 70 m² ya incluyen las paredes de baño y cocina, y el techo de PVC va entero
   const companyMel=/Company$/.test(d.prod||'')&&(d.rev||[]).length===1&&d.rev[0]==='Melamina';
-  humedos.forEach(x=>{const m=2*(Lz(x.ubi)+A)*H/enZona(x.ubi)*REV_DESP;humedo+=m;if(companyMel&&(x.rev==='Melamina'||!lleva(x.rev)))return;if(lleva(x.rev))x.rev==='Melamina'?add(MELAMINA,'mat','m²',m):add('Revestimiento '+x.rev.toLowerCase()+' (baño/cocina)','mat','m²',m,etiqueta(x));
+  humedos.forEach(x=>{const m=2*(Lz(x.ubi)+A)*H/enZona(x.ubi)*REV_DESP;humedo+=m;
+    // Company con melamina: las paredes ya están en los 140 / 70 m²; el techo se cotiza igual (antes el return lo salteaba)
+    if(lleva(x.rev)&&!(companyMel&&x.rev==='Melamina'))x.rev==='Melamina'?add(MELAMINA,'mat','m²',m):add('Revestimiento '+x.rev.toLowerCase()+' (baño/cocina)','mat','m²',m,etiqueta(x));
     const mT=Lz(x.ubi)*A/enZona(x.ubi)*REV_DESP;if(companyMel&&x.revT==='PVC')return;if(lleva(x.revT))humedoT+=mT;
     if(lleva(x.revT))x.revT==='Melamina'?add(MELAMINA,'mat','m²',mT):add('Revestimiento de techo '+x.revT.toLowerCase()+' (baño/cocina)','mat','m²',mT,etiqueta(x))});
   // terminaciones

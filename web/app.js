@@ -1682,16 +1682,18 @@ const SLA_HORAS=4; // más de 4 h sin respuesta: amarillo; más de 24 h: rojo
 function horasDesde(ts,hasta){return Math.max(0,((hasta||Date.now())-ts)/36e5)}
 function fmtHoras(h){return h<1?Math.round(h*60)+' min':h<48?(Math.round(h*10)/10)+' h':Math.round(h/24)+' días'}
 function claseSla(h){return h>24?'rojo':h>SLA_HORAS?'amar':'verde'}
+// el Supervisor Company responde lo que es para Ventas en las notas que cargó él (migración 0057)
+const respondeComoVentas=(p,c)=>c.para==='ventas'&&soySupCompany()&&p.creadoPorId===myId;
 function puedeResponder(p,c){
   if(esOp()) return true;
-  return rol()===c.para;
+  return rol()===c.para||respondeComoVentas(p,c);
 }
 function consultasPendientesParaMi(){
   const out=[];
   proyectos.forEach(p=>(p.consultas||[]).forEach(c=>{
     if(c.respuesta) return;
     const r=rol();
-    if(r===c.para||((r==='lider'||r==='admin')&&c.para==='lider')) out.push({p,c});
+    if(r===c.para||((r==='lider'||r==='admin')&&c.para==='lider')||respondeComoVentas(p,c)) out.push({p,c});
   }));
   return out.sort((a,b)=>a.c.ts-b.c.ts);
 }
