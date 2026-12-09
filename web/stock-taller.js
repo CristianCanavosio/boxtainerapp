@@ -1,13 +1,17 @@
 // ════════════════════════════════════════════════
-// STOCK DE UTILBOX (supervisor de aberturas y supervisor de muebles)
-// Cada uno carga su stock desde una planilla de Excel (pestaña Stock). La carga reemplaza todo
-// el stock anterior de ese taller. En cada orden de trabajo, al lado de cada ítem, la app muestra
+// STOCK DE UTILBOX (supervisor de aberturas y muebles)
+// Hay dos listas, aberturas y muebles: el supervisor elige cuál sube desde una planilla de Excel
+// (pestaña Stock). La carga reemplaza todo el stock anterior de esa lista (migración 0058). En cada orden de trabajo, al lado de cada ítem, la app muestra
 // cuánto hay en el stock para que la persona la chequee antes de tomarla.
 // La comparación es por código o por las palabras de la descripción: es una ayuda, no un bloqueo.
 // Tabla stock_taller y función cargar_stock_taller (migración 0019). Sin precios.
 // ════════════════════════════════════════════════
-let stockTaller=[], stListo=false, stPrevia=null, stBuscar='';
-const conStockPropio=()=>['aluminio','madera'].includes(miTaller());
+let stockTaller=[], stListo=false, stPrevia=null, stBuscar='', stLista='';
+const stListas=()=>misTalleres().filter(k=>k==='aluminio'||k==='madera');
+const conStockPropio=()=>stListas().length>0;
+// lista que se está mirando en la pestaña Stock: aberturas (aluminio) o muebles (madera)
+const stActual=()=>stListas().includes(stLista)?stLista:stListas()[0];
+function setListaStock(k){stLista=k;stPrevia=null;stBuscar='';renderStockTaller();}
 // al cargar los datos todavía puede no estar el usuario armado: se mira el rol del perfil
 const rolCarga=()=>rol()||perfiles[myId]?.rol||'';
 
@@ -27,8 +31,8 @@ const ST_VACIAS=new Set(['de','del','la','el','los','las','con','sin','y','a','e
 function tokensStock(t){
   return normTxt(String(t||'').replace(/(\d)\s*[x×*]\s*(?=\d)/gi,'$1 ')).split(' ').filter(w=>w&&!ST_VACIAS.has(w));
 }
-function stockDeItem(it){
-  const mio=stockTaller.filter(s=>s.taller===miTaller());
+function stockDeItem(it,taller){
+  const mio=stockTaller.filter(s=>s.taller===taller);
   if(!stListo||!mio.length) return null;
   const tk=[...new Set(tokensStock((it.desc||'').replace(/\(a confirmar\)/i,'')+' '+(it.medida||'')))];
   if(!tk.length) return null;
@@ -55,12 +59,13 @@ const fmtNum=n=>Number(n).toLocaleString('es-AR',{maximumFractionDigits:2});
 // ── pestaña Stock ──
 function renderStockTaller(){
   const el=document.getElementById('lista-stock'); if(!el) return;
-  if(!conStockPropio()){el.innerHTML='<div class="card" style="font-size:13px">El stock lo cargan el supervisor de aberturas y el de muebles de Utilbox.</div>';return;}
+  if(!conStockPropio()){el.innerHTML='<div class="card" style="font-size:13px">El stock lo carga el supervisor de aberturas y muebles de Utilbox.</div>';return;}
   if(!stListo){el.innerHTML='<div class="card" style="font-size:13px">Para activarlo hay que correr la migración <b>0019_company_y_ordenes_de_trabajo.sql</b> en Supabase.</div>';return;}
-  const mio=stockTaller.filter(s=>s.taller===miTaller()), ult=mio.reduce((m,s)=>s.en&&s.en>m?s.en:m,'');
+  const lista=stActual(), mio=stockTaller.filter(s=>s.taller===lista), ult=mio.reduce((m,s)=>s.en&&s.en>m?s.en:m,'');
   const q=normTxt(stBuscar), vis=q?mio.filter(s=>normTxt(s.cod+' '+s.desc).includes(q)):mio;
-  el.innerHTML=`<div class="card">
-      <div style="font-size:13px;color:var(--gris);line-height:1.5;margin-bottom:8px">Subí la planilla de Excel con tu stock: una fila por artículo con <b>descripción</b> y <b>cantidad</b> (código y unidad, si los tenés). Cada carga <b>reemplaza</b> la anterior. Con esto, en cada orden de trabajo ves si tenés lo que se pide.</div>
+  const chips=stListas().length>1?`<div class="chips">${stListas().map(k=>`<div class="chip ${k===lista?'active':''}" onclick="setListaStock('${k}')">${TALLER[k].t.replace(' (Utilbox)','')}</div>`).join('')}</div>`:'';
+  el.innerHTML=chips+`<div class="card">
+      <div style="font-size:13px;color:var(--gris);line-height:1.5;margin-bottom:8px">Subí la planilla de Excel con tu stock de <b>${esc(TALLER[lista].corto.toLowerCase())}</b>: una fila por artículo con <b>descripción</b> y <b>cantidad</b> (código y unidad, si los tenés). Cada carga <b>reemplaza</b> la anterior. Con esto, en cada orden de trabajo ves si tenés lo que se pide.</div>
       <div class="flex-btns" style="flex-wrap:wrap">
         <label class="btn btn-nar btn-sm" style="cursor:pointer">📤 Subir Excel<input type="file" accept=".xlsx,.xls,.csv,.ods" style="display:none" onchange="leerStockExcel(this)"></label>
         <button class="btn btn-sec btn-sm" onclick="planillaModeloStock()">⬇️ Planilla modelo</button>
@@ -72,7 +77,7 @@ function renderStockTaller(){
       <div class="card"><table class="st-tabla"><tr><th>Código</th><th>Descripción</th><th style="text-align:right">Cantidad</th></tr>
       ${vis.slice(0,300).map(s=>`<tr><td>${esc(s.cod)}</td><td>${esc(s.desc)}</td><td class="n" style="${s.cant>0?'':'color:var(--rojo)'}">${fmtNum(s.cant)} ${esc(s.unidad)}</td></tr>`).join('')}</table>
       ${vis.length>300?`<div style="font-size:12px;color:var(--gris-m);margin-top:6px">Mostrando 300 de ${vis.length}: usá el buscador.</div>`:''}</div>`
-    :stPrevia?'':`<div class="empty"><div class="em">🗃️</div><h3>Todavía no cargaste tu stock</h3><p>Subí la planilla de Excel para empezar.</p></div>`}`;
+    :stPrevia?'':`<div class="empty"><div class="em">🗃️</div><h3>Todavía no cargaste tu stock de ${esc(TALLER[lista].corto.toLowerCase())}</h3><p>Subí la planilla de Excel para empezar.</p></div>`}`;
 }
 async function leerStockExcel(input){
   const f=input.files[0]; input.value=''; if(!f) return;
@@ -92,7 +97,7 @@ async function leerStockExcel(input){
     const filas=mat.slice(cab+1).map(r=>({codigo:cod==null?'':String(r[cod]??'').trim(),descripcion:String(r[desc]??'').trim(),
       cantidad:(()=>{const n=numAR(r[cant]);return isNaN(n)?0:n})(),unidad:uni==null?'':String(r[uni]??'').trim()})).filter(x=>x.descripcion);
     if(!filas.length) throw new Error('no encontré filas con descripción');
-    stPrevia={archivo:f.name,filas};
+    stPrevia={archivo:f.name,filas,lista:stActual()};
   }catch(e){console.error(e);toast('⚠️ No se pudo leer la planilla: '+(e.message||e));}
   renderStockTaller();
 }
@@ -103,25 +108,25 @@ function previaStockHTML(){
     <table class="st-tabla"><tr><th>Código</th><th>Descripción</th><th style="text-align:right">Cantidad</th></tr>
     ${p.filas.slice(0,8).map(x=>`<tr><td>${esc(x.codigo)}</td><td>${esc(x.descripcion)}</td><td class="n">${fmtNum(x.cantidad)} ${esc(x.unidad)}</td></tr>`).join('')}</table>
     ${p.filas.length>8?`<div style="font-size:12px;color:var(--gris-m);margin-top:4px">y ${p.filas.length-8} más…</div>`:''}
-    <div class="flex-btns" style="margin-top:8px"><button class="btn btn-verde btn-sm" onclick="guardarStock(this)">✅ Reemplazar mi stock</button>
+    <div class="flex-btns" style="margin-top:8px"><button class="btn btn-verde btn-sm" onclick="guardarStock(this)">✅ Reemplazar mi stock de ${esc(TALLER[p.lista].corto.toLowerCase())}</button>
       <button class="btn btn-sec btn-sm" onclick="stPrevia=null;renderStockTaller()">Cancelar</button></div></div>`;
 }
 async function guardarStock(btn){
   if(!stPrevia) return; btn.disabled=true;
   try{
-    const {data,error}=await sb.rpc('cargar_stock_taller',{filas:stPrevia.filas});
+    const {data,error}=await sb.rpc('cargar_stock_taller',{filas:stPrevia.filas,p_taller:stPrevia.lista});
     if(error) throw error;
     stPrevia=null; toast(`✅ Stock cargado: ${data} artículos`);
     await cargarStockTaller(); renderStockTaller();
-  }catch(e){toast(/cargar_stock_taller/.test(e?.message||'')?'⚠️ Falta correr la migración 0019 en Supabase':msgError(e)); btn.disabled=false;}
+  }catch(e){toast(/cargar_stock_taller/.test(e?.message||'')?'⚠️ Falta correr la migración 0058 en Supabase':msgError(e)); btn.disabled=false;}
 }
 async function planillaModeloStock(){
   try{
     await cargarLib(LIB_XLSX);
-    const ej=miTaller()==='madera'
+    const ej=stActual()==='madera'
       ?[['Código','Descripción','Cantidad','Unidad'],['M-001','Bajo mesada melamina blanca 120 cm',4,'c/u'],['M-002','Alacena melamina blanca 120 cm',3,'c/u'],['M-010','Puerta interior madera 70 cm',6,'c/u']]
       :[['Código','Descripción','Cantidad','Unidad'],['A-001','Ventana Módena 120 × 100',5,'c/u'],['A-002','Ventana Módena 60 × 40 baño',8,'c/u'],['A-010','Puerta exterior aluminio 90 cm',2,'c/u']];
     const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(ej),'Stock');
-    XLSX.writeFile(wb,'stock-utilbox-'+(miTaller()==='madera'?'muebles':'aberturas')+'.xlsx');
+    XLSX.writeFile(wb,'stock-utilbox-'+(stActual()==='madera'?'muebles':'aberturas')+'.xlsx');
   }catch(e){toast('⚠️ No se pudo armar la planilla: '+(e.message||e));}
 }

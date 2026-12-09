@@ -8,7 +8,8 @@
 // recibe. Los permisos y los pasos válidos los controla la base (migración 0009).
 // Sin precios: la plata la ve solo el administrador.
 // Desde la migración 0019 se llaman "órdenes de trabajo": las aberturas y los muebles los hace
-// Utilbox (rol Supervisor Aberturas / Supervisor Muebles, internamente carp_aluminio / carp_madera)
+// Utilbox (rol Supervisor Aberturas y Muebles, internamente carp_aluminio; desde la migración 0058
+// una sola persona ve y responde las órdenes de aberturas y las de muebles)
 // y cada orden trae la nota de pedido completa del proyecto. Utilbox compara la orden contra
 // su stock (pestaña Stock, stock-taller.js).
 // ════════════════════════════════════════════════
@@ -37,8 +38,13 @@ const PC_EST_AIRE={en_fabricacion:{t:'🔧 Colocando',cls:'b-nar'},listo:{t:'✅
 const estPC=(x,e)=>(TALLER[x.taller]?.coloca&&PC_EST_AIRE[e||x.estado])||PC_EST[e||x.estado]||{t:e||x.estado,cls:''};
 const aQuien=x=>TALLER[x.taller]?.a||'el taller';
 const PC_ABIERTO=['enviado','aceptado','en_fabricacion','listo','rechazado'];
-const miTaller=()=>({carp_aluminio:'aluminio',carp_madera:'madera',tecnico_aires:'aires'})[rol()]||null;
-const esTaller=()=>!!miTaller();
+// destinos que atiende el usuario: el Supervisor Aberturas y Muebles, los dos de Utilbox (0058)
+const misTalleres=()=>({carp_aluminio:['aluminio','madera'],carp_madera:['aluminio','madera'],tecnico_aires:['aires']})[rol()]||[];
+const esMiTaller=t=>misTalleres().includes(t);
+const esTaller=()=>misTalleres().length>0;
+// cómo se llama lo que atiende: "Aberturas y muebles (Utilbox)" o "Aire acondicionado"
+const nombreMisTalleres=()=>{const m=misTalleres();return m.length===1?TALLER[m[0]].t.replace(/^\S+ /,''):m.map(k=>TALLER[k].corto).join(' y ')+' (Utilbox)';};
+const tallerColoca=()=>misTalleres().every(k=>TALLER[k]?.coloca);
 
 async function cargarPedidosCarp(T){
   pcListo=false; pedidosCarp=[]; pcPlanos={}; pcNotas={};
@@ -107,7 +113,7 @@ function esObraDe(x){const p=todos[x.pid];return rol()!=='lectura'&&(esOp()||(p&
 // ── tarjeta de un pedido (la usan la obra y la carpintería) ──
 // conStock: el taller ve al lado de cada ítem cuánto tiene en su stock (pestaña Stock)
 function itemsHTML(x,conStock){
-  const st=conStock&&typeof stockDeItem==='function'?x.items.map(stockDeItem):[];
+  const st=conStock&&typeof stockDeItem==='function'?x.items.map(it=>stockDeItem(it,x.taller)):[];
   const res=st.length&&typeof resumenStockOrden==='function'?resumenStockOrden(st):'';
   return `<div class="pc-items">${x.items.map((it,i)=>`<div class="pc-it"><b>${esc(it.cant||'')} ${esc(it.unidad||'')}</b> ${esc(it.desc||'')}${it.medida?` <small>${esc(it.medida)}</small>`:''}${st[i]?` <span class="pc-st ${st[i].c}">${esc(st[i].t)}</span>`:''}</div>`).join('')}</div>${res}`;
 }
@@ -135,7 +141,7 @@ function histHTML(x){
     return `<div>${esc(cuando)} · ${esc(quien)}: ${que}${h.nota?` <small>“${esc(h.nota)}”</small>`:''}</div>`;}).join('')}</details>`;
 }
 function tarjetaPedido(x,{conProyecto}={}){
-  const av=avisoPedido(x), id=esc(x.id), taller=esTaller()&&x.taller===miTaller(), obra=!taller&&esObraDe(x);
+  const av=avisoPedido(x), id=esc(x.id), taller=esMiTaller(x.taller), obra=!taller&&esObraDe(x);
   const planos=conProyecto&&taller?(pcPlanos[x.pid]||[]):[];
   let acc='';
   if(taller){
@@ -367,21 +373,21 @@ function setFiltroPC(f){pcFiltro=f;renderPedidosCarp();}
 function renderPedidosCarp(){
   const el=document.getElementById('lista-pedcarp'); if(!el) return;
   if(!pcListo){el.innerHTML=`<div class="card" style="font-size:13px">Para activarlo hay que correr la migración <b>0009_pedidos_a_carpinterias.sql</b> en Supabase.</div>`;return;}
-  const taller=miTaller();
-  const ls=pedidosCarp.filter(x=>!taller||x.taller===taller);
+  const taller=esTaller();
+  const ls=pedidosCarp.filter(x=>!taller||esMiTaller(x.taller));
   const ban=pcBannerAvisos();
   const grupos=taller?[
     ['📥 Nuevas: tomalas con fecha o rechazalas',ls.filter(x=>x.estado==='enviado')],
-    [TALLER[taller].coloca?'🔧 Por colocar':'🔨 En curso',ls.filter(x=>x.estado==='aceptado'||x.estado==='en_fabricacion')],
-    [TALLER[taller].coloca?'✅ Colocados, esperando revisión':'✅ Listos, esperando retiro',ls.filter(x=>x.estado==='listo')],
+    [tallerColoca()?'🔧 Por colocar':'🔨 En curso',ls.filter(x=>x.estado==='aceptado'||x.estado==='en_fabricacion')],
+    [tallerColoca()?'✅ Colocados, esperando revisión':'✅ Listos, esperando retiro',ls.filter(x=>x.estado==='listo')],
     ['🗂️ Cerrados',ls.filter(x=>!PC_ABIERTO.includes(x.estado)||x.estado==='rechazado').slice(0,30)],
   ]:null;
   const chips=!taller?`<div class="chips">${[['activos','Abiertas'],['aluminio','🪟 Aberturas'],['madera','🪑 Muebles'],['aires','❄️ Aires'],['atrasados','⚠️ Con aviso'],['cerrados','Cerradas']]
     .map(([k,t])=>`<div class="chip ${pcFiltro===k?'active':''}" onclick="setFiltroPC('${k}')">${t}</div>`).join('')}</div>`:'';
   const abiertos=ls.filter(x=>PC_ABIERTO.includes(x.estado));
-  const res=`<div class="stats-4 pc-res">${TALLERES.filter(k=>!taller||k===taller).map(k=>{
+  const res=`<div class="stats-4 pc-res">${TALLERES.filter(k=>!taller||esMiTaller(k)).map(k=>{
       const a=abiertos.filter(x=>x.taller===k), atr=a.filter(x=>avisoPedido(x)?.c==='rojo').length;
-      return `<div class="stat-box"><div class="stat-num">${a.length}</div><div class="stat-lbl">${taller?'Órdenes abiertas':TALLER[k].corto+' abiertas'}${atr?` · <b style="color:var(--rojo)">${atr} con problema</b>`:''}</div></div>`;}).join('')}</div>`;
+      return `<div class="stat-box"><div class="stat-num">${a.length}</div><div class="stat-lbl">${taller&&misTalleres().length===1?'Órdenes abiertas':TALLER[k].corto+' abiertas'}${atr?` · <b style="color:var(--rojo)">${atr} con problema</b>`:''}</div></div>`;}).join('')}</div>`;
   if(taller){
     el.innerHTML=ban+res+(ls.length?grupos.map(([t,g])=>g.length?`<div class="sec-title" style="font-size:15px;margin-top:8px">${t} (${g.length})</div>${g.map(x=>tarjetaPedido(x,{conProyecto:true})).join('')}`:'').join('')
       :`<div class="empty"><div class="em">🪚</div><h3>Todavía no hay órdenes de trabajo</h3><p>Cuando el líder o un supervisor genere una orden para vos, aparece acá.</p></div>`);
@@ -404,14 +410,14 @@ function pcAvisar(){
   const ahora={}; pedidosCarp.forEach(x=>{ahora[x.id]=x.estado+'|'+(x.comp||'');});
   try{localStorage.setItem(PC_VISTO_KEY(),JSON.stringify(ahora));}catch(e){}
   if(!visto) return; // primera vez en este equipo: no se avisa lo viejo
-  const taller=miTaller(), avisos=[];
+  const taller=esTaller(), avisos=[];
   pedidosCarp.forEach(x=>{
     const antes=visto[x.id], [ea,ca]=(antes||'').split('|');
     if(antes===ahora[x.id]) return;
     const ult=x.hist[x.hist.length-1]; if(ult&&ult.por===myId) return;
     const T=TALLER[x.taller]||{}, col=T.coloca;
     if(taller){
-      if(x.taller!==taller) return;
+      if(!esMiTaller(x.taller)) return;
       if(x.estado==='enviado') avisos.push({t:(ea==='rechazado'?'✏️ Orden corregida #':'📥 Orden de trabajo nueva #')+x.num,b:`${x.proy}. Lo pidió ${x.por}${x.para?', lo necesitan el '+fmtFecha(x.para):''}.`});
       else if(x.estado==='cancelado'&&antes) avisos.push({t:'✖️ Orden cancelada #'+x.num,b:x.proy});
       return;
@@ -480,10 +486,10 @@ if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('messa
 // ── avisos para la pestaña Alertas ──
 function alertasPedidosCarp(){
   if(!pcListo) return [];
-  const taller=miTaller(), out=[];
+  const taller=esTaller(), out=[];
   pedidosCarp.forEach(x=>{
     if(taller){
-      if(x.taller!==taller) return;
+      if(!esMiTaller(x.taller)) return;
       if(x.estado==='enviado') out.push({tipo:horasDesde(x.ts)>24?'error':'warn',icon:'📥',titulo:`Orden de trabajo nueva #${esc(x.num)}: ${esc(x.proy)}`,
         texto:`Lo pidió ${esc(x.por)} hace ${fmtHoras(horasDesde(x.ts))}. Lo necesitan el ${esc(fmtFecha(x.para))}.`});
       const dc=diasHasta(x.comp);
@@ -501,8 +507,7 @@ function alertasPedidosCarp(){
 // Taller: pedidos nuevos sin responder. Obra: pedidos suyos rechazados o listos (piden una acción).
 function pcPendientes(){
   if(!pcListo||!currentUser) return 0;
-  const t=miTaller();
-  if(t) return pedidosCarp.filter(x=>x.taller===t&&x.estado==='enviado').length;
+  if(esTaller()) return pedidosCarp.filter(x=>esMiTaller(x.taller)&&x.estado==='enviado').length;
   return pedidosCarp.filter(x=>{const p=todos[x.pid];return (x.porId===myId||(p&&p.supId===myId))&&(x.estado==='rechazado'||x.estado==='listo');}).length;
 }
 function pintarBurbujaPC(){
@@ -512,12 +517,12 @@ function pintarBurbujaPC(){
   if(b&&n) b.insertAdjacentHTML('beforeend',` <b class="nav-burbuja">${n>9?'9+':n}</b>`);
   if(typeof pintarBnav==='function') pintarBnav();
   // en el celular, con la app instalada en la pantalla de inicio, el número sale también sobre el ícono
-  try{if(miTaller()&&navigator.setAppBadge) n?navigator.setAppBadge(n):navigator.clearAppBadge();}catch(e){}
+  try{if(esTaller()&&navigator.setAppBadge) n?navigator.setAppBadge(n):navigator.clearAppBadge();}catch(e){}
 }
 
 // La carpintería / los técnicos ven la pestaña como "Pedidos"; la obra, como "Carpinterías"
 function pintarTituloPC(){
-  const t=miTaller(), b=document.getElementById('nav-pedidos'), h=document.getElementById('pedcarp-titulo');
+  const t=esTaller(), b=document.getElementById('nav-pedidos'), h=document.getElementById('pedcarp-titulo');
   if(b) b.textContent=t?'📥 Órdenes':'🛠️ Órdenes';
-  if(h) h.textContent=t?'📥 Órdenes de trabajo · '+TALLER[t].t.replace(/^\S+ /,''):'🛠️ Órdenes de trabajo (Utilbox y aires)';
+  if(h) h.textContent=t?'📥 Órdenes de trabajo · '+nombreMisTalleres():'🛠️ Órdenes de trabajo (Utilbox y aires)';
 }
