@@ -212,3 +212,5 @@
 @media (max-width:600px){.cst-li:has(.mae-cols){flex-wrap:wrap}.cst-li:has(.mae-cols)>div:first-child{flex:1 1 100%}.mae-enc>div:first-child{display:none}}
 #nota svg [data-croq="ab"]{touch-action:none;cursor:grab}
 #nota svg [data-croq="ab"]:active{cursor:grabbing}
+.cst-ceros{margin-top:6px;font-size:12px}
+.cst-ceros summary{cursor:pointer;color:var(--gris-m)}

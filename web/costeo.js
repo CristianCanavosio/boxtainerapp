@@ -59,6 +59,8 @@ function costeoDe(p){
 // costo de la nota para las tarjetas y el resumen (solo administrador)
 function costoNota(p){if(!esAdmin()||!costeoListo||!esNota(p)) return null; return costeoDe(p);}
 const num=v=>{const n=Number(String(v).replace(',','.'));return isFinite(n)?n:0};
+// ítem sin precio, incluido en otro o con subtotal 0
+const cstCero=x=>!x.costo||!Number(x.sub);
 const fmt2=n=>(Math.round(n*100)/100).toLocaleString('es-AR');
 
 function seccionCosteo(p){
@@ -67,6 +69,14 @@ function seccionCosteo(p){
   if(!esNota(p)) return `<div class="dsec"><h3>🔒 Costeo del pedido</h3><div style="font-size:13px">Este proyecto tiene la ficha anterior: el costeo automático necesita la nota de pedido nueva.</div></div>`;
   const c=costeoDe(p), id=esc(p.id), val=Number(p.val)||0;
   const margen=val?val-c.total:null;
+  const cstFila=x=>`<div class="cst-f ${x.costo||x.fuente==='incluido'?'':'sinp'}">
+        <span>${esc(x.clave)}${x.det?`<small>${esc(x.det)}</small>`:''}</span>
+        <span><input type="number" step="0.01" value="${x.cant}" title="Cantidad calculada de la nota: corregila solo si hace falta" onchange="ajustarCant('${id}',${esc(JSON.stringify(x.k))},this.value,${x.cantNota})">
+          <small>${esc(x.unidad)}${x.ajustada?' · corregido':''}${x.receta?' · receta':''}</small></span>
+        <span class="cst-pu">${x.fuente==='incluido'?'<small>incluido en instalación eléctrica</small>':x.costo?usd(x.costo)+(x.fuente==='viejo'?'<small>precio viejo</small>':''):'<b style="color:var(--rojo)">sin precio</b>'}</span>
+        <span class="cst-sub">${x.costo!=null?usd(x.sub):'—'}</span></div>`;
+  // las filas sin precio o en cero no suman: van plegadas abajo para no alargar el listado
+  const ceros=c.lineas.filter(cstCero);
   // el total queda guardado solo (para reportes), sin botón
   if(c.guardado==null||Math.abs((Number(c.guardado)||0)-c.total)>=0.5) setTimeout(()=>guardarFilaCosteo(p.id),0);
   return `<div class="dsec costeo"><h3>🔒 Costeo del pedido <span style="font-weight:400;color:var(--gris-m);font-size:11px">solo vos lo ves</span></h3>
@@ -77,16 +87,13 @@ function seccionCosteo(p){
     ${c.pend.length?`<div class="cst-aviso amar">Hay ítems "a confirmar" en la nota: el costo puede cambiar.</div>`:''}
     <div class="cst-tabla">
       <div class="cst-h"><span>Ítem</span><span>Cant.</span><span>Costo u.</span><span>Subtotal</span></div>
-      ${c.lineas.map(x=>`<div class="cst-f ${x.costo||x.fuente==='incluido'?'':'sinp'}">
-        <span>${esc(x.clave)}${x.det?`<small>${esc(x.det)}</small>`:''}</span>
-        <span><input type="number" step="0.01" value="${x.cant}" title="Cantidad calculada de la nota: corregila solo si hace falta" onchange="ajustarCant('${id}',${esc(JSON.stringify(x.k))},this.value,${x.cantNota})">
-          <small>${esc(x.unidad)}${x.ajustada?' · corregido':''}${x.receta?' · receta':''}</small></span>
-        <span class="cst-pu">${x.fuente==='incluido'?'<small>incluido en instalación eléctrica</small>':x.costo?usd(x.costo)+(x.fuente==='viejo'?'<small>precio viejo</small>':''):'<b style="color:var(--rojo)">sin precio</b>'}</span>
-        <span class="cst-sub">${x.costo!=null?usd(x.sub):'—'}</span></div>`).join('')}
+      ${c.lineas.filter(x=>!cstCero(x)).map(cstFila).join('')}
       ${c.extras.map(x=>`<div class="cst-f extra">
         <span>${esc(x.desc)}<small>${esc(RUBROS[x.rubro]||'Otros')} · agregado a mano <a href="#" onclick="quitarExtra(event,'${id}',${x.i})">quitar</a></small></span>
         <span>${fmt2(Number(x.cant)||0)}</span><span>${usd(x.costo)}</span><span class="cst-sub">${usd(x.sub)}</span></div>`).join('')}
     </div>
+    ${ceros.length?`<details class="cst-ceros"><summary>Ver ${ceros.length} ítem${ceros.length>1?'s':''} sin precio o en cero</summary>
+      <div class="cst-tabla">${ceros.map(cstFila).join('')}</div></details>`:''}
 
     ${Object.entries(RUBROS).map(([k,v])=>`<div class="drow"><span class="lbl">${v}</span><span class="val">${usd(c.por[k])}</span></div>`).join('')}
     <div class="drow"><span class="lbl"><b>Costo total</b></span><span class="val">${usd(c.total)}</span></div>
