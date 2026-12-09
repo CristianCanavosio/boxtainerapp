@@ -81,7 +81,9 @@ const maePct=v=>v==null||isNaN(v)?'':String(Math.round(v*1000)/10).replace('.','
 function subsMateriales(){
   const r=rol(), s=[];
   if(r==='admin') s.push(['insumos','📦 Insumos'],['equiv','🔗 Ítems de proyectos'],['parametros','⚙️ Parámetros']);
-  if(esOp()) s.push(['recetas','📐 Recetas de obra'],['aberturas','🪟 Aberturas']);
+  // Recetas de obra salió de la pantalla (pedido de Cristian 9/12): estaba vacía en la base real y todo sale de la nota.
+  // El código y la tabla recetas_tipologia quedan: para volver a mostrarla, agregar ['recetas','📐 Recetas de obra'] acá.
+  if(esOp()) s.push(['aberturas','🪟 Aberturas']);
   s.push(['compras','🛒 Compras']);
   return s;
 }
@@ -185,7 +187,7 @@ function maeInsumosHTML(){
       <div class="fg"><label>Costo USD</label><input id="mi-cos" type="number" step="0.01" min="0"></div>
       <div class="fg"><label>¿Se suma a un ítem de la nota de pedido? (opcional)</label><input id="mi-item" list="mi-items" placeholder="Ej: Sanitario · Inodoro">
         <datalist id="mi-items">${maeClavesProyectos().map(x=>`<option value="${esc(x.clave)}">`).join('')}</datalist>
-        <div style="font-size:12px;color:var(--gris-m);margin-top:4px">Si lo elegís, el costo de ese ítem pasa a incluir este insumo. Si lo vas a usar en una receta de obra con el mismo nombre, no hace falta. Los presupuestos abiertos se recalculan al instante.</div></div>
+        <div style="font-size:12px;color:var(--gris-m);margin-top:4px">Si lo elegís, el costo de ese ítem pasa a incluir este insumo. Los presupuestos abiertos se recalculan al instante.</div></div>
       <button class="btn btn-nar btn-sm" onclick="maeNuevoIns()">+ Agregar</button></details>`;
 }
 // Pedido de Cristian 4/12: los insumos sin tildar ("el vendedor lo puede agregar como adicional" vacío) y los
@@ -468,7 +470,7 @@ function maeEquivHTML(){
     .filter(x=>!f||normTxt(x.clave).includes(f))
     .sort((a,b)=>((a.eq.length||a.p?.fuente==='nombre'?1:0)-(b.eq.length||b.p?.fuente==='nombre'?1:0))||(b.usos-a.usos)||a.clave.localeCompare(b.clave));
   const sinEq=l.filter(x=>!x.eq.length&&x.usos&&x.p?.fuente!=='nombre').length;
-  return `<div class="card" style="font-size:13px">Cada ítem que sale de la nota de pedido (o de la receta de obra) toma su costo del maestro: uno o más insumos, cada uno con un factor.
+  return `<div class="card" style="font-size:13px">Cada ítem que sale de la nota de pedido toma su costo del maestro: uno o más insumos, cada uno con un factor.
       Ej.: Lavamatic = ducha higiénica; Aislación (m²) = Isover ÷ 9,4 → factor 0,1064; Pintura por m² = el insumo PINTURA (por m²).
       <div style="margin-top:6px">Si un ítem se llama igual que un insumo, lo toma solo: no hace falta emparejarlo. Cualquier cambio acá o en Insumos recalcula al instante los presupuestos abiertos; los que el cliente ya aceptó conservan su precio.</div>
       ${sinEq?`<div style="margin-top:6px;color:var(--rojo);font-weight:700">${sinEq} ítem${sinEq>1?'s':''} usado${sinEq>1?'s':''} en pedidos sin emparejar: usan el precio viejo de la lista de costos.</div>`:''}</div>
