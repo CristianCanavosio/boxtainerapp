@@ -315,8 +315,7 @@ function cotSeccionOp(o){
   if(!l.length&&!ab) return '';
   return `<div class="dsec crm-sec"><h3>🧮 Cotizaciones</h3>
     ${l.map(cotFila).join('')}
-    ${ab?`<button class="btn ${l.length?'btn-sec':'btn-nar'}" style="width:100%;margin-top:6px" onclick="cotNueva('${esc(o.id)}')">🧮 ${l.length?'Otra cotización':'Cotizar'} una tipología</button>`:''}
-    ${ab&&puedeCrear()?`<button class="btn btn-sec" style="width:100%;margin-top:6px" onclick="cotNotaDesdeOp('${esc(o.id)}')">📝 ${o.proyecto_id&&todos[o.proyecto_id]?'Abrir la nota de pedido':'Presupuesto a medida (nota de pedido)'}</button>`:''}</div>`;
+    ${ab&&puedeCrear()?`<button class="btn btn-nar" style="width:100%;margin-top:6px" onclick="cotNotaDesdeOp('${esc(o.id)}')">📝 ${o.proyecto_id&&todos[o.proyecto_id]?'Abrir la nota de pedido':'Presupuesto a medida (nota de pedido)'}</button>`:''}</div>`;
 }
 function cotFila(c){
   const e=(typeof aprCotFrena==='function'&&aprCotFrena(c)&&APR_EST[aprCotEstado(c)])||COT_EST[c.estado]||COT_EST.lista, p=c.precio_final??c.precio_pedido??c.precio_lista;
@@ -349,7 +348,7 @@ renderCRM=function(){
 };
 function cotTabHTML(){
   const l=cot.lista.filter(c=>!crm.vend||c.vendedor_id===crm.vend).sort((a,b)=>String(b.actualizado_en).localeCompare(String(a.actualizado_en)));
-  let h=`<button class="btn btn-nar crm-nuevo-btn" onclick="cotElegirOp()">🧮 Nueva cotización</button>
+  let h=`${puedeCrear()?'<button class="btn btn-nar crm-nuevo-btn" onclick="cotElegirOp()">📝 Nuevo presupuesto</button>':''}
     <div class="fg" style="margin-top:8px"><input type="search" id="cot-q" placeholder="🔍 Buscar por cliente, número o producto" value="${esc(cot.q||'')}" oninput="cotBuscar(this.value)"></div>`;
   // buscando (pedido de Cristian 3/12): todas las que coinciden, también las ya aceptadas, para usarlas como base
   if(String(cot.q||'').trim()){
@@ -373,7 +372,7 @@ function cotTabHTML(){
 }
 // el buscador repinta solo la pestaña y deja el cursor donde estaba
 function cotBuscar(v){cot.q=v;renderCRM();const i=document.getElementById('cot-q');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}}
-// Nueva cotización desde la pestaña: primero a qué contacto (las cotizaciones van siempre con un contacto del CRM)
+// Nuevo presupuesto desde la pestaña (abre la nota de pedido; la cotización por tipología salió el 9/12): primero a qué contacto (las cotizaciones van siempre con un contacto del CRM)
 function cotElegirOp(){
   cot.elegir=''; cotPintarElegir(); openOverlay(crmModal('m-cot-op',245).id);
   setTimeout(()=>document.getElementById('cot-op-q')?.focus(),250);
@@ -383,7 +382,7 @@ function cotPintarElegir(){
   const l=crm.ops.filter(o=>CRM_ABIERTAS.includes(o.etapa)&&(veTodoCRM()||o.vendedor_id===myId)&&(!q||normTxt(o.cliente+' '+(o.telefono||'')).includes(q))).slice(0,40);
   m.querySelector('.crm-body').innerHTML=`<div class="modal-title">🧮 ¿Para qué cliente?</div>
     <div class="fg"><input type="search" id="cot-op-q" placeholder="🔍 Buscar cliente" value="${esc(cot.elegir)}" oninput="cot.elegir=this.value;cotPintarElegir();const i=document.getElementById('cot-op-q');i.focus();i.setSelectionRange(i.value.length,i.value.length)"></div>
-    ${l.map(o=>`<div class="fila-click" onclick="closeOverlay('m-cot-op');cotNueva('${esc(o.id)}')"><div style="min-width:0"><div class="fh-t">${esc(o.cliente)}</div>
+    ${l.map(o=>`<div class="fila-click" onclick="closeOverlay('m-cot-op');cotNotaDesdeOp('${esc(o.id)}')"><div style="min-width:0"><div class="fh-t">${esc(o.cliente)}</div>
       <div class="fh-s">${crmEt(o.etapa).i} ${crmEt(o.etapa).t}${o.producto?' · '+esc(o.producto):''}</div></div></div>`).join('')||'<p class="crm-ayuda">No hay contactos abiertos con ese nombre.</p>'}
     <p class="crm-ayuda" style="margin-top:10px">¿Cliente nuevo? Cargalo primero (nombre y teléfono) y después cotizá desde su ficha.</p>
     <div class="flex-btns"><button class="btn btn-sec" onclick="closeOverlay('m-cot-op')">Cancelar</button>

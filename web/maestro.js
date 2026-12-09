@@ -80,13 +80,14 @@ const maePct=v=>v==null||isNaN(v)?'':String(Math.round(v*1000)/10).replace('.','
 // ════════════════ SOLAPA "MATERIALES Y COSTOS" ════════════════
 function subsMateriales(){
   const r=rol(), s=[];
-  if(r==='admin') s.push(['insumos','📦 Insumos'],['tipologias','🧩 Tipologías'],['equiv','🔗 Ítems de proyectos'],['parametros','⚙️ Parámetros']);
+  if(r==='admin') s.push(['insumos','📦 Insumos'],['equiv','🔗 Ítems de proyectos'],['parametros','⚙️ Parámetros']);
   if(esOp()) s.push(['recetas','📐 Recetas de obra'],['aberturas','🪟 Aberturas']);
   s.push(['compras','🛒 Compras']);
   return s;
 }
 function renderMaterialesTab(){
   const subs=subsMateriales();
+  // Tipologías salió de la pantalla (pedido de Cristian 9/12): la nota de pedido no la usa; las tablas quedan en la base
   if(!subs.some(x=>x[0]===mae.sub)) mae.sub=subs[0][0];
   const chips=document.getElementById('mat-subs');
   if(chips) chips.innerHTML=subs.length>1?`<div class="chips" style="margin-bottom:10px">${subs.map(([k,t])=>`<button class="chip${mae.sub===k?' active':''}" onclick="mae.sub='${k}';renderMaterialesTab()">${t}</button>`).join('')}</div>`:'';
@@ -160,7 +161,7 @@ function maeInsumosHTML(){
         <label class="btn btn-nar btn-sm" style="cursor:pointer">📥 Importar planilla del cotizador<input type="file" accept=".xlsx,.xls,.ods" style="display:none" onchange="maeLeerPlanilla(this)"></label>
         <button class="btn btn-sec btn-sm" onclick="maeBajarPlanilla()">⬇️ Bajar el maestro en Excel</button></div>
       <div style="margin-top:6px;font-size:12px;color:var(--gris)"><b>Se usa en el cálculo</b>: si lo destildás, el insumo deja de sumar en las recetas y los presupuestos abiertos (queda escondido; lo ves con "ver desactivados"). <b>Ofrecer al vendedor como adicional</b>: solo decide si el vendedor lo puede sumar como extra en el cotizador; no cambia ningún cálculo. 🗑 Los que tienen algún tilde vacío y no usa ninguna receta ni ítem de proyectos se pueden borrar.</div>
-      <div style="margin-top:6px;font-size:12px;color:var(--gris)">Se importa apenas la elegís y te muestra el resultado. La planilla lleva las hojas Insumos_Maestra, Tipologias_DB, Receta_Tipologias y Parametros (como "Cotizador Boxtainer.xlsx"). Cuando conectemos Flexxus, los costos van a llegar solos y esta importación queda como respaldo.</div></div>
+      <div style="margin-top:6px;font-size:12px;color:var(--gris)">Se importa apenas la elegís y te muestra el resultado. La planilla lleva las hojas Insumos_Maestra y Parametros (como "Cotizador Boxtainer.xlsx"). Cuando conectemos Flexxus, los costos van a llegar solos y esta importación queda como respaldo.</div></div>
     ${mae.imp?maeImpHTML():''}
     ${maeBanoHTML()}
     <div class="fg"><input type="search" id="mae-busca" placeholder="🔍 Buscar insumo, código o rubro…" value="${esc(mae.busca)}" oninput="mae.busca=this.value;renderMaestro();maeFoco('#mae-busca')"></div>
@@ -305,10 +306,9 @@ async function maeLeerPlanilla(input){
     tip.forEach(t=>{if(t.margen!=null&&t.margen>=1) t.margen=t.margen/100;});
     if(par.margen_default>=1) par.margen_default/=100; if(par.iva>=1) par.iva/=100;
     const avisos=[];
-    if(!T.length) avisos.push('No encontré la hoja de tipologías (Tipologias_DB): el cotizador no va a tener productos para elegir.');
-    else if(!tip.length) avisos.push('La hoja de tipologías no tiene filas con ID y nombre.');
-    if(!R.length) avisos.push('No encontré la hoja de recetas (Receta_Tipologias).');
-    else if(R.length>rec.length) avisos.push(`${R.length-rec.length} fila${R.length-rec.length>1?'s':''} de receta sin tipología, insumo o cantidad: no se cargaron.`);
+    // las hojas de tipologías y recetas ya no son obligatorias (9/12): si vienen se cargan, si faltan no se avisa
+    if(T.length&&!tip.length) avisos.push('La hoja de tipologías no tiene filas con ID y nombre.');
+    if(R.length>rec.length) avisos.push(`${R.length-rec.length} fila${R.length-rec.length>1?'s':''} de receta sin tipología, insumo o cantidad: no se cargaron.`);
     const codIns=new Set([...ins.map(x=>x.codigo),...Object.keys(mae.ins)]), codTip=new Set([...tip.map(x=>x.codigo),...mae.tip.map(x=>x.codigo)]);
     const recSueltas=rec.filter(r=>!codIns.has(r.insumo)||!codTip.has(r.tipologia));
     if(recSueltas.length) avisos.push(`${recSueltas.length} línea${recSueltas.length>1?'s':''} de receta con un código de insumo o tipología que no existe: no se cargaron.`);
@@ -429,15 +429,21 @@ async function maeAgregarRec(tip){
 
 // ── Parámetros ──
 function maeParametrosHTML(){
-  const P=[['tipo_cambio','Tipo de cambio','Pesos por dólar, para mostrar el precio en pesos',''],['margen_default','Margen por defecto','Para tipologías sin margen propio','%'],
-    ['iva','IVA','Se suma al precio de lista','%'],['validez_dias','Validez de la cotización','Días','días'],
-    // precio de venta por m² habitual (pedido de Cristian 27/11): el presupuesto que se aleja más que la tolerancia muestra un aviso
-    ['ref_m2_20_sin','Precio por m² · 20 pies sin baño','Referencia de venta (USD por m² de piso, sin IVA)','USD'],['ref_m2_20_con','Precio por m² · 20 pies con baño o cocina','Referencia de venta','USD'],
-    ['ref_m2_40_sin','Precio por m² · 40 pies sin baño','Referencia de venta','USD'],['ref_m2_40_con','Precio por m² · 40 pies con baño o cocina','Referencia de venta','USD'],
-    ['ref_m2_tolerancia','Tolerancia del precio por m²','Si el precio se aleja más que esto de la referencia, el vendedor y vos ven un aviso','%']];
-  return `${typeof aprInterruptorHTML==='function'&&typeof apr!=='undefined'&&apr.listo?aprInterruptorHTML():''}<div class="card">${P.map(([k,t,d,u])=>`<div class="fg"><label>${t} <small>${d}</small></label>
-    <div style="display:flex;gap:6px;align-items:center"><input type="text" inputmode="decimal" value="${u==='%'?maePct(mae.par[k]):mae.par[k]??''}" onchange="maePar('${k}',this.value,${u==='%'})"> ${u}</div></div>`).join('')}
-    <div style="font-size:12px;color:var(--gris-m)">El vendedor ve solo el precio final. El margen y los costos los ven vos y el líder de ventas.</div></div>`;
+  const fila=([k,t,d,u])=>`<div class="fg"><label>${t} <small>${d}</small></label>
+    <div style="display:flex;gap:6px;align-items:center"><input type="text" inputmode="decimal" value="${u==='%'?maePct(mae.par[k]):mae.par[k]??''}" onchange="maePar('${k}',this.value,${u==='%'})"> ${u}</div></div>`;
+  const P=[['margen_default','Margen','Se suma al costo de cada presupuesto de la nota de pedido (precio = costo × (1 + margen))','%'],
+    ['iva','IVA','Se suma al precio de lista','%'],['tipo_cambio','Tipo de cambio','Pesos por dólar, para mostrar el precio en pesos',''],
+    ['validez_dias','Validez del presupuesto','Días que figuran en el PDF y en el mensaje al cliente','días']];
+  // precio de venta por m² habitual (pedido de Cristian 27/11): no entra en el cálculo, solo avisa si un presupuesto se aleja
+  const M=[['ref_m2_20_sin','20 pies sin baño','','USD'],['ref_m2_20_con','20 pies con baño o cocina','','USD'],
+    ['ref_m2_40_sin','40 pies sin baño','','USD'],['ref_m2_40_con','40 pies con baño o cocina','','USD'],
+    ['ref_m2_tolerancia','Tolerancia','Más que esto arriba o abajo de la referencia muestra el aviso','%']];
+  return `${typeof aprInterruptorHTML==='function'&&typeof apr!=='undefined'&&apr.listo?aprInterruptorHTML():''}
+    <div class="card"><div class="card-title">💲 Para calcular el precio</div>${P.map(fila).join('')}
+    <div style="font-size:12px;color:var(--gris-m)">El vendedor ve solo el precio final. El margen y los costos los ven vos y el líder de ventas.</div></div>
+    <div class="card"><div class="card-title">📏 Control del precio por m²</div>
+    <div style="font-size:12px;color:var(--gris-m);margin-bottom:8px">No cambian ningún precio. La app divide el precio del presupuesto por los m² de piso y lo compara con estos valores (USD por m², sin IVA). Si se aleja más que la tolerancia, muestra un aviso en Para aprobar, en la bonificación y en el precio de la nota, para revisar que no falte o sobre algo.</div>
+    ${M.map(fila).join('')}</div>`;
 }
 async function maePar(k,v,esPct){
   let n=maeNum(v); if(isNaN(n)||n<0||(k==='mo_m2_referencia'&&n===0)){toast('⚠️ Valor inválido');renderMaestro();return;}
