@@ -125,3 +125,4 @@ Lo anterior al 4/12 sale de lo que se fue registrando en el proyecto. El 4/12 Cr
 | 0056 | supervisor company carga notas de pedido | #107 | 8/12/2026 · Cristian · corrida ("listo todo"; resultado del verificador sin detalle) | 8/12/2026 · Cristian · corrida a la noche ("listo, está corrida"); PR #107 se había mergeado antes ese mismo día y el primer chequeo dio false |
 | 0057 | supervisor company responde consultas para Ventas y reconfirma la nota | #109 | 8/12/2026 · Cristian · corrida ("listo"; resultado del verificador sin detalle) | 8/12/2026 · Cristian · corrida a la noche ("listo"; resultado del verificador sin detalle). PR #109 se había mergeado unos minutos antes, el mismo día |
 | 0058 | un solo rol Supervisor Aberturas y Muebles (Utilbox) | #113 | falta correr | falta correr |
+| 0059 | margen distinto para 20 y 40 pies | (este PR) | falta correr | falta correr |

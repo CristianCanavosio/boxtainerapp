@@ -65,6 +65,7 @@ from (values
   ('0057', coalesce((select pg_get_functiondef(f) like '%-- 0057%' from to_regprocedure('public.reconfirmar_nota(uuid)') f where f is not null), false)
            and exists(select 1 from pg_policies where schemaname='public' and tablename='consultas' and policyname='cons_responder' and qual like '%es_sup_company%'), 'El Supervisor Company responde consultas para Ventas y reconfirma su nota'),
   ('0058', to_regprocedure('public.es_mi_taller(text)') is not null and to_regprocedure('public.cargar_stock_taller(jsonb,text)') is not null
-           and not exists(select 1 from perfiles where rol::text='carp_madera'), 'Un solo rol: Supervisor Aberturas y Muebles (Utilbox)')
+           and not exists(select 1 from perfiles where rol::text='carp_madera'), 'Un solo rol: Supervisor Aberturas y Muebles (Utilbox)'),
+  ('0059', exists(select 1 from cot_parametros where clave='margen_20') and coalesce((select pg_get_functiondef(f) like '%-- 0059%' from to_regprocedure('public._cot_calc_nota(jsonb,text,text,integer)') f where f is not null), false), 'Margen distinto para 20 y 40 pies')
 ) as m(migracion, ok, para_que)
 order by 1;
