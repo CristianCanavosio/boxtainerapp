@@ -42,9 +42,11 @@ const soySupCompany=()=>rol()==='supervisor'&&esSupCompany(myId);
 const cargoComoVentas=()=>rol()==='ventas'||soySupCompany();
 // producto Company (Módulo habitable, Oficina, Matera y Garita de seguridad Company): producción estándar
 function esCompany(p){return !!(p&&esNota(p)&&/Company$/.test(NotaPedido.tipologia(p.ficha).prod||''));}
+// Personal y Contenedores salieron del menú (Cristian 9/12: no se usan). Tablas y código quedan:
+// para volver a mostrarlas, agregar 'personal','contenedores' en admin y lider.
 const TABS={
-  admin:['dashboard','aprobar','proyectos','kanban','alertas','pedidos','personal','contenedores','materiales','crm','usuarios','reportes','sugerencias','recursos'],
-  lider:['dashboard','proyectos','kanban','alertas','pedidos','personal','contenedores','materiales','reportes','sugerencias','recursos'],
+  admin:['dashboard','aprobar','proyectos','kanban','alertas','pedidos','materiales','crm','usuarios','reportes','sugerencias','recursos'],
+  lider:['dashboard','proyectos','kanban','alertas','pedidos','materiales','reportes','sugerencias','recursos'],
   // sin 'materiales' (Cristian 9/12): su única subsolapa era Compras, que se ocultó
   supervisor:['dashboard','proyectos','kanban','alertas','pedidos','sugerencias','recursos'],
   ventas:['dashboard','crm','proyectos','reportes','sugerencias','recursos'],
