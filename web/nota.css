@@ -217,3 +217,10 @@
 
 /* campo que falta completar (UX 10/12) */
 #nota .campo-mal{border-color:var(--err)!important;box-shadow:0 0 0 3px rgba(211,58,44,.18)!important}
+
+/* nota sin terminar guardada en el teléfono (UX 10/12) */
+#np-recup{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:var(--warn-l);color:var(--tx);
+  border-bottom:1px solid var(--borde);padding:10px 16px;font-size:14px;flex:none}
+#np-recup .np-recup-b{display:flex;gap:8px}
+#np-recup .np-rb{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--borde);background:#fff;font-weight:700;font-size:14px;cursor:pointer}
+#np-recup .np-rb.on{background:var(--nar);border-color:var(--nar);color:#fff}
