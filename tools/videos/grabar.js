@@ -120,7 +120,7 @@ function crearG(page,voz){
       await l.click(); await page.waitForTimeout(espera);
     },
     async escribir(s,texto){const l=await g.mostrar(s); await l.click(); await l.pressSequentially(texto,{delay:28}); await page.waitForTimeout(300);},
-    async valor(s,v){const l=await g.mostrar(s); await l.fill(v); await page.waitForTimeout(400);},
+    async valor(s,v){const l=await g.mostrar(s); await l.fill(v); await l.dispatchEvent('change'); await page.waitForTimeout(400);},
     async elegir(s,v){const l=await g.mostrar(s); await l.selectOption(v); await page.waitForTimeout(500);},
     async deslizar(px){await page.mouse.wheel(0,px); await page.waitForTimeout(600);},
     async arriba(sel){await page.evaluate(s=>{const e=s?document.querySelector(s):document.scrollingElement;if(e)e.scrollTo({top:0,behavior:'smooth'});},sel||null); await page.waitForTimeout(500);},
@@ -243,6 +243,6 @@ async function grabar(nombre,voz){
   const voz=prepararVoz();
   for(const n of lista){
     if(!todos.includes(n)){console.error('No existe el guion',n);process.exitCode=1;continue;}
-    try{await grabar(n,voz);}catch(e){console.error('✘',n,e.message.split('\n')[0]);process.exitCode=1;}
+    try{await grabar(n,voz);}catch(e){console.error('✘',n,(process.env.DEBUG?e.message:e.message.split('\n')[0]));process.exitCode=1;}
   }
 })();

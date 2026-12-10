@@ -11,13 +11,14 @@ module.exports={
     });
     await g.decir('Poné el porcentaje de avance, cuántas personas trabajaron, cuántas horas y qué se hizo. Con eso se calculan las horas hombre.',async()=>{
       await g.valor('#upd-av','45');
-      await g.escribir('#upd-pers','3');
-      await g.escribir('#upd-hs','8');
+      await g.valor('#upd-pers','3');
+      await g.valor('#upd-hs','8');
       await g.escribir('#upd-text','Revestimiento PVC en la oficina. Mañana sigue el baño.');
       await g.tocar('#m-update button[onclick="guardarUpdate()"]',{espera:1200});
     });
     await g.decir('En Materiales cargá cuánto se usó de cada uno, siempre el total acumulado. Si te pasás de lo planificado, se marca el desvío.',async()=>{
       await g.abrirProyecto(g.P.obra);
+      await g.tocar('#mp-sec details.mp-tabla-d > summary',{espera:600});
       await g.valor('#mp-sec .mp-r:has-text("Revestimiento PVC") input','36');
       await g.page.keyboard.press('Tab'); await g.pausa(1200);
       await g.mostrar('#mp-sec .mp-r:has-text("Revestimiento PVC")');
@@ -45,7 +46,7 @@ module.exports={
       await g.elegir('#inc-frena','no');
       await g.tocar('#m-inc button[onclick="guardarIncidencia()"]',{espera:1200});
     });
-    await g.decir('Los pedidos a las carpinterías también están en el proyecto. Cuando llegan a la obra, tocá Lo recibimos.',
+    await g.decir('Las órdenes de trabajo de aberturas, muebles y aires también están en el proyecto. Cuando llegan a la obra, tocá Lo recibimos.',
       ()=>g.mostrar('#pc-sec'));
     await g.decir('Listo. Cargá el parte todos los días: así el líder ve el avance real sin tener que llamarte.');
   },

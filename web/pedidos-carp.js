@@ -233,7 +233,7 @@ function bloquePedidosLider(p,stockOk){
   const filas=[...nec,...otros].map(k=>{const x=pedidoVigente(p,k);
     return `<div class="drow"><span class="lbl">${esc(NOMBRE_NEC[k])}</span><span class="val">${x
       ?`<span class="badge ${estPC(x).cls}">${esc(estPC(x).t)}</span> N° ${esc(x.num)}`
-      :stockOk?`<button class="btn btn-nar btn-sm" onclick="abrirPedidoCarp('${pid}','${k}')">📨 Generar orden</button>`
+      :stockOk?`<button class="btn ${etapaDe(p)==='asignacion'?'btn-sec':'btn-nar'} btn-sm" onclick="abrirPedidoCarp('${pid}','${k}')">${etapaDe(p)==='asignacion'?'Revisar antes':'📨 Generar orden'}</button>`
       :`<button class="btn btn-sec btn-sm" style="opacity:.6" onclick="pcFaltaStock()">🔒 Generar orden</button>`}</span></div>`;}).join('');
   const falta=nec.filter(k=>!pedidoVigente(p,k));
   const extra=TALLERES.filter(k=>!nec.includes(k)&&!pedidoVigente(p,k)); // pedidos que la nota no sugiere
