@@ -57,7 +57,7 @@ function renderRecetas(){
   const el=document.getElementById('recetas-sec'); if(!el) return;
   if(!esOp()){el.innerHTML='';return;}
   if(!recetasListo){el.innerHTML=`<div class="card"><div style="font-size:14px;font-weight:800">📐 Receta por tipología</div>
-    <div style="font-size:13px;margin-top:6px">Para activarla hay que correr la migración <b>0013_parte_diario_y_pintura.sql</b> en Supabase.</div></div>`;return;}
+    <div style="font-size:13px;margin-top:6px">${sinActivar('Para activarla hay que correr la migración <b>0013_parte_diario_y_pintura.sql</b> en Supabase.')}</div></div>`;return;}
   const T=NotaPedido.TIPOLOGIAS, TM=NotaPedido.TAMS;
   if(!rtSel.tipo) rtSel.tipo=T[0];
   const cuenta=t=>recetas.filter(r=>r.tipo===t).length;

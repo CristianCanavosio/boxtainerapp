@@ -159,13 +159,15 @@ function maeInsumosHTML(){
   const tc=Number(mae.par.tipo_cambio)>0?Number(mae.par.tipo_cambio):0;
   const unidades=[...new Set(['UN','M2','ML','KG','LT','PLACA','GL',...l.map(x=>x.unidad).filter(Boolean)])].sort();
   return `<div class="card" style="font-size:13px">
-      <b>Maestro de insumos</b>: el costo de cada insumo en USD (el precio en pesos sale del tipo de cambio de Parámetros). De acá salen el precio del cotizador de ventas y el costeo de los proyectos. <b>Solo vos ves los costos.</b>
+      <b>Maestro de insumos</b>: costo de cada insumo en USD. <b>Solo vos ves los costos.</b>
       <div style="margin-top:6px;color:var(--gris-m);font-size:12px">${l.length-inact} insumos${inact?` · <a href="#" onclick="mae.verInact=!mae.verInact;renderMaestro();return false">${mae.verInact?'esconder':'ver'} ${inact} desactivado${inact>1?'s':''}</a>`:''}${borrables.length?` · <a href="#" style="color:var(--rojo)" onclick="maeBorrarIns(${esc(JSON.stringify(borrables))});return false">🗑 borrar ${borrables.length>1?'los '+borrables.length+' sin tildar que no se usan':'el sin tildar que no se usa'}</a>`:''}${ult?` · última actualización ${crmFecha(ult.slice(0,10))}`:''}${sin?` · <a href="#" style="color:var(--rojo);font-weight:700" onclick="mae.soloSin=!mae.soloSin;renderMaestro();return false">${mae.soloSin?'ver todos':sin+' sin costo'}</a>`:''}${tc?` · dólar a $ ${crmNum(tc)}`:''}</div>
       <div class="flex-btns" style="margin-top:8px;flex-wrap:wrap">
         <label class="btn btn-nar btn-sm" style="cursor:pointer">📥 Importar planilla del cotizador<input type="file" accept=".xlsx,.xls,.ods" style="display:none" onchange="maeLeerPlanilla(this)"></label>
         <button class="btn btn-sec btn-sm" onclick="maeBajarPlanilla()">⬇️ Bajar el maestro en Excel</button></div>
+      <details class="ayuda-pleg"><summary>ℹ️ Cómo funciona</summary>
+      <div style="margin-top:6px;font-size:12px;color:var(--gris)">El precio en pesos sale del tipo de cambio de Parámetros. De acá salen el precio del cotizador de ventas y el costeo de los proyectos.</div>
       <div style="margin-top:6px;font-size:12px;color:var(--gris)"><b>Se usa en el cálculo</b>: si lo destildás, el insumo deja de sumar en las recetas y los presupuestos abiertos (queda escondido; lo ves con "ver desactivados"). <b>Ofrecer al vendedor como adicional</b>: solo decide si el vendedor lo puede sumar como extra en el cotizador; no cambia ningún cálculo. 🗑 Los que tienen algún tilde vacío y no usa ninguna receta ni ítem de proyectos se pueden borrar.</div>
-      <div style="margin-top:6px;font-size:12px;color:var(--gris)">Se importa apenas la elegís y te muestra el resultado. La planilla lleva las hojas Insumos_Maestra y Parametros (como "Cotizador Boxtainer.xlsx"). Cuando conectemos Flexxus, los costos van a llegar solos y esta importación queda como respaldo.</div></div>
+      <div style="margin-top:6px;font-size:12px;color:var(--gris)">Se importa apenas la elegís y te muestra el resultado. La planilla lleva las hojas Insumos_Maestra y Parametros (como "Cotizador Boxtainer.xlsx"). Cuando conectemos Flexxus, los costos van a llegar solos y esta importación queda como respaldo.</div></details></div>
     ${mae.imp?maeImpHTML():''}
     ${maeBanoHTML()}
     <div class="fg"><input type="search" id="mae-busca" placeholder="🔍 Buscar insumo, código o rubro…" value="${esc(mae.busca)}" oninput="mae.busca=this.value;renderMaestro();maeFoco('#mae-busca')"></div>

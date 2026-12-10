@@ -426,7 +426,7 @@ const notaPrecio={
         const s=++cotNotaSeq;
         const r=await sb.rpc('cot_calcular_nota',{p_lineas:dat.lineas,p_prod:dat.prod,p_tam:dat.tam,p_unidades:dat.uni});
         if(s!==cotNotaSeq||cot.nota!==n) return;
-        if(r.error){n.err=/cot_calcular_nota|function/i.test(r.error.message||'')?'Falta correr la migración 0027 (precio en la nota)':msgError(r.error).replace(/^⚠️ No se pudo guardar: /,'');}
+        if(r.error){n.err=/cot_calcular_nota|function/i.test(r.error.message||'')?sinActivar('Falta correr la migración 0027 (precio en la nota)'):msgError(r.error).replace(/^⚠️ No se pudo guardar: /,'');}
         else n.calc=r.data;
         cotNotaPintarPrecio();
       },150);

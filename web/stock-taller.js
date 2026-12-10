@@ -60,7 +60,7 @@ const fmtNum=n=>Number(n).toLocaleString('es-AR',{maximumFractionDigits:2});
 function renderStockTaller(){
   const el=document.getElementById('lista-stock'); if(!el) return;
   if(!conStockPropio()){el.innerHTML='<div class="card" style="font-size:13px">El stock lo carga el supervisor de aberturas y muebles de Utilbox.</div>';return;}
-  if(!stListo){el.innerHTML='<div class="card" style="font-size:13px">Para activarlo hay que correr la migración <b>0019_company_y_ordenes_de_trabajo.sql</b> en Supabase.</div>';return;}
+  if(!stListo){el.innerHTML='<div class="card" style="font-size:13px">'+sinActivar('Para activarlo hay que correr la migración <b>0019_company_y_ordenes_de_trabajo.sql</b> en Supabase.')+'</div>';return;}
   const lista=stActual(), mio=stockTaller.filter(s=>s.taller===lista), ult=mio.reduce((m,s)=>s.en&&s.en>m?s.en:m,'');
   const q=normTxt(stBuscar), vis=q?mio.filter(s=>normTxt(s.cod+' '+s.desc).includes(q)):mio;
   const chips=stListas().length>1?`<div class="chips">${stListas().map(k=>`<div class="chip ${k===lista?'active':''}" onclick="setListaStock('${k}')">${TALLER[k].t.replace(' (Utilbox)','')}</div>`).join('')}</div>`:'';

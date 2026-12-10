@@ -170,7 +170,7 @@ function recTarjeta(x,admin){
     ${recMedia(x)}
     ${pasos.length?`<details class="rec-pasos" ${recs.filtro==='mio'?'open':''}><summary>📝 Paso a paso (${pasos.length})</summary>
       <ol>${pasos.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></details>`:''}
-    ${x.cambiado?`<div style="font-size:11px;color:var(--gris-m);margin-top:6px">Actualizado el ${esc(x.cambiado.fecha)}${x.cambiado.por?' por '+esc(x.cambiado.por):''}</div>`:''}
+    ${x.cambiado?`<div style="font-size:11px;color:var(--gris-m);margin-top:6px">Actualizado el ${esc(fechaCorta(x.cambiado.fecha))}${x.cambiado.por?' por '+esc(x.cambiado.por):''}</div>`:''}
     ${admin&&recs.listo?`<div class="flex-btns" style="margin-top:8px"><button class="btn btn-sec btn-sm" onclick="recEditar('${esc(x.clave)}')">✏️ Editar</button></div>`:''}
   </div>`;
 }
