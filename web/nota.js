@@ -94,6 +94,10 @@ const UBI=['Extremo izquierdo','Centro','Extremo derecho'];
 const TODO='Todo el contenedor', LIBRE='libre';
 const ESP_DEF=['bano','cocina','habitacion','oficina'];   // los espacios que se ubican en el dibujo
 const plantaLibre=()=>d.espacios.length>0&&d.espacios.every(x=>x.tipo===LIBRE);
+// Con espacios, las partes que quedan sin ninguno son el resto abierto del contenedor (por ejemplo la matera: cocina y el
+// resto abierto, Cristian 10/12): sus ventanas, luces y tomas se cargan en "Resto del contenedor".
+const RESTO='Resto del contenedor';
+const hayResto=()=>!plantaLibre()&&d.espacios.length>0&&[0,1,2].some(z=>!zonaEsp(z).length);
 // Una nota con solo planta libre (una o varias, de antes del 10/12) queda con una sola que ocupa todo el contenedor;
 // lo que tenían cargado las partes (luces, tomas, ventanas) pasa a "Planta libre".
 function normLibre(f){const e=f.espacios||[];if(!e.length||!e.every(x=>x&&x.tipo===LIBRE))return f;
@@ -326,7 +330,7 @@ function render(){
     ${nPuertasInt()?`<div class="card"><div class="lbl">Puertas interiores${cerrados()?' <small>cada baño y habitación lleva la suya</small>':''}</div>${opsNo('pInterior',['Aluminio','Chapa contenedor','Madera'],d.pInterior)}</div>`:''}`;
   }
   if(paso===4){
-    const espOps=d.espacios.map(etiqueta);
+    const espOps=d.espacios.map(etiqueta).concat(hayResto()?[RESTO]:[]);
     h=`<div class="paso-t">Aberturas</div><div class="paso-s">Las puertas son lo que más consultas genera en obra: pared, ubicación y apertura son obligatorias. El dibujo se actualiza con cada abertura.</div>
     ${hayPlano()?`<div class="card ${d.segunPlano?'pend':''}"><label class="chk"><input type="checkbox" data-c="segunPlano" ${d.segunPlano?'checked':''}> <b>Seguir tal cual plano adjunto</b></label>
       <div class="aviso" style="text-align:left">${d.segunPlano?'Puertas y ventanas van como en el plano. Podés avanzar sin cargarlas, o cargar alguna igual si querés dejarla aclarada.':'Si el cliente o arquitectura ya mandaron un plano con las aberturas, tildalo y avanzá sin cargarlas una por una.'}</div></div>`
@@ -363,7 +367,7 @@ function render(){
       ${d.sinVentanas?'':'<button class="add" id="np-add-v">+ Agregar ventana</button>'}</div>`;
   }
   if(paso===5){
-    const esps=d.sinElec?[]:d.espacios.map(etiqueta);if(!esps.length&&!d.sinElec)esps.push('General');Object.keys(d.elec).forEach(k=>{if(!esps.includes(k))delete d.elec[k]});
+    const esps=d.sinElec?[]:d.espacios.map(etiqueta).concat(hayResto()?[RESTO]:[]);if(!esps.length&&!d.sinElec)esps.push('General');Object.keys(d.elec).forEach(k=>{if(!esps.includes(k))delete d.elec[k]});
     h=`<div class="paso-t">Instalaciones</div><div class="paso-s">${d.sinElec?'Sin instalación eléctrica.':'Tablero y disyuntor van incluidos.'}</div>
     <div class="card"><div class="lbl">Electricidad por espacio</div>${noBox('sinElec','No lleva instalación eléctrica')}${esps.map(e=>{const x=d.elec[e]||(d.elec[e]={tomas:2,luces:1,tipo:'Plafón',luz:'Fría'});return `<div class="esp"><div class="esp-h"><b>${esc(e)}</b></div>
       <div class="fila"><div><div class="lbl" style="font-weight:600">Tomas</div><div class="cnt"><button data-em="${esc(e)}|tomas">−</button><span>${x.tomas}</span><button data-ep="${esc(e)}|tomas">+</button></div></div>
@@ -419,7 +423,7 @@ function espDesc(x){const g=geoEsp(x);if(x.ubi===TODO)return `Planta libre: todo
 function puertaTxt(x){const g=geoEsp(x),pu=g&&puertaDe(x,g.i,g.j,g.n);if(!pu)return '';const q=posTxt(pu.pared,pu.pos);return ', puerta interior hacia '+haciaTxt(x,g,pu.pared).toLowerCase()+' '+q[0].toLowerCase()+q.slice(1)}
 function sinTabTxt(){const T=tabs();return [0,1].filter(k=>T.off[k]&&tabUsada(k)).map(k=>`. Sin tabique entre ${(nomZona(k)||'el espacio libre').toLowerCase()} y ${(nomZona(k+1)||'el espacio libre').toLowerCase()}`).join('')}
 function resumenCuerpo(){
-  const espTxt=(d.espacios.map(x=>`${espDesc(x)}${x.items&&x.items.length?' con '+x.items.join(', ').toLowerCase():''}${x.rev?(lleva(x.rev)?', revestimiento '+x.rev.toLowerCase():', sin revestimiento'):''}${x.revT?(lleva(x.revT)?', techo '+x.revT.toLowerCase():', techo sin revestimiento'):''}${x.art&&Object.keys(x.art).length?', sanitarios ubicados como en el dibujo':''}${puertaTxt(x)}`).join('; ')||'sin divisiones')+sinTabTxt();
+  const espTxt=(d.espacios.map(x=>`${espDesc(x)}${x.items&&x.items.length?' con '+x.items.join(', ').toLowerCase():''}${x.rev?(lleva(x.rev)?', revestimiento '+x.rev.toLowerCase():', sin revestimiento'):''}${x.revT?(lleva(x.revT)?', techo '+x.revT.toLowerCase():', techo sin revestimiento'):''}${x.art&&Object.keys(x.art).length?', sanitarios ubicados como en el dibujo':''}${puertaTxt(x)}`).join('; ')||'sin divisiones')+(hayResto()?'; resto del contenedor abierto':'')+sinTabTxt();
   return `      <h4>Pedido</h4><p>${d.empresa?`Vende <b>${esc(d.empresa)}</b>. `:''}<b>${esc(d.sol||'?')}</b> para <b>${esc(d.cli||'?')}</b>${d.tel||d.mail?` (${esc([d.tel,d.mail].filter(Boolean).join(' · '))})`:''}, entrega en ${esc(d.loc||'?')}${d.maps?' (<a href="'+esc(d.maps)+'" target="_blank" rel="noopener">ubicación</a>)':''} el ${esc(d.fecha?d.fecha.split('-').reverse().join('/'):'?')}.</p>
       <h4>Producto</h4><p>${unidades()>1?`<b>${unidades()} unidades iguales</b>, cada una: `:''}${esc(d.cont||((d.prod||'?')+' '+d.tam))}${d.prod==='Contenedor cortado'?`, cortado a ${esc(d.corte)} cm conservando ${esc(d.lado.toLowerCase())}`:PROD_CORTE[d.prod]?`, cortado a ${esc(d.corte)} cm`:''}${d.prod==='Reefer'&&d.cont?' '+esc(d.tam):''}${d.motor?', '+esc(d.motor.toLowerCase()):''}. Medidas exteriores ${esc(d.largo)} × ${esc(d.ancho)} × ${esc(d.alto)} cm.</p>
       <h4>Distribución</h4><p>${esc(espTxt)}.</p>
@@ -752,7 +756,7 @@ function paredDe(p,g){const [X0,X1,Y0,Y1]=g.split(',').map(Number);
   const xb=geo(X0,X1,Y0,Y1).xb,zi=p.x<xb[1]?0:p.x<xb[2]?1:2;
   return {pared,pos:esLateral(pared)?UBI[zi]:''};
 }
-function espEn(ubi){if(plantaLibre())return etiqueta(d.espacios[0]);const x=d.espacios.find(y=>y.ubi===ubi);return x?etiqueta(x):''}
+function espEn(ubi){if(plantaLibre())return etiqueta(d.espacios[0]);const x=d.espacios.find(y=>y.ubi===ubi);return x?etiqueta(x):hayResto()&&!zonaEsp(UBI.indexOf(ubi)).length?RESTO:''}
 function tocarCroquis(e){
   const t=e.target.closest('[data-croq]');if(!t)return false;
   const c=t.dataset.croq,v=t.dataset.v;
@@ -991,10 +995,11 @@ const STD_COMPANY={
         Object.assign(stdVent('Baño',80,60,'Oscilobatiente','Lateral A','Centro',440),{auto:b.id}),stdVent('Cocina',120,100,'Banderola','Lateral B','Extremo izquierdo',122)],
       elec:{'Baño':stdElec(1,1),'Cocina':stdElec(9,2),'Oficina':stdElec(18,3)},aaCant:'2',obs:'Estándar Company. '+STD_OBS_TECHO}},
   'Matera Company':()=>({tam:'40 ST',tabP:[400,800],
-      espacios:[{id:nid(),tipo:'libre',ubi:'Extremo izquierdo',items:[]},{id:nid(),tipo:'libre',ubi:'Centro',items:[]},{id:nid(),tipo:'cocina',ubi:'Extremo derecho',items:['Bacha monocomando','Bajo mesada','Alacena'],ml:ML_COCINA}],
+      // cocina en el extremo y el resto del contenedor abierto (Cristian 10/12: planta libre es solo todo el contenedor)
+      espacios:[{id:nid(),tipo:'cocina',ubi:'Extremo derecho',items:['Bacha monocomando','Bajo mesada','Alacena'],ml:ML_COCINA}],
       puertas:[stdPuerta('Lateral B','Extremo derecho',1090),stdPuerta('Lateral B','Extremo izquierdo',130)],
-      ventanas:[stdVent('Planta libre 2',120,100,'Banderola','Lateral B','Centro',480),stdVent('Planta libre 2',120,100,'Banderola','Lateral B','Centro',620)],
-      elec:{'Cocina':stdElec(2,1),'Planta libre 1':stdElec(5,2),'Planta libre 2':stdElec(5,2)},aaCant:'2',
+      ventanas:[stdVent(RESTO,120,100,'Banderola','Lateral B','Centro',480),stdVent(RESTO,120,100,'Banderola','Lateral B','Centro',620)],
+      elec:{'Cocina':stdElec(2,1),[RESTO]:stdElec(10,4)},aaCant:'2',
       term:{termo:'No',termoL:'',termoTipo:''},   // sin termotanque (Cristian 3/12)
       obs:'Estándar Company. '+STD_OBS_TECHO}),
   'Garita de seguridad Company':()=>({tam:'20 DV',corte:'300',tabP:[224,254],
