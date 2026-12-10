@@ -239,9 +239,29 @@ function bloquePedidosLider(p,stockOk){
   const extra=TALLERES.filter(k=>!nec.includes(k)&&!pedidoVigente(p,k)); // pedidos que la nota no sugiere
   return `<div style="margin-bottom:10px"><div style="font-size:13px;font-weight:700;margin-bottom:4px">🛠️ Órdenes de trabajo${stockOk?'':' <span style="font-weight:400;color:var(--rojo)">🔒 se habilitan cuando el stock esté validado</span>'}</div>
     ${filas||`<div style="font-size:12px;color:var(--gris-m)">La nota no tiene aberturas, muebles ni aires.</div>`}
-    ${falta.length&&stockOk?`<div style="font-size:12px;color:var(--nar,#c66a00);margin-top:4px">Falta generar la orden de: ${falta.map(k=>esc(NOMBRE_NEC[k].toLowerCase())).join(', ')}. Revisá la lista antes de mandarla.</div>`:''}
+    ${falta.length?(etapaDe(p)==='asignacion'
+      ?`<div style="font-size:12px;color:var(--gris-m);margin-top:4px">📨 Al asignar, la orden de ${falta.map(k=>esc(NOMBRE_NEC[k].toLowerCase())).join(', ')} sale sola con lo que dice la nota. Si querés revisarla o cambiarla antes, generala acá.</div>`
+      :stockOk?`<div style="font-size:12px;color:var(--nar,#c66a00);margin-top:4px">Falta generar la orden de: ${falta.map(k=>esc(NOMBRE_NEC[k].toLowerCase())).join(', ')}. Revisá la lista antes de mandarla.</div>`:''):''}
     ${extra.length?`<div class="flex-btns" style="flex-wrap:wrap;margin-top:6px">${extra.map(k=>`<button class="btn btn-sec btn-sm" ${stockOk?'':'style="opacity:.6"'} onclick="${stockOk?`abrirPedidoCarp('${pid}','${k}')`:'pcFaltaStock()'}">${stockOk?'':'🔒 '}${TALLER[k].pedir}</button>`).join('')}</div>`:''}
   </div>`;
+}
+
+// Al asignar, las órdenes que faltan salen solas con lo que dice la nota (pedido de Cristian 10/12).
+// Para cuándo: la fecha de inicio del proyecto. Dónde: el depósito/obra del proyecto.
+// Si el líder quiere revisarlas antes, las puede generar a mano en la etapa Por asignar.
+async function generarOrdenesAuto(p,talleres){
+  const ok=[],mal=[];
+  for(const k of talleres){
+    const items=sugerenciasCarp(p,k); if(!items.length) continue;
+    try{
+      chk(await sb.from('pedidos_carpinteria').insert({proyecto_id:p.id,taller:k,creado_por:myId,items,
+        para_fecha:p.inicio||hoyISO(),entregar_en:p.dep||null,
+        observaciones:'Generada automáticamente al asignar el proyecto, con lo que dice la nota de pedido.'}));
+      ok.push(k);
+    }catch(e){console.error(e);mal.push(k);}
+  }
+  if(ok.length){try{await cargarPedidosCarp(todos);}catch(e){console.error(e);}}
+  return {ok,mal};
 }
 
 // ── formulario del pedido ──
