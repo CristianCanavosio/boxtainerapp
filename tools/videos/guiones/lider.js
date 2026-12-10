@@ -19,16 +19,15 @@ module.exports={
       ()=>g.tocar('#mp-sec button[onclick^="todoHay"]',{espera:4000}));
     await g.decir('Paso dos: las órdenes de aberturas, muebles y aires salen solas al asignar, con lo que dice la nota.',
       ()=>g.mostrar('#as-stock-ped'));
-    await g.decir('Paso tres: el supervisor ya viene elegido. Elegí la posición en planta y poné la fecha de entrega.',async()=>{
+    await g.decir('Paso tres: el supervisor ya viene elegido. Poné la fecha de entrega y, si es a medida, elegí la posición en planta.',async()=>{
       await g.mostrar('#as-sup');
-      await g.tocar('#as-pos-mapa [onclick^="elegirPosicion"]',{espera:600});
+      if(await g.page.locator('#as-pos-mapa [onclick^="elegirPosicion"]').count()) await g.tocar('#as-pos-mapa [onclick^="elegirPosicion"]',{espera:600});
       await g.valor('#as-ent',g.dia(20));
       await g.mostrar('#asig-pasos');
     });
     await g.decir('Paso cuatro: con todo en verde, tocá Asignar y comenzar, abajo.',
       ()=>g.tocar('#det-pie button[onclick^="asignar"]',{espera:1800}));
     await g.decir('Cuando un supervisor avisa que falta un material, conseguilo y marcalo Resuelto.',async()=>{
-      await g.cerrar();
       await g.pestana('dashboard');
       await g.tocar('#dash-content .card:has-text("Faltantes") .fila-click',{espera:1000});
       await g.tocar('#det-content button[onclick^="resolverFaltante"]',{espera:1200});
