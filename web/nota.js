@@ -41,7 +41,7 @@ const CORTINA='Cortina roller'; // opcional por ventana (Cristian 30/11); se cos
 const esSolo=p=>p==='Contenedor'; // venta del contenedor sin transformar
 // Notas guardadas antes de las opciones de contenedor: se les asigna la opción que corresponde
 function contDe(x){if(x.cont&&CONT[x.cont])return x.cont;return Object.keys(CONT).find(k=>{const c=CONT[k];return c.prod===x.prod&&(!c.tam||c.tam===x.tam)&&(!c.lado||c.lado===x.lado)&&(c.corte==null||Number(x.corte)===c.corte)&&(c.ot==null||c.ot===!!x.ot)})||''}
-const normProd=x=>{if(x.prod==='Módulo habitacional')x.prod='Módulo habitable';(x.espacios||[]).forEach(banoFijo);if(x.prod&&!PROD_MOD.includes(x.prod))x.cont=contDe(x);else x.cont='';normAbert(x);return x};
+const normProd=x=>{if(x.prod==='Módulo habitacional')x.prod='Módulo habitable';(x.espacios||[]).forEach(banoFijo);normLibre(x);if(x.prod&&!PROD_MOD.includes(x.prod))x.cont=contDe(x);else x.cont='';normAbert(x);return x};
 // ---- Tipologías de aberturas y sus limitaciones técnicas ----
 // La lista y los máximos los edita el líder o el admin (Materiales → "Limitaciones de aberturas", migración 0022).
 // Si la migración no se corrió, se usan estos valores (tabla de Cristian, 24/11). Medidas máximas en mm.
@@ -85,8 +85,24 @@ const listaCon=(l,v)=>v&&!l.includes(v)?[...l,v]:l;
 function avisoLim(o,esPuerta,i,nom){const m=msgExceso(o,esPuerta,nom),t=limTxt(o.tipo);
   return `<div class="err" data-lim="${esPuerta?'p':'v'}${i}" style="${m?'':'display:none'}">⚠️ ${esc(m)}</div>${t?`<div class="auto" style="margin-top:6px">📏 ${esc(o.tipo)}: ${esc(t)}</div>`:''}`}
 const nomProd=()=>d.cont||d.prod;
-const ESP={bano:'Baño',cocina:'Cocina',habitacion:'Habitación',oficina:'Oficina',libre:'Planta libre'}; // planta libre: espacio abierto, no suma muros (Cristian 30/11)
+const ESP={bano:'Baño',cocina:'Cocina',habitacion:'Habitación',oficina:'Oficina',libre:'Planta libre'};
 const UBI=['Extremo izquierdo','Centro','Extremo derecho'];
+// Planta libre (redefinida por Cristian 10/12): no es un espacio como el baño o la cocina. Es la decisión del vendedor de no
+// definir ningún espacio: ocupa toda la superficie del contenedor (20, 40 o el largo que tenga) y no se combina con otros.
+// Se guarda como un solo espacio {tipo:'libre', ubi:TODO}. No lleva muros ni puertas interiores.
+// Las notas viejas que mezclaban planta libre con otros espacios se siguen viendo como antes.
+const TODO='Todo el contenedor', LIBRE='libre';
+const ESP_DEF=['bano','cocina','habitacion','oficina'];   // los espacios que se ubican en el dibujo
+const plantaLibre=()=>d.espacios.length>0&&d.espacios.every(x=>x.tipo===LIBRE);
+// Una nota con solo planta libre (una o varias, de antes del 10/12) queda con una sola que ocupa todo el contenedor;
+// lo que tenían cargado las partes (luces, tomas, ventanas) pasa a "Planta libre".
+function normLibre(f){const e=f.espacios||[];if(!e.length||!e.every(x=>x&&x.tipo===LIBRE))return f;
+  const x=e[0];x.ubi=TODO;delete x.pi;f.espacios=[x];f.tab=null;
+  if(e.length>1){const el=f.elec||{},suma={};Object.keys(el).filter(k=>/^Planta libre/.test(k)).forEach(k=>{const v=el[k];delete el[k];
+      if(!suma.tomas)Object.assign(suma,v,{tomas:0,luces:0});suma.tomas+=Number(v.tomas)||0;suma.luces+=Number(v.luces)||0});
+    if(suma.tipo)el['Planta libre']=suma;
+    (f.ventanas||[]).forEach(v=>{if(/^Planta libre/.test(v.esp||''))v.esp='Planta libre'})}
+  return f}
 const PAREDES=['Lateral A','Lateral B','Lado puertas','Lado opuesto'];
 const REV_HUM=['Símil mármol','PVC','Melamina','Cerámico'];
 const REV_INT=['PVC','Durlock','Fenólico','Melamina','WPC Varillado','Solo pintura','Sin revestimiento'];
@@ -199,6 +215,7 @@ function etiqueta(x){const n=d.espacios.filter(y=>y.tipo===x.tipo);return ESP[x.
 const nid=()=>Math.random().toString(36).slice(2,8);
 // Agrega un espacio con lo que lleva por defecto. El baño trae su ventiluz y la habitación su ventana (falta elegir pared y medida).
 function nuevoEsp(tipo,ubi){
+  if(tipo!==LIBRE&&plantaLibre()){d.espacios=[];d.tab=null;d.ventanas.forEach(v=>{if(v.esp==='Planta libre')v.esp=''});toast('Se sacó la planta libre: ahora el contenedor tiene espacios definidos')}
   const x={id:nid(),tipo,ubi:ubi||'',items:(DEF_ITEMS[tipo]||[]).slice()};if(tipo==='cocina')x.ml=ML_COCINA;if(tipo==='bano')x.rev=REV_BANO;
   d.espacios.push(x);
   if(tipo==='bano'&&!d.sinVentanas)d.ventanas.push({esp:etiqueta(x),med:'60 × 40 (baño)',ancho:'60',alto:'40',tipo:tiposVentana().includes('Ventiluz')?'Ventiluz':'',pared:'',pos:x.ubi||'',prot:'',auto:x.id});
@@ -223,7 +240,7 @@ function errores(){
     if(d.prod==='Reefer'&&!d.motor)e.push('Indicá si es con o sin motor');
     const u=Number(d.unidades);if(!Number.isInteger(u)||u<1)e.push('La cantidad de unidades tiene que ser un número entero, 1 o más');else if(u>MAX_U)e.push(`Máximo ${MAX_U} unidades por nota`)}
   if(esSolo(d.prod)&&paso>=2&&paso<=5)return e;
-  if(paso===2){if(esModulo(d.prod)&&!total())e.push('Elegí al menos un espacio');d.espacios.forEach(x=>{if(!x.ubi)e.push(`Elegí dónde va ${etiqueta(x).toLowerCase()}`);});if(!revisandoGuardada)e.push(...cortos())}
+  if(paso===2){if(esModulo(d.prod)&&!total())e.push('Elegí planta libre o al menos un espacio');d.espacios.forEach(x=>{if(!x.ubi)e.push(`Elegí dónde va ${etiqueta(x).toLowerCase()}`);});if(!revisandoGuardada)e.push(...cortos())}
   if(paso===3){if(!d.pExt&&!d.pExtP)e.push('Elegí la pintura exterior o marcala a confirmar');if(d.pExt==='Otro'&&!d.pExtOtro.trim()&&!d.pExtP)e.push('Escribí el color o código exterior');if(d.pInt==='Otro'&&!d.pIntOtro.trim())e.push('Escribí el color o código interior');if(!d.revExt)e.push('Elegí el revestimiento exterior');if(!d.piso)e.push('Elegí el piso');if(!d.rev.length)e.push('Elegí el revestimiento interior o marcá que no lleva');if(d.rev.length>1)revDestinos().forEach(x=>{if(!d.rev.includes(d.revAsig[x.k]))e.push(`Elegí qué revestimiento va en ${x.n.toLowerCase()}`)});if(nPuertasInt()&&!d.pInterior)e.push('Elegí las puertas interiores o marcá que no lleva')}
   if(paso===4){if(!d.linea&&!d.segunPlano)e.push('Elegí la línea de aberturas o marcá que no lleva');if(d.linea===NO&&d.ventanas.length&&!soloHueco())e.push('Hay ventanas cargadas: elegí la línea o tildá que no lleva ventanas');if(d.ventanas.length&&!soloHueco()&&!d.vidrio&&!esDVH()&&!revisandoGuardada)e.push('Elegí el tipo de vidrio de las ventanas');
     if(!d.puertaP)puertasVal().forEach((p,i)=>{const n=d.puertas.length>1?' '+(i+1):'';if(!p.tipo||!p.pared||!p.mano)e.push(`Completá tipo, pared y apertura de la puerta${n} (o marcá las puertas a confirmar)`);else if(esLateral(p.pared)&&!p.pos)e.push(`Elegí en qué parte del ${p.pared.toLowerCase()} va la puerta${n}`);if(p.med==='Otra'&&(!p.ancho||!p.alto))e.push(`Poné ancho y alto de la puerta${n}`);if(!revisandoGuardada){const m=msgExceso(p,true,'Puerta'+n);if(m)e.push(m)}});
@@ -286,8 +303,8 @@ function render(){
       ${CONT[d.cont]&&CONT[d.cont].lado?`<div class="auto" style="margin-top:12px">Se conserva: <b>${esc(d.lado.toLowerCase())}</b>.</div>`:`<div class="lbl" style="margin-top:12px">¿Qué parte se conserva?</div>${ops('lado',['Puertas originales','Parte trasera'],d.lado)}`}</div>`:''}`;
   }
   if(paso===2){
-    h=`<div class="paso-t">Distribución</div><div class="paso-s">Cada espacio se personaliza por separado. Elegí qué querés poner y tocá en el dibujo dónde va.</div><div class="card" id="np-croq">${croquisEsp()}</div><div class="card">
-    ${Object.keys(ESP).map(k=>`<div class="esp"><div class="esp-h"><b>${ESP[k]}</b><div class="cnt"><button data-menos="${k}">−</button><span>${cuenta(k)}</span><button data-mas="${k}">+</button></div></div>
+    h=`<div class="paso-t">Distribución</div><div class="paso-s">Cada espacio se personaliza por separado. Elegí qué querés poner y tocá en el dibujo dónde va.</div><div class="card">${libreHTML()}</div><div class="card" id="np-croq">${croquisEsp()}</div><div class="card">
+    ${ESP_DEF.concat(cuenta(LIBRE)&&!plantaLibre()?[LIBRE]:[]).map(k=>`<div class="esp"><div class="esp-h"><b>${ESP[k]}</b><div class="cnt"><button data-menos="${k}">−</button><span>${cuenta(k)}</span><button data-mas="${k}">+</button></div></div>
       ${d.espacios.filter(x=>x.tipo===k).map(x=>`<div class="sub"><div class="lbl">${esc(etiqueta(x))}: ¿dónde va?</div>${ops('ubi.'+x.id,UBI,x.ubi||'')}${puertaOps(x)}${k==='habitacion'?`<div class="auto" style="margin-top:6px">Ya trae su ventana (elegí medida y pared en Aberturas), tabique y puerta.</div>`:''}
       ${ITEMS[k]?`${k==='bano'?`<div class="auto" style="margin-top:10px">🚽 El baño lleva siempre <b>inodoro, vanitory con grifería, lavamatic (ducha higiénica) y espejo</b>, con revestimiento símil mármol. También ventiluz (elegí la pared en Aberturas), tabique y puerta.</div><div class="lbl" style="margin-top:10px">Opcionales <small>tocá lo que lleve</small></div>${multi('it.'+x.id,ITEMS.bano.filter(i=>!BANO_FIJO.includes(i)),x.items,itemTxt)}${(x.items||[]).includes('Termotanque')?`<div class="auto" style="margin-top:6px">Los litros y el tipo del termotanque se eligen en Instalaciones.</div>`:''}`:`<div class="lbl" style="margin-top:10px">¿Qué lleva ${esc(etiqueta(x).toLowerCase())}? <small>tocá todo lo que aplique</small></div>${multi('it.'+x.id,ITEMS[k],x.items,itemTxt)}`}${k==='cocina'?`<div class="lbl" style="margin-top:10px">Metros de mesada <small>bajo mesada y alacena se cotizan por metro</small></div><div class="unidad"><input type="number" inputmode="decimal" step="0.1" min="0.5" data-esml="${esc(x.id)}" value="${esc(x.ml??ML_COCINA)}"><b>m</b></div>`:''}<div class="lbl" style="margin-top:10px">Revestimiento de paredes</div>${opsNo('rh.'+x.id,REV_HUM,x.rev||NO)}<div class="lbl" style="margin-top:10px">Revestimiento de techo</div>${opsNo('rt.'+x.id,REV_HUM,x.revT||NO)}`:''}</div>`).join('')}</div>`).join('')}
     </div><div class="card"><div class="lbl">Croquis o plano del cliente <small>recomendado · hasta ${MAX_CROQUIS} archivos</small></div>
@@ -384,10 +401,21 @@ function render(){
   // precio al cliente (lo pinta el cotizador de la app: acá no hay costos)
   if(paso===6&&window.notaPrecio){try{window.notaPrecio.pintar($('#np-precio'),limpio(d),opts)}catch(e){console.error(e)}}
 }
+// Planta libre o con espacios: la planta libre es una decisión aparte, no un espacio más (Cristian 10/12)
+let pideLibre=false;   // hay espacios cargados y el vendedor tocó Planta libre: se le pregunta antes de borrarlos
+function libreHTML(){const pl=plantaLibre(),hay=d.espacios.filter(x=>x.tipo!==LIBRE);
+  return `<div class="lbl">¿Cómo va el interior?</div>
+  <div class="ops"><div class="op ${d.espacios.length&&!pl?'sel':''}" data-libre="no">Con espacios</div><div class="op ${pl?'sel':''}" data-libre="si">Planta libre</div></div>
+  <div class="aviso" style="text-align:left;margin-top:6px">Planta libre: el cliente no quiere ningún espacio definido. Ocupa todo el contenedor${d.largo?` (${mTxt(largoInt())} × ${mTxt(anchoInt())} útiles)`:''}, sin muros ni puertas interiores.</div>
+  ${pideLibre&&hay.length?`<div class="err" style="margin-top:8px;text-align:left">Con planta libre se sacan los espacios cargados (${esc(hay.map(etiqueta).join(', ').toLowerCase())}) y lo que llevan. ¿Seguís?
+    <div class="ops" style="margin-top:8px"><div class="op" data-libre="ok">Sí, planta libre</div><div class="op" data-libre="cancelar">No, dejar los espacios</div></div></div>`:''}`}
+function ponerLibre(){const ids=d.espacios.map(x=>x.id);d.espacios=[];d.tab=null;
+  d.ventanas=d.ventanas.filter(v=>!ids.includes(v.auto));d.ventanas.forEach(v=>{v.esp='Planta libre'});
+  nuevoEsp(LIBRE,TODO);herr={};pideLibre=false}
 // el dibujo queda arriba y quieto; lo que se elige va debajo
 function croquisEsp(){const c=cortos();return planoSVG(true)+(c.length?`<div class="err" style="margin-top:6px">⚠️ ${esc(c.join('. '))}</div>`:'')+barraEsp()}
 // Texto de un espacio para el resumen y el PDF: parte, medidas, puerta interior y sanitarios ubicados a mano
-function espDesc(x){const g=geoEsp(x);return `${etiqueta(x)} (${(x.ubi||'?').toLowerCase()}${g?', '+mTxt(g.largo)+' × '+mTxt(g.ancho):''})`}
+function espDesc(x){const g=geoEsp(x);if(x.ubi===TODO)return `Planta libre: todo el contenedor sin espacios definidos${g?' ('+mTxt(g.largo)+' × '+mTxt(g.ancho)+')':''}`;return `${etiqueta(x)} (${(x.ubi||'?').toLowerCase()}${g?', '+mTxt(g.largo)+' × '+mTxt(g.ancho):''})`}
 function puertaTxt(x){const g=geoEsp(x),pu=g&&puertaDe(x,g.i,g.j,g.n);if(!pu)return '';const q=posTxt(pu.pared,pu.pos);return ', puerta interior hacia '+haciaTxt(x,g,pu.pared).toLowerCase()+' '+q[0].toLowerCase()+q.slice(1)}
 function sinTabTxt(){const T=tabs();return [0,1].filter(k=>T.off[k]&&tabUsada(k)).map(k=>`. Sin tabique entre ${(nomZona(k)||'el espacio libre').toLowerCase()} y ${(nomZona(k+1)||'el espacio libre').toLowerCase()}`).join('')}
 function resumenCuerpo(){
@@ -432,10 +460,10 @@ const PARED_CM=8, PASO_TAB=10;
 const MIN_ESP={bano:120,cocina:120,habitacion:180,oficina:120,libre:120}, MIN_LIBRE=30;
 const largoInt=()=>Math.max(100,(largoTot()||606)-2*PARED_CM);
 const anchoInt=()=>Math.max(100,(Number(d.ancho)||244)-2*PARED_CM);
-const zonaEsp=i=>d.espacios.filter(e=>e.ubi===UBI[i]);
+const zonaEsp=i=>d.espacios.filter(e=>e.ubi===UBI[i]);   // la planta libre (ubi TODO) no está en ninguna parte: ocupa todas
 const minZona=i=>Math.max(MIN_LIBRE,...zonaEsp(i).map(x=>MIN_ESP[x.tipo]||MIN_LIBRE));
 // una línea divisoria existe si separa algún espacio (si los dos lados están libres no hay tabique)
-const tabUsada=k=>!!(zonaEsp(k).length||zonaEsp(k+1).length);
+const tabUsada=k=>!plantaLibre()&&!!(zonaEsp(k).length||zonaEsp(k+1).length);
 const mTxt=cm=>(Math.round(cm)/100).toFixed(2).replace('.',',')+' m';
 const rnd=v=>Math.round(v/PASO_TAB)*PASO_TAB;
 function tabs(){const Li=largoInt(),t=d.tab;
@@ -459,11 +487,15 @@ function nomZona(z){const e=zonaEsp(z);return e.length?e.map(etiqueta).join(' / 
 function nomTramo(T,a,b){const n=[0,1,2].filter(z=>{const z0=z?T.p[z-1]:0,z1=z<2?T.p[z]:T.Li;return z0>=a-1&&z1<=b+1}).map(nomZona).filter(Boolean);return n.length?n.join(' + '):'Libre'}
 // Geometría del dibujo: bordes de cada parte (zona) y rectángulo de cada espacio (si hay varios en una parte, en franjas)
 function geo(X0,X1,Y0,Y1){const T=tabs(),sx=(X1-X0)/T.Li,xb=[X0,X0+T.p[0]*sx,X0+T.p[1]*sx,X1];
+  // planta libre: un solo espacio de punta a punta (xb sigue en tercios: es la parte de la pared donde va cada abertura)
+  if(plantaLibre()){const x=d.espacios[0],hh=Y1-Y0;
+    return {T,xb,libre:true,zonas:UBI.map((u,i)=>i?{i,x:X1,w:0,esp:[],n:0,hh,rects:[]}:{i,x:X0,w:X1-X0,esp:[x],n:1,hh,rects:[{x,j:0,x0:X0,x1:X1,y0:Y0,y1:Y1}]})}}
   const zonas=UBI.map((u,i)=>{const esp=zonaEsp(i),n=esp.length,hh=(Y1-Y0)/(n||1);
     return {i,x:xb[i],w:xb[i+1]-xb[i],esp,n,hh,rects:esp.map((x,j)=>({x,j,x0:xb[i],x1:xb[i+1],y0:Y0+j*hh,y1:Y0+(j+1)*hh}))}});
   return {T,xb,zonas}}
 // Medidas de un espacio: largo de su parte × ancho interior (repartido si comparte la parte)
-function geoEsp(x){const i=UBI.indexOf(x.ubi);if(i<0)return null;const T=tabs(),esp=zonaEsp(i),n=esp.length;
+function geoEsp(x){if(x.ubi===TODO)return {i:0,j:0,n:1,largo:largoInt(),ancho:anchoInt()};
+  const i=UBI.indexOf(x.ubi);if(i<0)return null;const T=tabs(),esp=zonaEsp(i),n=esp.length;
   return {i,j:esp.indexOf(x),n,largo:largoZona(T,i),ancho:anchoInt()/n}}
 function cortos(){const T=tabs();return d.espacios.filter(x=>{const i=UBI.indexOf(x.ubi);return i>=0&&largoZona(T,i)<(MIN_ESP[x.tipo]||0)})
   .map(x=>`${etiqueta(x)} queda de ${mTxt(largoZona(T,UBI.indexOf(x.ubi)))} de largo y el mínimo es ${mTxt(MIN_ESP[x.tipo])}: tocá la línea divisoria y correla`)}
@@ -546,7 +578,7 @@ function ambientesSVG(X0,X1,Y0,Y1,fs,tactil){
         :`<line x1="${zx}" y1="${y}" x2="${zx+w}" y2="${y}" stroke="${ln}" stroke-width="1.5"/>`}});
   // tabiques entre zonas: llenos si separan algún espacio (con el hueco de las puertas), punteados si no.
   // Una línea borrada no lleva tabique: queda punteada suave (naranja en pantalla, para poder volver a ponerla).
-  [1,2].forEach(i=>{const x=G.xb[i],k=i-1;
+  if(!G.libre)[1,2].forEach(i=>{const x=G.xb[i],k=i-1;
     if(!tabUsada(k)){s+=`<line x1="${x}" y1="${Y0}" x2="${x}" y2="${Y1}" stroke="${ln}" stroke-dasharray="4 4" opacity=".6"/>`;return}
     if(T.off[k]){s+=`<line x1="${x}" y1="${Y0}" x2="${x}" y2="${Y1}" stroke="${tactil?'var(--nar)':ln}" stroke-dasharray="2 4" opacity="${tactil?.8:.35}"/>`;return}
     let y=Y0;huecos[i].sort((a,b)=>a[0]-b[0]).forEach(([a,b])=>{if(a>y)s+=`<line x1="${x}" y1="${y}" x2="${x}" y2="${a}" stroke="${ln}" stroke-width="1.5"/>`;y=Math.max(y,b)});
@@ -555,6 +587,8 @@ function ambientesSVG(X0,X1,Y0,Y1,fs,tactil){
 }
 // Nombres de las partes debajo del dibujo, centrados en cada parte (abreviados si la parte es angosta)
 function nombresZonas(G,y,fs,sub){const L=[['Extremo izquierdo','Ext. izq.'],['Centro','Centro'],['Extremo derecho','Ext. der.']];
+  if(G.libre){const a=G.xb[0],b=G.xb[3];return `<text x="${(a+b)/2}" y="${y}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="var(--tx)">Planta libre: todo el contenedor</text>`+
+    (sub?[[a,sub[0]],[b,sub[2]]].map(([x,t],q)=>t?`<text x="${x}" y="${y+15}" text-anchor="${q?'end':'start'}" font-size="${fs*.875}" fill="var(--tx2)">${t}</text>`:'').join(''):'')}
   return G.zonas.map(Z=>{const cx=Z.x+Z.w/2,t=Z.w>=fs*8.4?L[Z.i][0]:Z.w>=fs*4.4?L[Z.i][1]:'';if(!t)return '';
     return `<text x="${cx}" y="${y}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="var(--tx)">${t}</text>`+(sub&&sub[Z.i]&&Z.w>=fs*6?`<text x="${cx}" y="${y+15}" text-anchor="middle" font-size="${fs*.875}" fill="var(--tx2)">${sub[Z.i]}</text>`:'')}).join('')}
 function planoSVG(tactil){
@@ -601,7 +635,7 @@ function abertSVG(tactil){
     <text x="16" y="${(Y0+Y1)/2}" transform="rotate(-90 16 ${(Y0+Y1)/2})" text-anchor="middle" font-size="11" font-weight="700" fill="var(--nar)">${cortado?'Lado del corte':'Lado puertas'}</text>
     <text x="344" y="${(Y0+Y1)/2}" transform="rotate(90 344 ${(Y0+Y1)/2})" text-anchor="middle" font-size="11" font-weight="700" fill="var(--tx)">Lado opuesto</text>
     <text x="180" y="${Y1+40}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--tx)">Lateral B</text>
-    ${G.zonas.map(Z=>{const t=Z.w>=52?['extremo izq.','centro','extremo der.'][Z.i]:Z.w>=30?['ext. izq.','centro','ext. der.'][Z.i]:'';return t?`<text x="${Z.x+Z.w/2}" y="${Y1+58}" text-anchor="middle" font-size="9.5" fill="var(--tx2)">${t}</text>`:''}).join('')}
+    ${[0,1,2].map(i=>{const w=G.xb[i+1]-G.xb[i],t=w>=52?['extremo izq.','centro','extremo der.'][i]:w>=30?['ext. izq.','centro','ext. der.'][i]:'';return t?`<text x="${G.xb[i]+w/2}" y="${Y1+58}" text-anchor="middle" font-size="9.5" fill="var(--tx2)">${t}</text>`:''}).join('')}
     ${tactil?capaAbert(todas,X0,X1,Y0,Y1):''}
   </svg>
   <div class="aviso" style="text-align:left;margin-top:4px"><b style="color:var(--nar)">P</b> puertas · <b style="color:var(--azul)">V</b> ventanas. Lateral A es el que queda a la izquierda parado en el lado puertas mirando hacia adentro.</div>`+leyendaAmb();
@@ -623,13 +657,15 @@ function barraEsp(){
   if(sel){const g=geoEsp(sel),keys=sel.tipo==='bano'?[...new Set(piezasBano(sel).map(artKey))]:[];
     const txt=herr.mov?`Tocá dentro de ${esc(etiqueta(sel).toLowerCase())} dónde va <b>${esc(artNom(sel,herr.mov).toLowerCase())}</b>: se pega a la pared más cercana.`
       :`Tocá otra parte del dibujo para moverlo. Para cambiar sus medidas, tocá o arrastrá la línea divisoria (⇆).`;
+    if(sel.ubi===TODO)return `<div class="croq-bar sel"><div class="croq-t"><b>Planta libre</b>${g?` · ${mTxt(g.largo)} × ${mTxt(g.ancho)}`:''}<br>Ocupa todo el contenedor: no lleva muros ni puertas interiores.</div>
+    <div class="ops" style="margin-top:10px"><div class="op" data-croq="quitar">Quitar planta libre</div><div class="op" data-croq="listo">Listo</div></div></div>`;
     return `<div class="croq-bar sel"><div class="croq-t"><b>${esc(etiqueta(sel))}</b>${g?` · ${mTxt(g.largo)} × ${mTxt(g.ancho)}`:''}<br>${txt}</div>
     ${puertaOps(sel)}
     ${keys.length?`<div class="lbl" style="margin-top:10px">Mover sanitarios <small>elegí uno y tocá dónde va</small></div><div class="ops">${keys.map(k=>`<div class="op ${herr.mov===k?'sel':''}" data-croq="mov" data-v="${k}">${esc(artNom(sel,k))}</div>`).join('')}${sel.art&&Object.keys(sel.art).length?'<div class="op" data-croq="auto">Acomodar solos</div>':''}</div>`:''}
     <div class="ops" style="margin-top:10px"><div class="op" data-croq="quitar">Quitar ${esc(etiqueta(sel).toLowerCase())}</div><div class="op" data-croq="listo">Listo</div></div></div>`}
   const sinUbi=d.espacios.filter(x=>!x.ubi).length;
-  return `<div class="croq-bar"><div class="croq-t">${herr.pon?`Tocá en el dibujo dónde va ${ESP[herr.pon]==='Baño'?'el':'la'} <b>${esc(ESP[herr.pon].toLowerCase())}</b>. Podés tocar varias veces.`:'Elegí qué querés poner y tocá en el dibujo dónde va. Tocá un espacio para moverlo, elegir su puerta o mover sus sanitarios. Para cambiar medidas, tocá o arrastrá la línea divisoria (⇆).'}</div>
-    <div class="ops">${Object.keys(ESP).map(k=>`<div class="op ${herr.pon===k?'sel':''}" data-croq="pon" data-v="${k}">+ ${ESP[k]}</div>`).join('')}</div>
+  return `<div class="croq-bar"><div class="croq-t">${herr.pon?`Tocá en el dibujo dónde va ${ESP[herr.pon]==='Baño'?'el':'la'} <b>${esc(ESP[herr.pon].toLowerCase())}</b>. Podés tocar varias veces.${plantaLibre()?' Se saca la planta libre.':''}`:plantaLibre()?'<b>Planta libre:</b> todo el contenedor, sin espacios definidos. Si el cliente quiere algún espacio, elegilo y tocá en el dibujo dónde va (se saca la planta libre).':'Elegí qué querés poner y tocá en el dibujo dónde va. Tocá un espacio para moverlo, elegir su puerta o mover sus sanitarios. Para cambiar medidas, tocá o arrastrá la línea divisoria (⇆).'}</div>
+    <div class="ops">${ESP_DEF.map(k=>`<div class="op ${herr.pon===k?'sel':''}" data-croq="pon" data-v="${k}">+ ${ESP[k]}</div>`).join('')}</div>
     ${sinUbi?`<div class="aviso" style="text-align:left;margin-top:6px">${sinUbi===1?'Hay 1 espacio':'Hay '+sinUbi+' espacios'} sin ubicar: tocá una parte del dibujo y se ubica${sinUbi===1?'':' el primero'}.</div>`:''}</div>`;
 }
 function capaEsp(G,X0,X1,Y0,Y1){
@@ -637,7 +673,7 @@ function capaEsp(G,X0,X1,Y0,Y1){
   // Encima, una manija por línea divisoria que existe: se toca para elegirla o se arrastra para moverla.
   const sel=herr.sel&&d.espacios.find(x=>x.id===herr.sel),gg=`${X0},${X1},${Y0},${Y1}`;let h='';
   G.zonas.forEach(Z=>{Z.rects.forEach(r=>{if(sel&&r.x===sel)h+=`<rect x="${r.x0+2}" y="${r.y0+2}" width="${Math.max(2,r.x1-r.x0-4)}" height="${r.y1-r.y0-4}" rx="4" fill="none" stroke="var(--nar)" stroke-width="3"${herr.mov?' stroke-dasharray="6 4"':''}/>`});
-    h+=`<rect class="croq-z" x="${Z.x}" y="${Y0-6}" width="${Z.w}" height="${Y1-Y0+62}" fill="transparent" data-croq="zona" data-v="${UBI[Z.i]}" data-g="${gg}"/>`});
+    h+=`<rect class="croq-z" x="${Z.x}" y="${Y0-6}" width="${Z.w}" height="${Y1-Y0+62}" fill="transparent" data-croq="zona" data-v="${G.libre?TODO:UBI[Z.i]}" data-g="${gg}"/>`});
   // mientras se ubica un sanitario no hay manijas, para que el toque caiga en el baño
   if(!herr.mov)[0,1].filter(tabUsada).forEach(k=>{const x=G.xb[k+1],on=herr.tab===k,yh=Y0-13;
     h+=(on?`<line x1="${x}" y1="${Y0}" x2="${x}" y2="${Y1}" stroke="var(--nar)" stroke-width="4" opacity=".5"/>`:'')+
@@ -716,7 +752,7 @@ function paredDe(p,g){const [X0,X1,Y0,Y1]=g.split(',').map(Number);
   const xb=geo(X0,X1,Y0,Y1).xb,zi=p.x<xb[1]?0:p.x<xb[2]?1:2;
   return {pared,pos:esLateral(pared)?UBI[zi]:''};
 }
-function espEn(ubi){const x=d.espacios.find(y=>y.ubi===ubi);return x?etiqueta(x):''}
+function espEn(ubi){if(plantaLibre())return etiqueta(d.espacios[0]);const x=d.espacios.find(y=>y.ubi===ubi);return x?etiqueta(x):''}
 function tocarCroquis(e){
   const t=e.target.closest('[data-croq]');if(!t)return false;
   const c=t.dataset.croq,v=t.dataset.v;
@@ -743,6 +779,9 @@ function tocarCroquis(e){
   if(c==='mov'){herr=herr.mov===v?{sel:herr.sel}:{sel:herr.sel,mov:v};render();return true}
   if(c==='auto'){const x=d.espacios.find(y=>y.id===herr.sel);if(x)delete x.art;herr={sel:herr.sel};render();return true}
   if(c==='zona'){
+    // con planta libre, poner un espacio la saca y el espacio va a la parte tocada
+    if(v===TODO&&herr.pon&&herr.pon!==LIBRE){const p=puntoSVG(e,t),xb=geo(...t.dataset.g.split(',').map(Number)).xb,z=p?(p.x<xb[1]?0:p.x<xb[2]?1:2):0;
+      const x=nuevoEsp(herr.pon,UBI[z]);render();toast(`Se sacó la planta libre. ${etiqueta(x)} en ${UBI[z].toLowerCase()}: completá abajo qué lleva.`);return true}
     const sel=herr.sel&&d.espacios.find(x=>x.id===herr.sel);
     const aqui=d.espacios.filter(x=>x.ubi===v);
     // el espacio tocado: si hay varios en la misma parte, el de la franja tocada
@@ -959,7 +998,7 @@ const STD_COMPANY={
       term:{termo:'No',termoL:'',termoTipo:''},   // sin termotanque (Cristian 3/12)
       obs:'Estándar Company. '+STD_OBS_TECHO}),
   'Garita de seguridad Company':()=>({tam:'20 DV',corte:'300',tabP:[224,254],
-      espacios:[{id:nid(),tipo:'libre',ubi:'Extremo izquierdo',items:[]}],
+      espacios:[{id:nid(),tipo:'libre',ubi:TODO,items:[]}],
       puertas:[stdPuerta('Lado puertas','',60)],
       ventanas:[stdVent('Planta libre',120,100,'Banderola','Lateral A','Extremo izquierdo',60),stdVent('Planta libre',120,100,'Banderola','Lateral B','Extremo izquierdo',80)],
       elec:{'Planta libre':stdElec(5,1)},aaCant:'1',term:{piso:'Flotante madera',termo:'No',termoL:'',termoTipo:''},
@@ -995,6 +1034,12 @@ R0.addEventListener('click',e=>{
   const bp=e.target.closest('#np-b-pdf');if(bp){descargarPDF(bp);return}
   if(e.target.closest('#np-b-mail')){window.correoNota(opts.proyectoId);return}
   if(tocarCroquis(e))return;
+  const tl=e.target.closest('[data-libre]');if(tl){const v=tl.dataset.libre;
+    if(v==='si'){if(plantaLibre())return;if(d.espacios.some(x=>x.tipo!==LIBRE))pideLibre=true;else ponerLibre()}
+    else if(v==='ok')ponerLibre();
+    else if(v==='cancelar')pideLibre=false;
+    else if(v==='no'&&plantaLibre()){d.espacios=[];d.ventanas.forEach(x=>{if(x.esp==='Planta libre')x.esp=''});herr={};toast('Elegí qué espacios lleva y tocá en el dibujo dónde va cada uno')}
+    render();return}
   const t=e.target.closest('[data-k],[data-m],[data-mas],[data-menos],[data-em],[data-ep],[data-quitar],[data-quitarp],[data-quitaf],[data-modelo],[data-up],[data-um],#np-add-v,#np-add-p,#np-std');if(!t)return;
   if(t.dataset.modelo){modelo(t.dataset.modelo);return}
   if(t.id==='np-std'){cargarEstandar();render();return}
@@ -1252,7 +1297,8 @@ function breve(){
   const out=[],lc=t=>String(t||'').toLowerCase().replace(/\b(pvc|wpc|dvh|led|osb)\b/g,m=>m.toUpperCase()),L=largoTot()/100,A=(Number(d.ancho)||0)/100,m2=L*A,u=unidades();
   const n2=x=>(Math.round(x*10)/10).toLocaleString('es-AR');
   out.push(`${u>1?u+' × ':''}${nomProd()||'?'}${d.tam&&!d.cont?' '+d.tam:''}${m2?` · ${n2(L)} × ${n2(A)} m (${n2(m2)} m²)`:''}${d.sol?' · '+lc(d.sol):''}`);
-  if(d.espacios.length){const c={};d.espacios.forEach(x=>c[x.tipo]=(c[x.tipo]||0)+1);
+  if(plantaLibre())out.push('Planta libre: todo el contenedor, sin espacios definidos.');
+  else if(d.espacios.length){const c={};d.espacios.forEach(x=>c[x.tipo]=(c[x.tipo]||0)+1);
     out.push('Ambientes: '+Object.keys(ESP).filter(k=>c[k]).map(k=>(c[k]>1?c[k]+' ':'')+(c[k]>1&&k==='habitacion'?'habitaciones':c[k]>1&&k==='libre'?'plantas libres':lc(ESP[k])+(c[k]>1?'s':''))).join(', ')+'.');
     d.espacios.filter(x=>ITEMS[x.tipo]).forEach(x=>{const it=(x.items||[]).map(itemTxt);out.push(`${etiqueta(x)}: ${it.length?lc(it.join(', ')):'sin artefactos marcados'}${x.tipo==='cocina'&&(x.items||[]).some(i=>i==='Bajo mesada'||i==='Alacena')?' ('+n2(mlDe(x))+' m de mesada)':''}${lleva(x.rev)?', revestimiento '+lc(x.rev):''}.`)})}
   else if(!esSolo(d.prod))out.push('Sin divisiones.');
