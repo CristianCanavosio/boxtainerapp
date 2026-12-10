@@ -244,7 +244,7 @@ function errores(){
     if(d.prod==='Reefer'&&!d.motor)e.push('Indicá si es con o sin motor');
     const u=Number(d.unidades);if(!Number.isInteger(u)||u<1)e.push('La cantidad de unidades tiene que ser un número entero, 1 o más');else if(u>MAX_U)e.push(`Máximo ${MAX_U} unidades por nota`)}
   if(esSolo(d.prod)&&paso>=2&&paso<=5)return e;
-  if(paso===2){if(esModulo(d.prod)&&!total())e.push('Elegí planta libre o al menos un espacio');d.espacios.forEach(x=>{if(!x.ubi)e.push(`Elegí dónde va ${etiqueta(x).toLowerCase()}`);});if(!revisandoGuardada)e.push(...cortos())}
+  if(paso===2){d.espacios.forEach(x=>{if(!x.ubi)e.push(`Elegí dónde va ${etiqueta(x).toLowerCase()}`);});if(!revisandoGuardada)e.push(...cortos())}
   if(paso===3){if(!d.pExt&&!d.pExtP)e.push('Elegí la pintura exterior o marcala a confirmar');if(d.pExt==='Otro'&&!d.pExtOtro.trim()&&!d.pExtP)e.push('Escribí el color o código exterior');if(d.pInt==='Otro'&&!d.pIntOtro.trim())e.push('Escribí el color o código interior');if(!d.revExt)e.push('Elegí el revestimiento exterior');if(!d.piso)e.push('Elegí el piso');if(!d.rev.length)e.push('Elegí el revestimiento interior o marcá que no lleva');if(d.rev.length>1)revDestinos().forEach(x=>{if(!d.rev.includes(d.revAsig[x.k]))e.push(`Elegí qué revestimiento va en ${x.n.toLowerCase()}`)});if(nPuertasInt()&&!d.pInterior)e.push('Elegí las puertas interiores o marcá que no lleva')}
   if(paso===4){if(!d.linea&&!d.segunPlano)e.push('Elegí la línea de aberturas o marcá que no lleva');if(d.linea===NO&&d.ventanas.length&&!soloHueco())e.push('Hay ventanas cargadas: elegí la línea o tildá que no lleva ventanas');if(d.ventanas.length&&!soloHueco()&&!d.vidrio&&!esDVH()&&!revisandoGuardada)e.push('Elegí el tipo de vidrio de las ventanas');
     if(!d.puertaP)puertasVal().forEach((p,i)=>{const n=d.puertas.length>1?' '+(i+1):'';if(!p.tipo||!p.pared||!p.mano)e.push(`Completá tipo, pared y apertura de la puerta${n} (o marcá las puertas a confirmar)`);else if(esLateral(p.pared)&&!p.pos)e.push(`Elegí en qué parte del ${p.pared.toLowerCase()} va la puerta${n}`);if(p.med==='Otra'&&(!p.ancho||!p.alto))e.push(`Poné ancho y alto de la puerta${n}`);if(!revisandoGuardada){const m=msgExceso(p,true,'Puerta'+n);if(m)e.push(m)}});
@@ -261,7 +261,7 @@ function errores(){
 function pendientes(){const p=[];if(d.pExtP)p.push('Pintura exterior');if(d.puertaP)p.push('Puertas exteriores');return p}
 
 function render(){
-  syncAuto();
+  libreSiVacio();syncAuto();
   $('#np-prog').innerHTML=PASOS.map((_,i)=>`<span class="${i<=paso?'on':''}"></span>`).join('');
   $('#np-h-sub').textContent=`Paso ${paso+1} de 7 · ${PASOS[paso]}`;
   $('#np-b-atras').textContent=paso?'← Atrás':'Cancelar';
@@ -410,9 +410,18 @@ let pideLibre=false;   // hay espacios cargados y el vendedor tocó Planta libre
 function libreHTML(){const pl=plantaLibre(),hay=d.espacios.filter(x=>x.tipo!==LIBRE);
   return `<div class="lbl">¿Cómo va el interior?</div>
   <div class="ops"><div class="op ${d.espacios.length&&!pl?'sel':''}" data-libre="no">Con espacios</div><div class="op ${pl?'sel':''}" data-libre="si">Planta libre</div></div>
-  <div class="aviso" style="text-align:left;margin-top:6px">Planta libre: el cliente no quiere ningún espacio definido. Ocupa todo el contenedor${d.largo?` (${mTxt(largoInt())} × ${mTxt(anchoInt())} útiles)`:''}, sin muros ni puertas interiores.</div>
+  <div class="aviso" style="text-align:left;margin-top:6px">Si no elegís ningún espacio, queda en planta libre: el cliente no quiere ningún espacio definido. Ocupa todo el contenedor${d.largo?` (${mTxt(largoInt())} × ${mTxt(anchoInt())} útiles)`:''}, sin muros ni puertas interiores.</div>
   ${pideLibre&&hay.length?`<div class="err" style="margin-top:8px;text-align:left">Con planta libre se sacan los espacios cargados (${esc(hay.map(etiqueta).join(', ').toLowerCase())}) y lo que llevan. ¿Seguís?
     <div class="ops" style="margin-top:8px"><div class="op" data-libre="ok">Sí, planta libre</div><div class="op" data-libre="cancelar">No, dejar los espacios</div></div></div>`:''}`}
+// Regla de Cristian 10/12: si no se elige baño, cocina, habitación ni oficina, el módulo es planta libre por defecto
+// y se sigue con terminaciones, aberturas, etc. sin frenar. Lo cargado como "General" pasa a la planta libre.
+function libreSiVacio(){
+  // la que se puso sola se va si el producto deja de ser un módulo (por ejemplo un contenedor tal cual)
+  if(!esModulo(d.prod)){if(d.espacios.length===1&&d.espacios[0].porDefecto)d.espacios=[];return}
+  if(d.espacios.length)return;
+  nuevoEsp(LIBRE,TODO).porDefecto=true;d.tab=null;
+  d.ventanas.forEach(v=>{if(!v.esp||v.esp==='General')v.esp='Planta libre'});
+  if(d.elec&&d.elec.General&&!d.elec['Planta libre']){d.elec['Planta libre']=d.elec.General;delete d.elec.General}}
 function ponerLibre(){const ids=d.espacios.map(x=>x.id);d.espacios=[];d.tab=null;
   d.ventanas=d.ventanas.filter(v=>!ids.includes(v.auto));d.ventanas.forEach(v=>{v.esp='Planta libre'});
   nuevoEsp(LIBRE,TODO);herr={};pideLibre=false}
@@ -662,7 +671,7 @@ function barraEsp(){
     const txt=herr.mov?`Tocá dentro de ${esc(etiqueta(sel).toLowerCase())} dónde va <b>${esc(artNom(sel,herr.mov).toLowerCase())}</b>: se pega a la pared más cercana.`
       :`Tocá otra parte del dibujo para moverlo. Para cambiar sus medidas, tocá o arrastrá la línea divisoria (⇆).`;
     if(sel.ubi===TODO)return `<div class="croq-bar sel"><div class="croq-t"><b>Planta libre</b>${g?` · ${mTxt(g.largo)} × ${mTxt(g.ancho)}`:''}<br>Ocupa todo el contenedor: no lleva muros ni puertas interiores.</div>
-    <div class="ops" style="margin-top:10px"><div class="op" data-croq="quitar">Quitar planta libre</div><div class="op" data-croq="listo">Listo</div></div></div>`;
+    <div class="ops" style="margin-top:10px"><div class="op" data-croq="listo">Listo</div></div></div>`;
     return `<div class="croq-bar sel"><div class="croq-t"><b>${esc(etiqueta(sel))}</b>${g?` · ${mTxt(g.largo)} × ${mTxt(g.ancho)}`:''}<br>${txt}</div>
     ${puertaOps(sel)}
     ${keys.length?`<div class="lbl" style="margin-top:10px">Mover sanitarios <small>elegí uno y tocá dónde va</small></div><div class="ops">${keys.map(k=>`<div class="op ${herr.mov===k?'sel':''}" data-croq="mov" data-v="${k}">${esc(artNom(sel,k))}</div>`).join('')}${sel.art&&Object.keys(sel.art).length?'<div class="op" data-croq="auto">Acomodar solos</div>':''}</div>`:''}
@@ -1043,7 +1052,7 @@ R0.addEventListener('click',e=>{
     if(v==='si'){if(plantaLibre())return;if(d.espacios.some(x=>x.tipo!==LIBRE))pideLibre=true;else ponerLibre()}
     else if(v==='ok')ponerLibre();
     else if(v==='cancelar')pideLibre=false;
-    else if(v==='no'&&plantaLibre()){d.espacios=[];d.ventanas.forEach(x=>{if(x.esp==='Planta libre')x.esp=''});herr={};toast('Elegí qué espacios lleva y tocá en el dibujo dónde va cada uno')}
+    else if(v==='no'&&plantaLibre()){herr={};toast('Elegí abajo del dibujo qué espacio lleva y tocá dónde va: la planta libre se saca sola')}
     render();return}
   const t=e.target.closest('[data-k],[data-m],[data-mas],[data-menos],[data-em],[data-ep],[data-quitar],[data-quitarp],[data-quitaf],[data-modelo],[data-up],[data-um],#np-add-v,#np-add-p,#np-std');if(!t)return;
   if(t.dataset.modelo){modelo(t.dataset.modelo);return}
@@ -1082,7 +1091,7 @@ R0.addEventListener('click',e=>{
     else if(PROD_CORTE[d.prod])d.corte='';}
   setPath(k,v);
   // producto Company: si la nota todavía no tiene distribución, se carga su configuración estándar
-  if(k==='prod'&&hayEstandar(v)&&!d.espacios.length){cargarEstandar();render();return}
+  if(k==='prod'&&hayEstandar(v)&&(!d.espacios.length||plantaLibre())){cargarEstandar();render();return}
   if(k==='tam'){const [l,a,h]=MED[v];d.largo=l;d.ancho=a;d.alto=h}
   // sin termotanque en Instalaciones, los baños tampoco lo llevan
   if(k==='termo'&&v==='No')d.espacios.forEach(y=>{const i=(y.items||[]).indexOf('Termotanque');if(i>=0)y.items.splice(i,1)});
