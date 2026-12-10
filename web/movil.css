@@ -140,6 +140,11 @@
 .mp-ok summary{min-height:44px;display:flex;align-items:center;font-size:14px;font-weight:700;color:#1E7A48;cursor:pointer;
   background:#E6F6EE;border-radius:10px;padding:0 12px}
 .mp-ok .mp-lista{margin-top:8px}
+.mp-res{font-size:13px;color:var(--gris-m);margin:-2px 0 8px}
+.mp-sinval,.mp-tabla-d{margin-top:10px}
+.mp-sinval>summary,.mp-tabla-d>summary{min-height:44px;display:flex;align-items:center;font-size:14px;font-weight:700;color:var(--gris);cursor:pointer;
+  background:var(--gris-l);border-radius:10px;padding:0 12px}
+.mp-sinval .mp-lista,.mp-tabla-d .mp-tabla{margin-top:8px}
 
 .nav-burbuja{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--rojo);color:#fff;font-size:11px;font-weight:800;line-height:18px;text-align:center;margin-left:4px}
 
@@ -222,3 +227,4 @@
 .cot-aut .drow{font-size:13px}
 #m-cot .mp-f{grid-template-columns:1fr auto auto}
 #mae-sec .mp-f{grid-template-columns:1fr auto auto}
+.proy-card .proy-cliente{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

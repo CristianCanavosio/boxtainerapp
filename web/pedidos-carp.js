@@ -224,7 +224,7 @@ function pcIrAMateriales(){
   const sec=document.getElementById('mp-sec'); if(!sec) return;
   if(sec.classList.contains('plegada')){sec.classList.remove('plegada');sec.querySelector(':scope > h3')?.setAttribute('aria-expanded','true');}
   sec.scrollIntoView({behavior:'smooth',block:'start'});
-  sec.style.transition='box-shadow .3s';sec.style.boxShadow='0 0 0 3px var(--naranja,#E8761A)';setTimeout(()=>{sec.style.boxShadow='';},1800);
+  sec.style.transition='box-shadow .3s';sec.style.boxShadow='0 0 0 3px var(--nar,#C2570A)';setTimeout(()=>{sec.style.boxShadow='';},1800);
 }
 function bloquePedidosLider(p,stockOk){
   if(!pcListo) return `<p style="font-size:12px;color:var(--gris-m);margin-bottom:8px">📨 Para pedir aberturas y aires desde acá hay que correr las migraciones 0009 y 0017 en Supabase.</p>`;
