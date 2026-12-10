@@ -1055,20 +1055,31 @@ function renderProyectos(){
   document.getElementById('lista-proyectos').innerHTML=filtered.length?filtered.map(proyCard).join('')
     :`<div class="empty"><div class="em">🔍</div><h3>Sin resultados</h3><p>No hay proyectos que coincidan</p></div>`;
 }
-// soloCompany: para productos Company se ofrecen solo los Supervisores Company (si hay alguno)
-function opcionesSupervisores(sel,soloCompany){
+// tipo 'company': solo Supervisores Company (si hay alguno). tipo 'comun': se esconden los Supervisores Company
+// (si hay algún otro supervisor). Sin tipo (editar/reasignar): todos.
+function opcionesSupervisores(sel,tipo){
   let lista=Object.entries(roles).filter(([id,r])=>r.rol==='supervisor'||r.rol==='lider')
     .sort((a,b)=>(a[1].nombre||'').localeCompare(b[1].nombre||''));
-  if(soloCompany&&lista.some(([id])=>esSupCompany(id))) lista=lista.filter(([id])=>esSupCompany(id)||id===sel);
+  if(tipo===true) tipo='company';
+  if(tipo==='company'&&lista.some(([id])=>esSupCompany(id))) lista=lista.filter(([id])=>esSupCompany(id)||id===sel);
+  if(tipo==='comun'&&lista.some(([id,r])=>r.rol==='supervisor'&&!esSupCompany(id))) lista=lista.filter(([id])=>!esSupCompany(id)||id===sel);
   return '<option value="">Sin asignar</option>'+lista.map(([id,r])=>
     `<option value="${esc(id)}" ${id===sel?'selected':''}>${esc(nombreDe(id))}${r.rol==='lider'?' (líder)':esSupCompany(id)?' (Company)':''}</option>`).join('');
 }
-// Supervisor que se propone al asignar: el que ya tenía, o el Supervisor Company si es un producto Company y hay uno solo
+// Supervisor que ya viene elegido al asignar (pedido de Cristian 10/12: los Company van siempre al Supervisor Company
+// y el resto al otro supervisor). Si tenía uno, ese. Si hay un solo supervisor de ese tipo, ese. Si hay varios,
+// el del último proyecto del mismo tipo que se asignó. El líder lo puede cambiar igual.
+function supervisoresDeTipo(comp){
+  return Object.keys(roles).filter(id=>comp?esSupCompany(id):(roles[id].rol==='supervisor'&&!esSupCompany(id)));
+}
 function supSugerido(p){
   if(p.supId) return p.supId;
-  if(!esCompany(p)) return '';
-  const cs=Object.keys(roles).filter(esSupCompany);
-  return cs.length===1?cs[0]:'';
+  const comp=esCompany(p), cs=supervisoresDeTipo(comp);
+  if(cs.length===1) return cs[0];
+  if(!cs.length) return '';
+  const ult=proyectos.filter(x=>x.id!==p.id&&x.supId&&cs.includes(x.supId)&&esCompany(x)===comp)
+    .sort((a,b)=>String(b.inicio||'').localeCompare(String(a.inicio||'')))[0];
+  return ult?ult.supId:'';
 }
 // ── Número de proyecto (migración 0035): texto libre que carga el Supervisor Company en sus proyectos ──
 // El líder y el admin también lo pueden corregir. Se guarda aparte (no va en aFila) para no tocar el resto del proyecto.
@@ -1321,9 +1332,9 @@ function verDetalle(id){
     if(e==='asignacion'&&esOp()){
       const pr=p.presup||{}, comp=esCompany(p), conMat=mpListo&&esNota(p)&&!comp;
       const sinSupComp=comp&&!Object.keys(roles).some(esSupCompany);
-      acciones+=`<div class="accion"><p><b>Líder de operaciones:</b> ${comp?'producto <b>Company</b> (producción estándar): va al Supervisor Company y no hace falta validar el stock de materiales. Validá y generá las órdenes de trabajo de aberturas, muebles y aires, y poné las fechas.'
-          +(sinSupComp?' <span style="color:var(--rojo)">Todavía no hay ningún Supervisor Company: el administrador lo asigna en Usuarios.</span>':''):conMat?'validá el stock de los materiales (abajo), pedí las aberturas a la fábrica y la colocación de aires, asigná un supervisor y las fechas. Con eso arranca la medición de avance y de desvíos de materiales.':'asigná un supervisor y las fechas'+(esAdmin()?' y el presupuesto de costos':'')+'. Con eso arranca la medición de avance y desvíos.'}</p>
-        <div class="fg"><label>Supervisor</label><select id="as-sup">${opcionesSupervisores(supSugerido(p),comp)}</select></div>
+      acciones+=`<div class="accion"><p><b>Líder de operaciones:</b> ${comp?'producto <b>Company</b> (producción estándar): va al Supervisor Company y no hace falta validar el stock de materiales. Poné las fechas y asigná: las órdenes de trabajo de aberturas, muebles y aires salen solas con lo que dice la nota.'
+          +(sinSupComp?' <span style="color:var(--rojo)">Todavía no hay ningún Supervisor Company: el administrador lo asigna en Usuarios.</span>':''):conMat?'validá el stock de los materiales (abajo), poné las fechas y asigná: las órdenes de aberturas, muebles y aires salen solas. Con eso arranca la medición de avance y de desvíos de materiales.':'asigná un supervisor y las fechas'+(esAdmin()?' y el presupuesto de costos':'')+'. Con eso arranca la medición de avance y desvíos.'}</p>
+        <div class="fg"><label>Supervisor</label><select id="as-sup">${opcionesSupervisores(supSugerido(p),comp?'company':'comun')}</select>${supSugerido(p)&&!p.supId?`<div style="font-size:12px;color:var(--gris-m);margin-top:4px">Ya viene elegido el supervisor ${comp?'Company':'de proyectos a medida'}. Si hace falta, cambialo.</div>`:''}</div>
         ${typeof bloquePosicionAsignar==='function'?bloquePosicionAsignar(p):''}
         <div class="form-2"><div class="fg"><label>Inicio</label><input type="date" id="as-ini" value="${esc(p.inicio||hoyISO())}"></div>
           <div class="fg"><label>Entrega</label><input type="date" id="as-ent" value="${esc(p.entrega||'')}"></div></div>
@@ -1502,16 +1513,16 @@ async function asignar(id){
   if(!ent){toast('⚠️ Poné la fecha de entrega');return;}
   const pos=typeof posicionElegida==='function'?posicionElegida(p):'';
   if(pos===null) return;
-  // Company: producción estándar, sin validar stock; lo que sí tiene que estar son las órdenes de trabajo
+  // Company: producción estándar, sin validar stock. Las órdenes de trabajo que falten salen solas al asignar
   const comp=esCompany(p), conMat=mpListo&&esNota(p);
   const fp=typeof faltaPedir==='function'?faltaPedir(todos[id]):[];
   if(comp){
-    if(fp.length){toast('⚠️ Producto Company: antes de asignar generá la orden de trabajo de '+fp.map(k=>NOMBRE_NEC[k].toLowerCase()).join(', '));return;}
     if(!esSupCompany(s)&&Object.keys(roles).some(esSupCompany)&&!await confirmar('Es un producto Company y '+nombreDe(s)+' no es Supervisor Company. ¿Asignarlo igual?')) return;
   }
+  else if(esSupCompany(s)&&supervisoresDeTipo(false).length&&!await confirmar('No es un producto Company y '+nombreDe(s)+' es Supervisor Company. ¿Asignarlo igual?')) return;
+  if(comp){}  // Company: no se valida stock
   else if(conMat){const ps=problemaStock(p); if(ps){toast('⚠️ '+ps+'. Validalo en la lista de materiales');return;}}
   else if(!document.getElementById('as-stock').checked){toast('⚠️ Confirmá el stock de materiales críticos antes de arrancar');return;}
-  if(!comp&&fp.length&&!await confirmar('Todavía no se pidió: '+fp.map(k=>NOMBRE_NEC[k].toLowerCase()).join(', ')+'. ¿Asignar igual? Lo podés pedir después desde el proyecto.')) return;
   p.stockVerif={fecha:hoyISO(),autor:currentUser.nombre};
   p.supId=s; p.sup=nombreDe(s);
   if(typeof llevaPosicion==='function'&&llevaPosicion(p)) p.pos=pos; else if(posListo) p.pos='';
@@ -1522,7 +1533,12 @@ async function asignar(id){
   p.etapa='ejecucion'; p.estado='en-curso';
   p.flujo=(p.flujo||[]); p.flujo.push({fecha:hoyISO(),a:'ejecucion',autor:currentUser.nombre});
   try{await guardarProyectoOError(p);}catch(e){return;}
-  closeOverlay('m-det'); refrescar(); toast('✅ Asignado a '+p.sup+(p.pos?' · 📍 '+p.pos:''));
+  // Pedido de Cristian 10/12: las órdenes de trabajo que sugiere la nota y no se generaron a mano salen solas al asignar
+  const auto=fp.length&&typeof generarOrdenesAuto==='function'?await generarOrdenesAuto(p,fp):{ok:[],mal:[]};
+  closeOverlay('m-det'); refrescar();
+  toast('✅ Asignado a '+p.sup+(p.pos?' · 📍 '+p.pos:'')
+    +(auto.ok.length?' · 📨 Órdenes enviadas: '+auto.ok.map(k=>TALLER[k].corto.toLowerCase()).join(', '):'')
+    +(auto.mal.length?' · ⚠️ No se pudo enviar la orden de '+auto.mal.map(k=>TALLER[k].corto.toLowerCase()).join(', ')+': generala desde el proyecto':''));
 }
 async function agregarPlanoEnlace(id){
   const url=document.getElementById('det-plano-url').value.trim();
