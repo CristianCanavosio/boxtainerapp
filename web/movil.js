@@ -39,6 +39,16 @@ function pintarBnav(){
 }
 function pintarBadgeHoy(n){badgeHoy=n||0;pintarBnav();}
 
+// En la compu el menú de arriba (o de costado) sigue el mismo orden que el celular:
+// primero lo de todos los días (la barra de abajo del rol) y después "Más" con el resto (UX 14)
+function ordenarNav(){
+  const nav=document.querySelector('.nav'); if(!nav) return;
+  nav.querySelector('.nav-sep')?.remove();
+  const barra=barraDeRol(), btn=v=>nav.querySelector('.nav-btn[data-view="'+v+'"]');
+  barra.slice().reverse().forEach(v=>{const b=btn(v); if(b) nav.prepend(b);});
+  const resto=[...nav.querySelectorAll('.nav-btn')].filter(b=>b.style.display!=='none'&&!barra.includes(b.dataset.view));
+  if(barra.length&&resto.length){const sep=document.createElement('div');sep.className='nav-sep';sep.textContent='Más';resto[0].before(sep);}
+}
 function abrirMas(){
   if(!currentUser) return;
   const barra=barraDeRol(), resto=tabsPermitidas().filter(v=>!barra.includes(v));
@@ -184,6 +194,69 @@ async function subirFotosUpd(pid){
   }
   return rutas;
 }
+
+// ── Parte diario sin señal (UX 16) ──
+// Si no hay señal, el parte (con sus fotos) queda guardado en el celular y se manda solo cuando vuelve.
+const esSinSenal=e=>!navigator.onLine||/Failed to fetch|NetworkError|Load failed|network|fetch/i.test(String((e&&e.message)||e||''));
+function colaDB(){return new Promise((ok,mal)=>{const r=indexedDB.open('bt-cola',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('partes',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>mal(r.error);});}
+async function colaOp(modo,fn){const db=await colaDB();
+  return new Promise((ok,mal)=>{const tx=db.transaction('partes',modo),r=fn(tx.objectStore('partes'));
+    tx.oncomplete=()=>ok(r&&r.result);tx.onerror=()=>mal(tx.error);});}
+const colaTodos=async()=>{try{return (await colaOp('readonly',st=>st.getAll())||[]).filter(x=>x.entrada&&x.entrada.autorId===myId);}catch(e){return [];}};
+async function encolarParte(pid,entrada,rutas){
+  const x={id:entrada.id,pid,entrada,rutas:rutas||null,blobs:rutas?[]:fotosUpdArr.map(f=>f.blob),nombre:todos[pid]?.nombre||''};
+  try{await colaOp('readwrite',st=>st.put(x));}
+  catch(e){console.error(e);toast('⚠️ Sin señal y no se pudo guardar en el celular. Probá de nuevo cuando vuelva la señal');return false;}
+  closeOverlay('m-update'); limpiarFotosUpd();
+  toast('📶 Sin señal: el parte quedó guardado en el celular. Se manda solo cuando vuelva la señal');
+  pintarCola(); return true;
+}
+let colaEnviando=false;
+async function enviarCola(manual){
+  if(colaEnviando||!currentUser) return;
+  const xs=await colaTodos(); pintarCola(xs);
+  if(!xs.length) return;
+  if(!navigator.onLine){if(manual) toast('📶 Todavía no hay señal');return;}
+  colaEnviando=true; let ok=0;
+  try{
+    for(const x of xs){
+      const p=todos[x.pid]?limpiar(todos[x.pid]):null; if(!p) continue;
+      const sacar=()=>colaOp('readwrite',st=>st.delete(x.id));
+      if((ORIG[x.pid]?.historial||[]).some(h=>h.id===x.id)){await sacar();ok++;continue;}   // ya había llegado
+      try{
+        let rutas=x.rutas;
+        if(!rutas){rutas=[];
+          for(const b of x.blobs||[]){const ruta=`${x.pid}/avance/${nuevoId()}.jpg`;
+            const r=await sb.storage.from('planos').upload(ruta,b,{contentType:'image/jpeg',upsert:false});
+            if(r&&r.error) throw r.error; rutas.push(ruta);}
+          // si después falla el guardado, no se vuelven a subir las fotos
+          await colaOp('readwrite',st=>st.put({...x,rutas,blobs:[]}));
+        }
+        p.avance=x.entrada.avance; p.estado=x.entrada.est;
+        p.historial=(p.historial||[]); p.historial.push({...x.entrada,fotos:rutas});
+        await guardarProyectoOError(p);
+        await sacar(); ok++;
+      }catch(e){
+        if(e&&e.code==='23505'){await sacar();ok++;continue;}   // ya estaba guardado
+        console.warn('Parte sin señal: no se pudo mandar',e); break;
+      }
+    }
+  }finally{colaEnviando=false;}
+  if(ok){toast('✅ Se mand'+(ok>1?'aron '+ok+' partes':'ó el parte')+' que quedó sin señal');refrescar();}
+  pintarCola();
+}
+async function pintarCola(xs){
+  xs=xs||await colaTodos();
+  let el=document.getElementById('cola-partes');
+  if(!xs.length){if(el) el.remove();return;}
+  if(!el){el=document.createElement('button');el.id='cola-partes';el.type='button';el.onclick=()=>enviarCola(true);document.body.appendChild(el);}
+  el.textContent='📶 '+(xs.length>1?xs.length+' partes esperan':'1 parte espera')+' señal · '+(navigator.onLine?'Mandar ahora':'se manda sola');
+}
+window.addEventListener('online',()=>enviarCola());
+window.addEventListener('offline',()=>pintarCola());
+setInterval(()=>{if(currentUser) enviarCola();},60000);
+setTimeout(()=>{if(currentUser) enviarCola();},4000);
 
 // Si ya había alguien adentro cuando cargó este archivo, se arma la barra
 if(currentUser){pintarHeader();showView(vistaActual);}

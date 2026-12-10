@@ -141,11 +141,11 @@ function seccionMateriales(p){
   const e=etapaDe(p), r=rol();
   if(!esNota(p)||!(e==='asignacion'||e==='ejecucion')) return '';
   if(!(esOp()||r==='lectura'||(r==='supervisor'&&p.supId===myId))) return '';
-  if(!mpListo) return `<div class="dsec" id="mp-sec"><h3>📦 Materiales del proyecto</h3><div style="font-size:13px">${sinActivar('Para activarlo hay que correr la migración <b>0007_materiales_por_proyecto.sql</b> en Supabase.')}</div></div>`;
+  if(!mpListo) return `<div class="dsec" id="mp-sec"><h3>Materiales del proyecto</h3><div style="font-size:13px">${sinActivar('Para activarlo hay que correr la migración <b>0007_materiales_por_proyecto.sql</b> en Supabase.')}</div></div>`;
   const id=esc(p.id), R=resumenDesvios(p), it=R.it; mpVista[p.id]=it;
   const op=esOp()&&r!=='lectura';
   if(e==='asignacion'&&typeof esCompany==='function'&&esCompany(p))
-    return `<div class="dsec" id="mp-sec"><h3>📦 Materiales del proyecto (${it.length})</h3>
+    return `<div class="dsec" id="mp-sec"><h3>Materiales del proyecto (${it.length})</h3>
       <div style="font-size:13px;color:var(--gris-m)">🏭 Producto Company: es producción estándar, no hace falta validar el stock. Al asignar, la lista queda fija para que el supervisor cargue lo que usa y se mida el desvío.</div></div>`;
   if(e==='asignacion'){
     const falta=problemaStock(p);
@@ -163,7 +163,7 @@ function seccionMateriales(p){
     const conStock=pares.filter(([x])=>x.stock==='hay'&&!x.fuera);
     const nPed=it.filter(x=>x.stock==='pedido'&&!x.fuera).length, nFal=it.filter(x=>x.stock==='falta'&&!x.fuera).length;
     const resumen=[nOk?nOk+' hay':'',nPed?nPed+' pedido'+(nPed>1?'s':''):'',nFal?nFal+' en falta':'',nSin?nSin+' sin validar':''].filter(Boolean).join(' · ');
-    return `<div class="dsec" id="mp-sec"><h3>📦 Materiales del proyecto (${it.length})</h3>
+    return `<div class="dsec" id="mp-sec"><h3>Materiales del proyecto (${it.length})</h3>
       ${nSin<it.length?`<div class="mp-res">${resumen}</div>`:''}
       ${falta?`<div class="cst-aviso amar">${esc(falta)}</div>`:'<div class="nota-ok" style="margin-bottom:8px">✅ Stock validado de todos los materiales</div>'}
       ${op&&nSin?`<button class="btn btn-verde mp-todo" onclick="todoHay('${id}')">✅ Hay stock de los ${nSin} sin validar</button>
@@ -177,7 +177,7 @@ function seccionMateriales(p){
     </div>`;
   }
   const puedeCargar=(esSupDe(p)||esOp())&&r!=='lectura'&&p.estado!=='finalizado';
-  return `<div class="dsec" id="mp-sec"><h3>📦 Materiales: planificado vs usado</h3>
+  return `<div class="dsec" id="mp-sec"><h3>Materiales: planificado vs usado</h3>
     <div style="font-size:12px;color:var(--gris-m);margin-bottom:8px">${puedeCargar?'Cargá cuánto se usó de cada material (el total acumulado). ':''}${R.cerrado?'Proyecto finalizado: el desvío compara todo lo usado contra lo planificado.':'Mientras la obra sigue, el desvío marca solo lo que se pasó de lo planificado.'}</div>
     ${R.sobre?`<div class="cst-aviso">⚠️ ${R.sobre} material${R.sobre>1?'es':''} por encima de lo planificado: ${esc(it.filter(x=>{const d=desvioItem(x,R.cerrado);return d&&d.d>0;}).map(x=>x.clave).slice(0,3).join(', '))}${R.sobre>3?'…':''}</div>`:''}
     ${esAdmin()&&(R.cargados||R.cerrado)?`<div class="mp-usd ${R.usd>0?'rojo':'verde'}">🔒 Desvío en materiales: <b>${R.usd>0?'+':''}${usd(R.usd)}</b> <small>solo vos lo ves${R.sinPrecio?` · ${R.sinPrecio} ítem${R.sinPrecio>1?'s':''} sin costo cargado`:''}</small></div>`:''}

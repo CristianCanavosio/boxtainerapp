@@ -182,9 +182,9 @@ function tarjetaPedido(x,{conProyecto}={}){
 function seccionPedidosCarp(p){
   if(!(esOp()||rol()==='lectura'||(rol()==='supervisor'&&p.supId===myId))) return '';
   const e=etapaDe(p); if(!(e==='asignacion'||e==='ejecucion')) return '';
-  if(!pcListo) return esOp()?`<div class="dsec"><h3>🛠️ Órdenes de trabajo</h3><div style="font-size:13px">${sinActivar('Para activarlo hay que correr la migración <b>0009_pedidos_a_carpinterias.sql</b> en Supabase.')}</div></div>`:'';
+  if(!pcListo) return esOp()?`<div class="dsec"><h3>Órdenes de trabajo</h3><div style="font-size:13px">${sinActivar('Para activarlo hay que correr la migración <b>0009_pedidos_a_carpinterias.sql</b> en Supabase.')}</div></div>`:'';
   const ls=p.pedidosCarp||[], pid=esc(p.id);
-  return `<div class="dsec" id="pc-sec"><h3>🛠️ Órdenes de trabajo (${ls.length})</h3>
+  return `<div class="dsec" id="pc-sec"><h3>Órdenes de trabajo (${ls.length})</h3>
     ${ls.length?ls.map(x=>tarjetaPedido(x)).join(''):'<div style="font-size:13px;color:var(--gris-m);margin-bottom:8px">Todavía no se pidió nada.</div>'}
     ${puedePedirCarp(p)?`<div class="flex-btns" style="flex-wrap:wrap;margin-top:6px">
       ${TALLERES.map(k=>`<button class="btn btn-sec btn-sm" onclick="abrirPedidoCarp('${pid}','${k}')">${TALLER[k].pedir}</button>`).join('')}</div>`:''}
@@ -550,5 +550,5 @@ function pintarBurbujaPC(){
 function pintarTituloPC(){
   const t=esTaller(), b=document.getElementById('nav-pedidos'), h=document.getElementById('pedcarp-titulo');
   if(b) b.textContent=t?'📥 Órdenes':'🛠️ Órdenes';
-  if(h) h.textContent=t?'📥 Órdenes de trabajo · '+nombreMisTalleres():'🛠️ Órdenes de trabajo (Utilbox y aires)';
+  if(h) h.textContent=t?'Órdenes de trabajo · '+nombreMisTalleres():'Órdenes de trabajo (Utilbox y aires)';
 }

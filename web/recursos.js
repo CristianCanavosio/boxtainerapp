@@ -119,7 +119,7 @@ function renderRecursos(){
   const mios=todos_.filter(recEsMio).sort((a,b)=>(a.roles.length?0:1)-(b.roles.length?0:1));
   const lista=recs.filtro==='todos'?todos_:mios;
   el.innerHTML=`
-    <div class="sec-title">🎬 Recursos</div>
+    <div class="sec-title">Recursos</div>
     <div class="card" style="font-size:13px;color:var(--gris);line-height:1.5">Videos cortos y guías paso a paso de lo que hace cada rol en el proceso.
       ${admin?'<br>Como administrador podés reemplazar cualquier video o texto con <b>✏️ Editar</b>, sin tocar el código.':''}</div>
     ${admin&&!recs.listo?`<div class="rec-aviso">Para poder cambiar los videos desde acá hay que correr la migración <b>0015_recursos.sql</b> en Supabase. Mientras tanto se ven los que trae la app.</div>`:''}

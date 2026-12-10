@@ -82,7 +82,7 @@ function cotPintar(){
       ${T.map(t=>`<option value="${esc(t.codigo)}" ${t.codigo===e.tip?'selected':''}>${esc(t.nombre)}</option>`).join('')}</select></div>
     ${e.tip?`
     <div class="fg"><label>Unidades iguales</label>${paso('__uni',e.uni,'')}</div>
-    <div class="dsec crm-sec"><h3>➕ Adicionales y cambios</h3>
+    <div class="dsec crm-sec"><h3>Adicionales y cambios</h3>
       ${camb.length?camb.map(x=>`<div class="mp-f"><div class="mp-n">${x.b?'':'<b style="color:var(--verde)">＋</b> '}${esc(cotLindo(x.i.nombre))}
           <small style="display:block;color:var(--gris-m)">${x.n===0?'Se saca':x.b?'La tipología trae '+cotNum(x.b):'Adicional'}</small></div>
         ${paso(x.k,x.n,x.i.unidad)}<button class="mp-b" onclick="cotVolver('${esc(x.k)}')" aria-label="Deshacer">↺</button></div>`).join('')
@@ -313,7 +313,7 @@ function cotSeccionOp(o){
   if(cot.falta) return '';
   const l=cotDeOp(o.id), ab=CRM_ABIERTAS.includes(o.etapa);
   if(!l.length&&!ab) return '';
-  return `<div class="dsec crm-sec"><h3>🧮 Cotizaciones</h3>
+  return `<div class="dsec crm-sec"><h3>Cotizaciones</h3>
     ${l.map(cotFila).join('')}
     ${ab&&puedeCrear()?`<button class="btn btn-nar" style="width:100%;margin-top:6px" onclick="cotNotaDesdeOp('${esc(o.id)}')">📝 ${o.proyecto_id&&todos[o.proyecto_id]?'Abrir la nota de pedido':'Presupuesto a medida (nota de pedido)'}</button>`:''}</div>`;
 }

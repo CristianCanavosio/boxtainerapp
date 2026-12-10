@@ -252,7 +252,7 @@ function htmlIndicadores(){
       :`<button class="btn btn-sec" style="width:auto;padding:8px 14px" onclick="editarMetas()">🎯 Metas</button>`):''}
   </div>
   ${admin&&!metasListo?`<div class="card" style="font-size:13px;border-left:4px solid var(--amarillo)">Para guardar metas falta correr la migración <b>0020_metas_de_indicadores.sql</b> en Supabase. Mientras tanto los indicadores se ven sin semáforo.</div>`:''}`;
-  return `<div class="sec-title" style="font-size:16px">🎯 Indicadores por área</div>${barra}
+  return `<div class="sec-title" style="font-size:16px">Indicadores por área</div>${barra}
     ${areas.map(a=>`<div class="card"><div class="card-title" style="margin-bottom:10px">${IND_AREAS[a].t}</div>
       ${Object.values(I).filter(x=>x.area===a).map(tarjeta).join('')}</div>`).join('')}
     ${indEditando&&admin?`<button class="btn btn-verde" style="margin-bottom:12px" onclick="guardarMetas()">💾 Guardar metas</button>`:''}`;

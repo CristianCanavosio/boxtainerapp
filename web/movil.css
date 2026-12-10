@@ -238,3 +238,42 @@
 .ayuda-pleg>summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:700;color:var(--azul);list-style:none}
 .ayuda-pleg>summary::-webkit-details-marker{display:none}
 .ayuda-pleg[open]>summary{margin-bottom:2px}
+/* asignación del líder en pasos (UX 5) */
+.asig-pasos{list-style:none;counter-reset:ap;margin:6px 0 12px;padding:0}
+.asig-pasos li{counter-increment:ap;position:relative;padding:6px 0 6px 34px;font-size:13px;line-height:1.35;border-bottom:1px solid #eee}
+.asig-pasos li:last-child{border-bottom:0}
+.asig-pasos li::before{content:counter(ap);position:absolute;left:0;top:4px;width:24px;height:24px;border-radius:50%;background:#e9ecef;color:#555;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center}
+.asig-pasos li.ok::before{content:'✓';background:var(--verde);color:#fff}
+.asig-h{font-size:13px;font-weight:800;color:var(--azul);margin:14px 0 6px;padding-top:10px;border-top:1px solid #e3e3e3}
+/* Kanban en el celular: lista por etapa, sin scroll de costado (UX 13) */
+@media (max-width:700px){
+  .kanban{flex-direction:column;overflow-x:visible;gap:12px}
+  .kanban-col{width:auto}
+  .kanban-col.vacia{display:none}
+}
+/* ── Compu (UX 14): menú agrupado, letra más grande y el ancho aprovechado ── */
+.nav-sep{display:none}
+@media(min-width:760px){
+  .nav-btn{font-size:13px;padding:12px 14px}
+  .nav-sep{display:flex;align-items:center;padding:0 6px 0 14px;margin-left:6px;border-left:1px solid var(--borde);
+    font-size:11px;font-weight:800;color:#999;text-transform:uppercase;letter-spacing:.5px;flex:none}
+  #m-det .modal{max-width:760px}
+  #lista-proyectos{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px;align-items:start}
+  #lista-proyectos>*{margin-bottom:0}
+  #lista-proyectos>:not(.proy-card){grid-column:1/-1}
+}
+@media(min-width:1000px){
+  #screen-app{padding-left:220px}
+  #screen-app>.header{margin-left:-220px}
+  .nav{position:fixed;left:0;top:58px;bottom:0;width:220px;flex-direction:column;overflow-y:auto;
+    border-bottom:0;border-right:1px solid var(--borde);padding:8px 0;z-index:90}
+  .nav-btn{font-size:14px;text-align:left;padding:11px 18px;border-bottom:0;border-left:4px solid transparent}
+  .nav-btn.active{border-left-color:var(--nar);background:var(--nar-l)}
+  .nav-sep{margin:10px 0 2px;border-left:0;border-top:1px solid var(--borde);padding:12px 18px 4px}
+  .view{max-width:1200px}
+}
+.proy-card .badge{flex:none}
+/* parte diario esperando señal (UX 16) */
+#cola-partes{position:fixed;left:50%;transform:translateX(-50%);top:calc(66px + env(safe-area-inset-top));z-index:170;
+  background:#fff8e1;color:#7a5200;border:1px solid #f0c36d;border-radius:20px;padding:9px 16px;font-size:13px;font-weight:700;
+  box-shadow:0 2px 10px rgba(0,0,0,.12);cursor:pointer;max-width:92vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
