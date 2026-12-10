@@ -53,7 +53,8 @@ const TABS={
   admin:['dashboard','aprobar','proyectos','kanban','alertas','pedidos','materiales','crm','usuarios','reportes','sugerencias','recursos'],
   lider:['dashboard','proyectos','kanban','alertas','pedidos','materiales','reportes','sugerencias','recursos'],
   // sin 'materiales' (Cristian 9/12): su única subsolapa era Compras, que se ocultó
-  supervisor:['dashboard','proyectos','kanban','alertas','pedidos','sugerencias','recursos'],
+  // sin 'kanban' (UX 10/12): el supervisor ve solo sus proyectos y ya los tiene en Proyectos
+  supervisor:['dashboard','proyectos','alertas','pedidos','sugerencias','recursos'],
   ventas:['dashboard','crm','proyectos','reportes','sugerencias','recursos'],
   // líder de ventas: el CRM de todos los vendedores (comisión, entregado y cobrado). Migración 0024.
   lider_ventas:['crm','sugerencias','recursos'],
@@ -503,6 +504,7 @@ function entrarApp(u){
   pintarHeader();
   const t=tabsPermitidas();
   document.querySelectorAll('.nav-btn').forEach(b=>b.style.display=t.includes(b.dataset.view)?'':'none');
+  if(typeof ordenarNav==='function') ordenarNav();
   document.querySelectorAll('.admin-only').forEach(el=>el.style.display=rol()==='admin'?'':'none');
   pintarBurbujaPC();
   document.getElementById('fab-proy').style.display=puedeCrear()?'':'none';
@@ -564,7 +566,7 @@ function renderUsuarios(){
         3️⃣ Aparece abajo: elegí su rol y tocá <b>Aprobar</b>.
       </div>
     </details>
-    <div class="sec-title">📥 Esperando rol (${pend.length})</div>
+    <div class="sec-title">Esperando rol (${pend.length})</div>
     ${pend.length?`<div class="card">${pend.map(([id,s],i)=>`<div class="persona-item">
       <div class="avatar">${esc(s.nombre||'?').charAt(0).toUpperCase()}</div>
       <div class="persona-info"><div class="persona-nombre">${esc(s.nombre||nombreDe(id))}</div>
@@ -572,7 +574,7 @@ function renderUsuarios(){
         <div style="display:flex;gap:6px;margin-top:6px">${selectRol('sol-rol-'+i,'supervisor')}
         <button class="btn btn-verde btn-sm" onclick="aprobar('${esc(id)}','sol-rol-${i}')">Aprobar</button></div></div></div>`).join('')}</div>`
       :'<div class="card" style="font-size:13px;color:var(--gris-m)">No hay cuentas esperando rol</div>'}
-    <div class="sec-title">👥 Equipo con acceso (${miembros.length})</div>
+    <div class="sec-title">Equipo con acceso (${miembros.length})</div>
     <div class="card">
       ${miembros.map(([id,r],i)=>id===myId?`<div class="persona-item"><div class="avatar" style="background:var(--morado)">${esc(nombreDe(id)).charAt(0).toUpperCase()}</div>
         <div class="persona-info"><div class="persona-nombre" id="pn-${esc(id)}">${esc(nombreDe(id))} (vos) ${btnNombre(id)}</div><div class="persona-rol">${ROLES[rolVisible(id)]} · ${esc(perfiles[id]?.email)}</div>
@@ -895,7 +897,7 @@ function proyCard(p){
   const sup=supNombre(p);
   return `<div class="${cardCls}" onclick="verDetalle('${esc(p.id)}')">
     <div style="display:flex;justify-content:space-between;align-items:flex-start">
-      <div style="flex:1;margin-right:8px">
+      <div style="flex:1;min-width:0;margin-right:8px">
         <div class="proy-nombre">${esc(titProy(p))}</div>
         <div class="proy-cliente">${[prodProy(p),p.emp].filter(Boolean).map(esc).join(' · ')||'&nbsp;'}</div>
       </div>
@@ -971,7 +973,7 @@ function renderDash(){
   if(r==='supervisor'){
     const mias=enCurso.filter(p=>p.supId===myId);
     const sinParte=mias.filter(p=>!parteDeHoy(p)).length;
-    bloques.push(mias.length?`<div class="sec-title">🔨 Tus obras <span class="sec-sub">${sinParte?sinParte+' sin parte de hoy':'partes de hoy al día ✅'}</span></div>${mias.map(obraHoy).join('')}`
+    bloques.push(mias.length?`<div class="sec-title">Tus obras <span class="sec-sub">${sinParte?sinParte+' sin parte de hoy':'partes de hoy al día ✅'}</span></div>${mias.map(obraHoy).join('')}`
       :`<div class="empty"><div class="em">🔨</div><h3>Sin obras en curso</h3><p>Cuando el líder te asigne un proyecto, aparece acá.</p></div>`);
   }
   const btnNueva=`<button class="btn btn-nar hoy-nueva" onclick="showView('proyectos');abrirNuevoProy()">+ Nueva nota de pedido</button>`;
@@ -1018,7 +1020,7 @@ function renderDash(){
   if(op&&puedeCrear()) bloques.push(btnNueva.replace('btn-nar hoy-nueva','btn-sec hoy-nueva-sec'));
   if(r!=='supervisor'){
     const mios=(r==='ventas'?proyectos.filter(p=>p.creadoPorId===myId||p.vendId===myId):proyectos).slice(0,3);
-    bloques.push(`<div class="sec-title" style="margin-top:4px">⚡ ${r==='ventas'?'Tus últimos pedidos':'Últimos proyectos'}</div>
+    bloques.push(`<div class="sec-title" style="margin-top:4px">${r==='ventas'?'Tus últimos pedidos':'Últimos proyectos'}</div>
       ${mios.length?mios.map(proyCard).join('')+`<button class="btn btn-sec" onclick="showView('proyectos')">Ver todos los proyectos</button>`
         :`<div class="empty"><div class="em">📋</div><h3>Sin proyectos</h3><p>Todavía no hay proyectos cargados</p></div>`}`);
   }
@@ -1350,12 +1352,22 @@ function verDetalle(id){
     if(e==='asignacion'&&esOp()){
       const pr=p.presup||{}, comp=esCompany(p), conMat=mpListo&&esNota(p)&&!comp;
       const sinSupComp=comp&&!Object.keys(roles).some(esSupCompany);
-      acciones+=`<div class="accion"><p><b>Líder de operaciones:</b> ${comp?'producto <b>Company</b> (producción estándar): va al Supervisor Company y no hace falta validar el stock de materiales. Poné las fechas y asigná: las órdenes de trabajo de aberturas, muebles y aires salen solas con lo que dice la nota.'
-          +(sinSupComp?' <span style="color:var(--rojo)">Todavía no hay ningún Supervisor Company: el administrador lo asigna en Usuarios.</span>':''):conMat?'validá el stock de los materiales (abajo), poné las fechas y asigná: las órdenes de aberturas, muebles y aires salen solas. Con eso arranca la medición de avance y de desvíos de materiales.':'asigná un supervisor y las fechas'+(esAdmin()?' y el presupuesto de costos':'')+'. Con eso arranca la medición de avance y desvíos.'}</p>
-        <div class="fg"><label>Supervisor</label><select id="as-sup">${opcionesSupervisores(supSugerido(p),comp?'company':'comun')}</select>${supSugerido(p)&&!p.supId?`<div style="font-size:12px;color:var(--gris-m);margin-top:4px">Ya viene elegido el supervisor ${comp?'Company':'de proyectos a medida'}. Si hace falta, cambialo.</div>`:''}</div>
+      // Sugerencia UX 5 (9/12): la asignación en pasos ordenados, con tilde en cada uno; el botón dice qué falta
+      const supBox=`<div class="fg"><label>Supervisor</label><select id="as-sup" onchange="pasosAsignar('${esc(id)}')">${opcionesSupervisores(supSugerido(p),comp?'company':'comun')}</select>${supSugerido(p)&&!p.supId?`<div style="font-size:12px;color:var(--gris-m);margin-top:4px">Ya viene elegido el supervisor ${comp?'Company':'de proyectos a medida'}. Si hace falta, cambialo.</div>`:''}${sinSupComp?' <div style="font-size:12px;color:var(--rojo);margin-top:4px">Todavía no hay ningún Supervisor Company: el administrador lo asigna en Usuarios.</div>':''}</div>`;
+      acciones+=`<div class="accion asig"><p><b>Líder de operaciones:</b> seguí los pasos en orden. ${comp?'Es un producto <b>Company</b> (producción estándar): no hace falta validar el stock.':''}</p>
+        <ol class="asig-pasos" id="asig-pasos"></ol>
+        <div class="asig-h">1 · Stock de materiales${comp?'':' y 2 · Órdenes de trabajo'}</div>
+        ${(()=>{const pm=materiales.filter(m=>String(m.proyId)===String(id)&&m.est!=='comprado');
+          return pm.length?`<p style="color:var(--rojo);font-size:12px;margin-bottom:6px">Materiales de este proyecto sin comprar: ${pm.map(m=>esc(m.nom)).join(', ')}</p>`:'';})()}
+        ${comp?`<p style="font-size:12px;color:var(--verde);margin-bottom:8px">📦 Company: no hace falta validar el stock.</p><div class="asig-h">2 · Órdenes de trabajo</div><div id="as-stock-ped">${typeof bloquePedidosLider==='function'?bloquePedidosLider(p,true):''}</div>`
+          :conMat?`<div id="as-stock-ped">${stockYPedidosHTML(p)}</div>`
+          :`<label class="check" style="margin-bottom:10px"><input type="checkbox" id="as-stock" onchange="pasosAsignar('${esc(id)}')"> Verifiqué que hay stock (o compra confirmada) de los materiales críticos para arrancar</label>
+            ${typeof bloquePedidosLider==='function'?bloquePedidosLider(p,true):''}`}
+        <div class="asig-h">3 · Supervisor, posición y fechas</div>
+        ${supBox}
         ${typeof bloquePosicionAsignar==='function'?bloquePosicionAsignar(p):''}
         <div class="form-2"><div class="fg"><label>Inicio</label><input type="date" id="as-ini" value="${esc(p.inicio||hoyISO())}"></div>
-          <div class="fg"><label>Entrega</label><input type="date" id="as-ent" value="${esc(p.entrega||'')}"></div></div>
+          <div class="fg"><label>Entrega</label><input type="date" id="as-ent" value="${esc(p.entrega||'')}" onchange="pasosAsignar('${esc(id)}')"></div></div>
         ${conMat||!esAdmin()?'':`<div class="fg"><label>Presupuesto de costos (USD)</label></div>
         <div class="form-2">
           <div class="fg"><label>Materiales</label><input type="number" id="as-pmat" value="${pr.mat||''}" placeholder="0"></div>
@@ -1363,12 +1375,8 @@ function verDetalle(id){
           <div class="fg"><label>Terceros</label><input type="number" id="as-pter" value="${pr.ter||''}" placeholder="0"></div>
           <div class="fg"><label>Otros</label><input type="number" id="as-potr" value="${pr.otr||''}" placeholder="0"></div>
         </div>`}
-        ${(()=>{const pm=materiales.filter(m=>String(m.proyId)===String(id)&&m.est!=='comprado');
-          return pm.length?`<p style="color:var(--rojo);font-size:12px;margin-bottom:6px">Materiales de este proyecto sin comprar: ${pm.map(m=>esc(m.nom)).join(', ')}</p>`:'';})()}
-        ${comp?`<div id="as-stock-ped">${typeof bloquePedidosLider==='function'?bloquePedidosLider(p,true):''}</div>`
-          :conMat?`<div id="as-stock-ped">${stockYPedidosHTML(p)}</div>`
-          :`<label class="check" style="margin-bottom:10px"><input type="checkbox" id="as-stock"> Verifiqué que hay stock (o compra confirmada) de los materiales críticos para arrancar</label>
-            ${typeof bloquePedidosLider==='function'?bloquePedidosLider(p,true):''}`}
+        <div class="asig-h">4 · Asignar y comenzar</div>
+        <p style="font-size:12px;color:var(--gris-m);margin-bottom:8px">Con el botón verde de abajo el proyecto pasa a ejecución y arranca la medición de avance${conMat?' y de desvíos de materiales':''}.</p>
         <div class="flex-btns">
           ${pasoPorArq(p)?`<button class="btn btn-sec" onclick="moverEtapa('${esc(id)}','arquitectura')">↩️ Devolver a Arq.</button>`
             :`<button class="btn btn-sec" onclick="moverEtapa('${esc(id)}','ventas')">↩️ Devolver a Ventas</button>`}
@@ -1400,7 +1408,7 @@ function verDetalle(id){
         <span>Avance: <b>${av}%</b></span><span>Esperado: ${esperado}%</span></div>
       <div class="prog-bar" style="height:14px"><div class="prog-fill ${progColor(av,esperado)}" style="width:${av}%"></div></div>
     </div>`:''}
-    <div class="dsec"><h3>📋 Información</h3>
+    <div class="dsec"><h3>Información</h3>
       <div class="drow"><span class="lbl">Empresa</span><span class="val">${esc(p.emp)||'—'}</span></div>
       <div class="drow"><span class="lbl">Tipo</span><span class="val">${esc(p.tipo)}</span></div>
       ${unidadesDe(p)>1?`<div class="drow"><span class="lbl">Unidades</span><span class="val">${unidadesDe(p)} iguales</span></div>`:''}
@@ -1418,13 +1426,13 @@ function verDetalle(id){
       ${p.obs?`<div class="drow"><span class="lbl">Notas</span><span class="val">${esc(p.obs)}</span></div>`:''}
       ${typeof qrBotonHTML==='function'&&qrPuede(p)?`<div class="flex-btns" style="margin-top:8px">${qrBotonHTML(p)}</div>`:''}
     </div>
-    <div class="dsec"><h3>📐 Planos (${planos.length})</h3>
+    <div class="dsec"><h3>Planos (${planos.length})</h3>
       ${planos.length?planos.map(pl=>`<div class="drow"><a class="lbl" href="${esc(pl.url||'#')}" ${pl.archivo?`onclick="abrirPlano(event,'${esc(pl.archivo)}')"`:''} target="_blank" rel="noopener noreferrer">${pl.enlace?'🔗':'📄'} ${esc(pl.nombre)}</a>
         <span class="val">${esc(fechaCorta(pl.fecha))}${puedeBorrarPlano?` <button class="btn btn-rojo btn-sm" onclick="quitarPlano('${esc(id)}','${esc(pl.id)}')">✕</button>`:''}</span></div>`).join('')
         :'<div style="font-size:13px;color:var(--gris-m)">Todavía sin plano</div>'}
       ${p.notaArq&&e!=='arquitectura'?`<div class="drow"><span class="lbl">Nota de arquitectura</span><span class="val">${esc(p.notaArq)}</span></div>`:''}
     </div>
-    ${esAdmin()&&(e==='ejecucion'||c.presTot||c.realTot)?`<div class="dsec"><h3>💰 Costos: presupuestado vs real <span style="font-weight:400;color:var(--gris-m);font-size:11px">solo vos lo ves</span></h3>
+    ${esAdmin()&&(e==='ejecucion'||c.presTot||c.realTot)?`<div class="dsec"><h3>Costos: presupuestado vs real <span style="font-weight:400;color:var(--gris-m);font-size:11px">solo vos lo ves</span></h3>
       <table class="tcost"><tr><th>Rubro</th><th>Presup.</th><th>Real</th><th>Desvío</th></tr>
       ${Object.keys(RUBROS).map(k=>{const x=c.por[k];const d=x.pres?((x.real-x.pres)/x.pres*100):null;
         return `<tr><td>${RUBROS[k]}</td><td>${usd(x.pres)}</td><td>${usd(x.real)}</td><td class="${d===null?'':d>10?'rojo':d>5?'amar':'verde'}">${d===null?'—':pct(d)}</td></tr>`;}).join('')}
@@ -1443,12 +1451,12 @@ function verDetalle(id){
     ${seccionConsultas(p)}
     ${seccionIncidencias(p)}
     ${seccionFaltantes(p)}
-    ${conts.length?`<div class="dsec"><h3>📦 Contenedores (${conts.length})</h3>
+    ${conts.length?`<div class="dsec"><h3>Contenedores (${conts.length})</h3>
       ${conts.map(x=>`<div class="drow"><span class="lbl">${esc(x.cod)}</span><span class="val">${esc(x.tipo)}</span></div>`).join('')}</div>`:''}
-    ${mats.length?`<div class="dsec"><h3>🔧 Materiales (${mats.length})</h3>
+    ${mats.length?`<div class="dsec"><h3>Materiales (${mats.length})</h3>
       ${mats.map(m=>`<div class="mat-item"><div class="mat-dot dot-${esc((m.est||'p').charAt(0))}"></div>
         <div class="mat-info"><div class="mat-nom">${esc(m.nom)}</div><div class="mat-det">Cant: ${esc(m.cant)||'—'} · ${esc(m.est)}</div></div></div>`).join('')}</div>`:''}
-    ${e==='ejecucion'?`<div class="dsec"><h3>📝 Historial de actualizaciones</h3>
+    ${e==='ejecucion'?`<div class="dsec"><h3>Historial de actualizaciones</h3>
       ${horasHombre(p)?`<div class="drow"><span class="lbl">👷 Horas-hombre acumuladas</span><span class="val">${horasHombre(p).toLocaleString('es-AR')} h</span></div>`:''}
       ${horasExtrasHombre(p)?`<div class="drow"><span class="lbl">⏱️ De esas, horas extras</span><span class="val">${horasExtrasHombre(p).toLocaleString('es-AR')} h</span></div>`:''}
       ${upds.length?upds.slice(0,5).map(u=>`<div class="update-item">
@@ -1457,7 +1465,7 @@ function verDetalle(id){
         <div class="update-autor">Avance registrado: ${esc(u.avance)}%${u.pers!=null?` · 👷 ${esc(u.pers)} persona${u.pers==1?'':'s'}`:''}${u.hs!=null?` · ${esc(u.hs)} h`:''}${u.hsx?` · ⏱️ ${esc(u.hsx)} h extras`:''}</div>
         ${(u.fotos||[]).length?`<div class="upd-fotos-ver">${u.fotos.map((ruta,i)=>`<a href="#" onclick="abrirPlano(event,'${esc(ruta)}')">📷 Foto ${i+1}</a>`).join('')}</div>`:''}</div>`).join('')
         :'<div style="font-size:13px;color:var(--gris-m)">Sin actualizaciones aún</div>'}</div>`:''}
-    ${(p.flujo||[]).length?`<div class="dsec"><h3>🔁 Recorrido</h3>
+    ${(p.flujo||[]).length?`<div class="dsec"><h3>Recorrido</h3>
       ${p.flujo.map(f=>`<div class="drow"><span class="lbl">${esc(fechaCorta(f.fecha))} · ${esc(f.autor)}</span><span class="val">${ETAPA[f.a]?.label||esc(f.a)}</span></div>`).join('')}</div>`:''}
   `;
   if(e==='ejecucion'&&esSupDe(p)&&r!=='lectura'){
@@ -1473,6 +1481,7 @@ function verDetalle(id){
   if(puedeEditar(p)) pie.menu.push({t:'✏️ Editar datos del proyecto',f:`closeOverlay('m-det');editarProy('${esc(id)}')`});
   if(puedeEditar(p)&&(esOp()||e==='ventas')) pie.menu.push({t:'🗑️ Eliminar proyecto',f:`eliminarProy('${esc(id)}')`,c:'rojo'});
   pintarPie(pie);
+  if(e==='asignacion'&&esOp()) pasosAsignar(id);
   plegarSecciones(document.getElementById('det-content'),p);
   const ya=document.getElementById('m-det').classList.contains('active');
   openOverlay('m-det');
@@ -1510,6 +1519,28 @@ async function moverEtapa(id,a){
   closeOverlay('m-det'); refrescar();
   toast({arquitectura:'📐 Enviado a Arquitectura',asignacion:'🧭 Enviado al Líder de Operaciones',ventas:'↩️ Devuelto a Ventas'}[a]||'✅ Listo');
 }
+// Pasos de la asignación (sugerencia UX 5): tilde en cada paso hecho y el botón de abajo dice cuántos faltan
+function pasosAsignar(id){
+  const ol=document.getElementById('asig-pasos'), p=todos[id]; if(!ol||!p) return;
+  const comp=esCompany(p), conMat=mpListo&&esNota(p)&&!comp;
+  const ps=conMat?problemaStock(p):null, chk=document.getElementById('as-stock');
+  const stockOk=comp||(conMat?!ps:!!(chk&&chk.checked));
+  const nec=typeof pedidosNecesarios==='function'?pedidosNecesarios(p):[];
+  const fp=nec.filter(k=>!pedidoVigente(p,k));
+  const sup=(document.getElementById('as-sup')||{}).value, ent=(document.getElementById('as-ent')||{}).value;
+  const lleva=typeof llevaPosicion==='function'&&llevaPosicion(p), pos=(document.getElementById('as-pos')||{}).value;
+  const falta3=[!sup&&'supervisor',lleva&&!pos&&'posición',!ent&&'entrega'].filter(Boolean);
+  const pasos=[
+    {ok:stockOk,t:'Stock de materiales',d:comp?'no hace falta (Company)':stockOk?'validado':conMat?ps:'marcá el tilde de abajo'},
+    {ok:stockOk,t:'Órdenes de trabajo',d:!nec.length?'la nota no lleva':fp.length?'salen solas al asignar: '+fp.map(k=>NOMBRE_NEC[k].split(' (')[0].toLowerCase()).join(', '):'ya generadas'},
+    {ok:!falta3.length,t:'Supervisor, posición y fechas',d:falta3.length?'falta: '+falta3.join(', '):'listo'},
+  ];
+  ol.innerHTML=pasos.map(x=>`<li class="${x.ok?'ok':''}"><b>${x.t}</b> · ${esc(x.d)}</li>`).join('')+'<li><b>Asignar y comenzar</b> · botón de abajo</li>';
+  const n=pasos.filter(x=>!x.ok).length+(stockOk?0:-1); // stock y órdenes se destraban juntos
+  const b=document.querySelector('#det-pie button'); if(!b) return;
+  b.textContent=n>0?'Falta'+(n>1?'n '+n+' pasos':' 1 paso')+' para asignar':'✅ Asignar y comenzar';
+  b.classList.toggle('btn-verde',n<=0); b.classList.toggle('btn-sec',n>0);
+}
 // Aviso de stock y pedidos del líder. Se vuelve a pintar cada vez que cambia el stock de un material,
 // para que el botón "Pedir" se habilite sin cerrar el proyecto.
 function stockYPedidosHTML(p){
@@ -1520,6 +1551,7 @@ function stockYPedidosHTML(p){
 function repintarStockYPedidos(pid){
   const el=document.getElementById('as-stock-ped'), p=todos[pid];
   if(el&&p&&etapaDe(p)==='asignacion') el.innerHTML=esCompany(p)?bloquePedidosLider(p,true):stockYPedidosHTML(p);
+  pasosAsignar(pid);
 }
 async function asignar(id){
   const p=limpiar(todos[id]); if(!p) return;
@@ -1641,10 +1673,15 @@ async function guardarUpdate(){
   if(!texto){toast('⚠️ Ingresá un comentario');return;}
   const p=limpiar(todos[id]); if(!p) return;
   p.avance=av; p.estado=est;
+  // sin señal: el parte queda en el celular y se manda solo cuando vuelve (movil.js, UX 16)
+  const entrada={id:nuevoId(),ts:Date.now(),avance:av,texto,est,pers,hs,hsx,fecha:hoyISO(),autor:currentUser?.nombre||'Sistema',autorId:myId};
+  const cola=typeof encolarParte==='function';
+  if(cola&&!navigator.onLine){await encolarParte(id,entrada);return;}
   let fotos=[];
-  try{fotos=await subirFotosUpd(id);}catch(e){toast(msgError(e));return;}
-  p.historial=(p.historial||[]); p.historial.push({id:nuevoId(),ts:Date.now(),avance:av,texto,est,pers,hs,hsx,fotos,fecha:hoyISO(),autor:currentUser?.nombre||'Sistema',autorId:myId});
+  try{fotos=await subirFotosUpd(id);}catch(e){if(cola&&esSinSenal(e)){await encolarParte(id,entrada);return;}toast(msgError(e));return;}
+  p.historial=(p.historial||[]); p.historial.push({...entrada,fotos});
   try{await guardarProyectoOError(p);}catch(e){
+    if(cola&&esSinSenal(e)){await encolarParte(id,entrada,fotos);return;}
     if(fotos.length&&/fotos/i.test(e.message||'')) toast('⚠️ Para guardar fotos hay que correr la migración 0016 en Supabase');
     else if(hsx&&/horas_extras/i.test(e.message||'')) toast('⚠️ Para guardar horas extras hay que correr la migración 0036 en Supabase');
     return;}
@@ -1682,7 +1719,7 @@ function seccionFicha(p){
   const f=p.ficha;
   if(esNota(p)){
     const falta=NotaPedido.faltantes(f), pend=NotaPedido.pendientes(f), id=esc(p.id);
-    return `<div class="dsec"><h3>📋 Nota de pedido</h3>
+    return `<div class="dsec"><h3>Nota de pedido</h3>
       ${falta.length?`<div style="font-size:12px;color:var(--rojo);margin-bottom:6px">Falta: ${esc(falta.slice(0,3).join(' · '))}${falta.length>3?` y ${falta.length-3} más`:''}</div>`:''}
       ${pend.length?`<div class="nota-pend">⚠️ A confirmar con el cliente: ${esc(pend.join(', '))}. No pasa a ejecución hasta completarlo.</div>`:''}
       <div class="nota-vars nota-res">${NotaPedido.resumen(f)}</div>
@@ -1697,10 +1734,10 @@ function seccionFicha(p){
       ${p.verifArq?`<div style="font-size:12px;color:var(--verde);margin-top:6px">✅ Plano verificado por ${esc(p.verifArq.autor)} (${esc(fechaCorta(p.verifArq.fecha))})</div>`:''}
     </div>`;
   }
-  if(!f) return `<div class="dsec"><h3>📏 Ficha técnica</h3><div style="font-size:13px;color:var(--rojo)">Sin ficha técnica cargada</div></div>`;
+  if(!f) return `<div class="dsec"><h3>Ficha técnica</h3><div style="font-size:13px;color:var(--rojo)">Sin ficha técnica cargada</div></div>`;
   const falta=fichaFaltantes(p);
   const fila=(l,v)=>v?`<div class="drow"><span class="lbl">${l}</span><span class="val">${esc(v)}</span></div>`:'';
-  return `<div class="dsec"><h3>📏 Ficha técnica</h3>
+  return `<div class="dsec"><h3>Ficha técnica</h3>
     ${falta.length?`<div style="font-size:12px;color:var(--rojo);margin-bottom:6px">Falta: ${falta.join(', ')}</div>`:''}
     ${fila('Medidas (L × A × H)',(f.largo||'?')+' × '+(f.ancho||'?')+' × '+(f.alto||'?')+' m')}
     ${fila('Puertas',(f.puertas||'?')+' · '+(f.puerta||'?'))}
@@ -1743,7 +1780,7 @@ function misConsultasEsperando(){
 function seccionConsultas(p){
   const cs=(p.consultas||[]).slice().sort((a,b)=>b.ts-a.ts);
   const id=esc(p.id);
-  return `<div class="dsec"><h3>💬 Consultas (${cs.length})</h3>
+  return `<div class="dsec"><h3>Consultas (${cs.length})</h3>
     ${cs.map(c=>{const h=horasDesde(c.ts,c.respTs);const abierta=!c.respuesta;
       return `<div class="consulta ${abierta?(h>24?'tarde':'abierta'):''}">
         <div class="cq">${c.incidencia?'⚠️ ':'❓ '}${esc(c.texto)}</div>
@@ -1837,7 +1874,7 @@ function faltantesAbiertos(){
 }
 function seccionFaltantes(p){
   const fs=p.faltantes||[]; if(!fs.length) return '';
-  return `<div class="dsec"><h3>📦 Faltantes de material (${fs.filter(f=>!f.resuelto).length} abiertos)</h3>
+  return `<div class="dsec"><h3>Faltantes de material (${fs.filter(f=>!f.resuelto).length} abiertos)</h3>
     ${fs.slice().reverse().map(f=>`<div class="drow"><span class="lbl">${f.resuelto?'✅':f.frena?'🛑':'⏳'} ${esc(f.mat)}${f.cant?' · '+esc(f.cant):''} · para ${esc(fechaCorta(f.para))}</span>
       <span class="val">${f.resuelto?'resuelto en '+fmtHoras(horasDesde(f.ts,f.resTs)):'hace '+fmtHoras(horasDesde(f.ts))}
       ${!f.resuelto&&esOp()?` <button class="btn btn-verde btn-sm" onclick="resolverFaltante('${esc(p.id)}','${esc(f.id)}')">Resuelto</button>`:''}</span></div>`).join('')}
@@ -1880,12 +1917,12 @@ function renderKanban(){
   ];
   document.getElementById('kanban-board').innerHTML=cols.map(col=>{
     const items=proyectos.filter(col.f);
-    return `<div class="kanban-col">
+    return `<div class="kanban-col${items.length?'':' vacia'}">
       <h3 style="color:${col.color}">${col.label} <span style="color:var(--gris-m);font-weight:400">(${items.length})</span></h3>
       ${items.length?items.map(p=>{const av=p.avance||0,desv=esDesviado(p);
         return `<div class="kanban-item" style="${desv?'border-left:3px solid var(--rojo)':''}" onclick="verDetalle('${esc(p.id)}')">
-          <div class="ki-nom">${esc((p.nombre||'').slice(0,28))}</div>
-          <div class="ki-cli">👤 ${esc((p.cli||'').slice(0,20))}</div>
+          <div class="ki-nom">${esc(titProy(p))}</div>
+          ${prodProy(p)?`<div class="ki-cli">${esc(prodProy(p))}</div>`:''}
           ${etapaDe(p)==='ejecucion'?`<div class="ki-av">
             <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:3px">
               <span>${esc(supNombre(p))||'Sin supervisor'}</span><span>${av}%</span></div>
@@ -2080,7 +2117,7 @@ function renderReportes(){
   </div>`;
   document.getElementById('reporte-content').innerHTML=`
     ${ind}
-    ${ind?'<div class="sec-title" style="font-size:16px;margin-top:6px">📋 Más detalle</div>':''}
+    ${ind?'<div class="sec-title" style="font-size:16px;margin-top:6px">Más detalle</div>':''}
     ${cardCom}
     <div class="stats-4">
       <div class="stat-box nar"><div class="stat-num">${total}</div><div class="stat-lbl">Total proyectos</div></div>

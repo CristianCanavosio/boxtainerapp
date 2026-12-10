@@ -260,7 +260,7 @@ function errores(){
 }
 function pendientes(){const p=[];if(d.pExtP)p.push('Pintura exterior');if(d.puertaP)p.push('Puertas exteriores');return p}
 
-function render(){
+function render(){agProgramar();
   libreSiVacio();syncAuto();
   $('#np-prog').innerHTML=PASOS.map((_,i)=>`<span class="${i<=paso?'on':''}"></span>`).join('');
   $('#np-h-sub').textContent=`Paso ${paso+1} de 7 · ${PASOS[paso]}`;
@@ -1119,6 +1119,8 @@ R0.addEventListener('pointerdown',e=>{const t=e.target.closest('[data-croq="ab"]
   document.addEventListener('pointermove',mover,{passive:false});document.addEventListener('pointerup',fin);document.addEventListener('pointercancel',fin)});
 // el click que sigue a un arrastre no cuenta como toque
 R0.addEventListener('click',e=>{if(arrastre&&arrastre.fin){arrastre=null;e.stopImmediatePropagation();e.preventDefault()}},true);
+R0.addEventListener('input',()=>agProgramar(),true);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')agGuardar()});
 R0.addEventListener('input',e=>{const t=e.target;
   if(t.dataset.i==='unidades'){d.unidades=t.value===''?'':Number(t.value);return}
   if(t.dataset.i){d[t.dataset.i]=t.value;if(t.dataset.i==='loc'){const a=$('#np-maps-a');if(a)a.href=mapsUrl()}}
@@ -1185,8 +1187,31 @@ function montar(){
   document.body.appendChild(R0);conectar(R0);return R0;
 }
 let inicial='';
-async function salir(){if(JSON.stringify(d)!==inicial&&typeof window.confirmar==='function'&&!(await window.confirmar('¿Salir sin guardar la nota de pedido?')))return;cerrar()}
-function cerrar(guardado){const R0=document.getElementById('nota');if(R0)R0.classList.remove('on');document.body.style.overflow='';if(!guardado&&opts.onCerrar)opts.onCerrar()}
+async function salir(){if(JSON.stringify(d)!==inicial&&typeof window.confirmar==='function'&&!(await window.confirmar('¿Salir sin guardar la nota de pedido?')))return;agActivo=false;agBorrar();cerrar()}
+// ── Autoguardado en el teléfono (UX 10/12) ──
+// Si el vendedor sale sin querer (una llamada, el navegador se cierra), la nota queda guardada en este equipo
+// y al volver a abrirla se ofrece seguir donde quedó. Los croquis adjuntos no se guardan (son archivos).
+const AG_DIAS=7;
+const agKey=()=>'bt-nota:'+(typeof myId!=='undefined'&&myId?myId:'')+':'+(opts.proyectoId||(opts.oportunidad?'op-'+opts.oportunidad:'nueva'));
+let agTimer=null, agActivo=false;
+function agGuardar(){if(!agActivo||raiz()?.querySelector('#np-recup'))return;try{const j=JSON.stringify(d);if(j===inicial)return;
+  localStorage.setItem(agKey(),JSON.stringify({d:JSON.parse(j),paso,valVenta,ts:Date.now(),cli:d.cli||''}))}catch(e){}}
+function agProgramar(){clearTimeout(agTimer);agTimer=setTimeout(agGuardar,600)}
+function agBorrar(){try{localStorage.removeItem(agKey())}catch(e){}}
+function agLeer(){try{const g=JSON.parse(localStorage.getItem(agKey())||'null');if(!g||!g.d||Date.now()-g.ts>AG_DIAS*864e5)return null;
+  return JSON.stringify(g.d)===inicial?null:g}catch(e){return null}}
+function agOfrecer(){
+  const g=agLeer(),R0=raiz();let b=R0.querySelector('#np-recup');if(b)b.remove();if(!g)return;
+  const min=Math.round((Date.now()-g.ts)/6e4),hace=min<60?`hace ${Math.max(1,min)} min`:min<1440?`hace ${Math.round(min/60)} h`:`hace ${Math.round(min/1440)} d`;
+  b=document.createElement('div');b.id='np-recup';
+  b.innerHTML=`<span>📝 Tenés una nota sin terminar${g.cli?' de <b>'+esc(g.cli)+'</b>':''} (${hace}).</span><span class="np-recup-b"><button type="button" class="np-rb on">Seguir</button><button type="button" class="np-rb">Descartar</button></span>`;
+  const [seguir,desc]=b.querySelectorAll('button');
+  seguir.onclick=()=>{d=normProd(Object.assign(nuevo(),g.d));paso=Math.min(6,Math.max(0,Number(g.paso)||0));if(g.valVenta!=null)valVenta=String(g.valVenta);
+    if(window.notaPrecio){try{window.notaPrecio.abrir(opts,d)}catch(e){console.error(e)}}b.remove();render();arriba();toast('✅ Seguís donde habías quedado')};
+  desc.onclick=()=>{agBorrar();b.remove()};
+  R0.querySelector('header').after(b);
+}
+function cerrar(guardado){clearTimeout(agTimer);if(guardado)agBorrar();else agGuardar();agActivo=false;const R0=document.getElementById('nota');if(R0)R0.classList.remove('on');document.body.style.overflow='';if(!guardado&&opts.onCerrar)opts.onCerrar()}
 function abrir(o){
   opts=o||{};archivos=Array.isArray(opts.archivos)?opts.archivos.slice(0,MAX_CROQUIS):[];intento=false;  // archivos: croquis que ya vienen (copia de un pedido anterior)
   valVenta=opts.valor==null?'':String(opts.valor);paso=Math.min(6,Math.max(0,Number(opts.paso)||0));herr={};
@@ -1199,6 +1224,7 @@ function abrir(o){
   if(window.notaPrecio){try{window.notaPrecio.abrir(opts,d)}catch(e){console.error(e)}}
   const R0=montar();$('#np-tit').textContent=opts.titulo||'Nueva nota de pedido';$('#np-borr').style.display=opts.borrador===false?'none':'';
   inicial=JSON.stringify(d);R0.classList.add('on');document.body.style.overflow='hidden';render();arriba();
+  agActivo=true;agOfrecer();
 }
 // Funciones para mostrar una nota guardada fuera del asistente
 function conD(f,fn){const pd=d,pp=paso;d=normProd(Object.assign(nuevo(),limpio(f||{})));try{return fn()}finally{d=pd;paso=pp}}

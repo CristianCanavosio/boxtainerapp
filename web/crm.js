@@ -448,7 +448,7 @@ function crmPintarDet(){
   const paso=CRM_ORD[o.etapa];
   const stepper=`<div class="crm-steps">${CRM_ET.slice(0,5).map((x,i)=>`<div class="crm-step${paso!=null&&i<paso?' hecho':''}${x.k===o.etapa?' actual':''}"><i>${x.i}</i><span>${x.t}</span></div>`).join('')}</div>`;
   // calificación e importe
-  const calif=`<div class="dsec crm-sec"><h3>✅ Calificación e importe</h3>
+  const calif=`<div class="dsec crm-sec"><h3>Calificación e importe</h3>
     <div class="fg"><label>¿Quién decide la compra?</label><input type="text" value="${esc(o.decide||'')}" placeholder="Nombre y cargo" onchange="crmSet('decide',this.value.trim()||null,1)"></div>
     <div class="fg"><label>¿Para cuándo lo necesita?</label>${ch('necesita',CRM_NECESITA.map(x=>[x,x]),o.necesita)}</div>
     <div class="fg"><label>¿Tiene presupuesto?</label>${yn('tiene_presupuesto',o.tiene_presupuesto)}</div>
@@ -495,7 +495,7 @@ function crmPintarDet(){
   // tareas de seguimiento
   const pend=crmPendientes(o.id), hechas=crm.tareas.filter(t=>t.oportunidad_id===o.id&&t.hecha_en).sort((a,b)=>String(b.hecha_en).localeCompare(String(a.hecha_en))).slice(0,3);
   const nt=crm.tarea||{tipo:o.telefono?'whatsapp':'llamar',dias:1,texto:''};
-  const tareas=`<div class="dsec crm-sec" id="crm-tareas"><h3>📅 Seguimiento</h3>
+  const tareas=`<div class="dsec crm-sec" id="crm-tareas"><h3>Seguimiento</h3>
     ${pend.map(t=>`<div class="crm-t"><div><b>${CRM_TAREA[t.tipo]||t.tipo}</b> · <span style="color:${t.vence<hoyISO()?'var(--rojo)':'inherit'}">${crmCuandoTxt(t.vence)} (${crmFecha(t.vence)})</span>${t.texto?'<div class="crm-n">'+esc(t.texto)+'</div>':''}</div>
       <button class="btn btn-verde btn-sm" onclick="crmTareaHecha('${esc(t.id)}')">✓ Hecha</button></div>`).join('')||(ab?'<p class="crm-ayuda" style="color:var(--amarillo)">⚠️ No hay nada agendado.</p>':'')}
     ${ab?`<div class="crm-nt"><div class="crm-ops">${Object.entries(CRM_TAREA).map(([k,t])=>`<button type="button" class="chip${nt.tipo===k?' active':''}" onclick="crmTareaSet('tipo','${k}')">${t}</button>`).join('')}</div>
@@ -506,7 +506,7 @@ function crmPintarDet(){
     ${hechas.length?`<div class="crm-n" style="margin-top:8px">Últimas hechas: ${hechas.map(t=>`${CRM_TAREA[t.tipo]?.split(' ')[0]||''} ${crmFecha(String(t.hecha_en).slice(0,10))}`).join(' · ')}</div>`:''}</div>`;
   // datos del contacto
   const vendSel=lider?`<div class="fg"><label>Vendedor</label><select onchange="crmSet('vendedor_id',this.value)">${crmVendedores().map(id=>`<option value="${esc(id)}" ${o.vendedor_id===id?'selected':''}>${esc(nombreDe(id))}</option>`).join('')}</select></div>`:'';
-  const datos=`<div class="dsec crm-sec"><h3>👤 Datos del contacto</h3>
+  const datos=`<div class="dsec crm-sec"><h3>Datos del contacto</h3>
     <div class="fg"><label>Cliente</label><input type="text" value="${esc(o.cliente)}" onchange="this.value.trim()&&crmSet('cliente',this.value.trim(),1)"></div>
     <div class="crm-2"><div class="fg"><label>Teléfono</label><input type="tel" inputmode="tel" value="${esc(o.telefono||'')}" onchange="crmSet('telefono',this.value.trim()||null,1)"></div>
       <div class="fg"><label>Mail</label><input type="email" value="${esc(o.mail||'')}" onchange="crmSet('mail',this.value.trim()||null,1)"></div></div>
@@ -517,13 +517,13 @@ function crmPintarDet(){
     ${vendSel}
     <div class="fg"><label>Notas</label><textarea rows="3" onchange="crmSet('notas',this.value.trim()||null,1)">${esc(o.notas||'')}</textarea></div>
     ${(lider||(o.vendedor_id===myId&&!o.proyecto_id&&o.etapa!=='ganado'))?`<button class="btn btn-sec btn-sm" style="color:var(--rojo)" onclick="crmBorrar('${esc(o.id)}')">🗑️ Borrar (cargado por error)</button>`:''}</div>`;
-  const hist=`<div class="dsec crm-sec"><h3>🕓 Recorrido</h3>${(o.historial||[]).slice().reverse().map(x=>`<div class="crm-n">${crmEt(x.etapa).i} ${crmEt(x.etapa).t} · ${crmFecha(String(x.en).slice(0,10))}${x.por&&x.por!==o.vendedor_id?' · '+esc(nombreDe(x.por)):''}</div>`).join('')}</div>`;
+  const hist=`<div class="dsec crm-sec"><h3>Recorrido</h3>${(o.historial||[]).slice().reverse().map(x=>`<div class="crm-n">${crmEt(x.etapa).i} ${crmEt(x.etapa).t} · ${crmFecha(String(x.en).slice(0,10))}${x.por&&x.por!==o.vendedor_id?' · '+esc(nombreDe(x.por)):''}</div>`).join('')}</div>`;
   m.querySelector('.crm-body').innerHTML=`<div class="crm-det-top"><div style="min-width:0"><div class="modal-title" style="margin-bottom:2px">${esc(o.cliente)}</div>
       <div class="crm-sub"><span class="badge ${e.c}">${e.i} ${e.t}</span> N° ${esc(o.numero??'')}${lider?' · 👤 '+esc(nombreDe(o.vendedor_id)):''}${crmImporte(o)?' · <b>'+usd(crmImporte(o))+'</b>':''}</div></div>
       <button class="btn btn-sec btn-sm" onclick="crmCerrar()" aria-label="Cerrar">✕</button></div>
     <div class="crm-contacto">${crmBotonesContacto(o)}</div>
     ${stepper}${accion}
-    ${lider&&o.etapa==='ganado'?`<div class="dsec crm-sec"><h3>💰 Comisión y cobro</h3>${crmLiderHTML(o)}</div>`:''}
+    ${lider&&o.etapa==='ganado'?`<div class="dsec crm-sec"><h3>Comisión y cobro</h3>${crmLiderHTML(o)}</div>`:''}
     ${o.etapa==='precalificado'?calif+tareas:tareas+calif}${datos}${hist}`;
 }
 async function crmSet(campo,v,callado){

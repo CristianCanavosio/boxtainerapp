@@ -273,11 +273,11 @@ function renderAprobar(){
   if(!apr.listo){el.innerHTML='<div class="card">⚠️ Falta correr la migración 0033 (aprobación del administrador).</div>';return;}
   const cs=aprCotsPend(), os=aprOCsPend(), bs=typeof bonPend==='function'?bonPend():[];
   let h=aprInterruptorHTML()+aprBannerAvisos();
-  if(bs.length) h+=`<div class="sec-title" style="font-size:15px">🎁 Bonificaciones y precios más bajos (${bs.length})</div>${bs.map(bonCardHTML).join('')}`;
+  if(bs.length) h+=`<div class="sec-title" style="font-size:15px">Bonificaciones y precios más bajos (${bs.length})</div>${bs.map(bonCardHTML).join('')}`;
   if(!apr.activa&&!bs.length) h+=`<div class="card hoy-ok">✅ No hay bonificaciones esperando tu aprobación.</div>`;
   if(apr.activa){
-    if(os.length) h+=`<div class="sec-title" style="font-size:15px">📦 Órdenes de compra (${os.length})</div>${os.map(p=>aprOCCardHTML(p)).join('')}`;
-    if(cs.length) h+=`<div class="sec-title" style="font-size:15px">📝 Presupuestos (${cs.length})</div>${cs.map(c=>aprCotCardHTML(c)).join('')}`;
+    if(os.length) h+=`<div class="sec-title" style="font-size:15px">Órdenes de compra (${os.length})</div>${os.map(p=>aprOCCardHTML(p)).join('')}`;
+    if(cs.length) h+=`<div class="sec-title" style="font-size:15px">Presupuestos (${cs.length})</div>${cs.map(c=>aprCotCardHTML(c)).join('')}`;
     if(!os.length&&!cs.length&&!bs.length) h+=`<div class="card hoy-ok">✅ No hay nada esperando tu aprobación.</div>`;
   }
   el.innerHTML=h;

@@ -10,10 +10,11 @@ module.exports={
     });
     await g.decir('Podés arrancar desde un modelo: Oficina ya trae los espacios, el piso y las aberturas.',
       ()=>g.tocar('#nota .modelo[data-modelo="oficina"]'));
-    await g.decir('La empresa ya viene con la tuya. Elegí el tipo de solicitud y cargá el cliente.',async()=>{
+    await g.decir('La empresa ya viene con la tuya. Elegí el tipo de solicitud y cargá el cliente con su correo: ahí le llega el PDF.',async()=>{
       await g.op('sol','Orden de compra confirmada');
       await g.escribir('#nota input[data-i="cli"]','Estancia Demo');
       await g.escribir('#nota input[data-i="tel"]','351 555-0000');
+      await g.escribir('#nota input[data-i="mail"]','compras@estancia.demo');
     });
     await g.decir('Escribí la dirección, revisala en el mapa y tildá que la verificaste.',async()=>{
       await g.escribir('#nota input[data-i="loc"]','Ruta 5 km 10, Alta Gracia');
@@ -52,14 +53,15 @@ module.exports={
       await g.siguiente();
     });
     await g.decir('Revisá el resumen con el cliente. Podés mandarle el PDF por WhatsApp.',()=>g.mostrar('#np-b-pdf'));
-    await g.decir('Tildá que lo confirmó e indicá si necesita plano. Sin plano, va directo al líder de operaciones.',async()=>{
+    await g.decir('Poné el valor de venta, tildá que el cliente lo confirmó e indicá si necesita plano. Sin plano, va directo al líder de operaciones.',async()=>{
+      if(await g.page.locator('#np-val').count()) await g.escribir('#np-val','18500');
       await g.tocar('#np-confirmado');
       await g.mostrar('#nota .op[data-k="arq"][data-v="Sí"]');
       await g.tocar('#np-b-sig',{espera:1500});
     });
     await g.decir('Las consultas de otras áreas te aparecen en Hoy, con semáforo: respondé antes de las cuatro horas.',async()=>{
       await g.pestana('dashboard');
-      await g.tocar('#dash-content .fila-click',{espera:900});
+      await g.tocar('#dash-content .fila-click:has-text("reja")',{espera:900});
       await g.escribir('#det-content textarea[id^="resp-"]','Va con reja.');
       await g.tocar('#det-content button[onclick^="responderConsulta"]',{espera:900});
     });

@@ -37,14 +37,14 @@ Escribí una nota para operaciones si hace falta (medidas, materiales, observaci
 Tildá que verificaste que el plano coincide con la ficha técnica y tocá "Enviar al líder", abajo.
 Si a la nota le falta información, mandá una consulta a ventas o devolvé el proyecto con "Devolver a Ventas".`},
   {clave:'lider',orden:30,roles:['lider'],titulo:'Líder de operaciones: stock, asignación y seguimiento',
-    descripcion:'Validar materiales, pedir aberturas y aires, asignar supervisor y fechas y seguir los desvíos.',
+    descripcion:'Validar materiales, asignar supervisor y fechas en cuatro pasos y seguir los desvíos.',
     pasos:`En Hoy ves los proyectos que esperan asignación, los faltantes de material y las consultas para vos.
-Abrí el proyecto y revisá la nota de pedido. Si hay que corregirla, el cambio queda en el historial y ventas tiene que reconfirmarlo con el cliente.
-En "Materiales del proyecto" marcá solo lo que está Pedido o en Falta, y después tocá "Hay stock de los … sin validar" para el resto. Sin el stock validado no se puede asignar.
-Elegí el supervisor, la fecha de inicio y la de entrega, y tocá "Asignar y comenzar", abajo.
-Con el stock validado, en "Pedidos" pedí las aberturas a la fábrica (carpintería de aluminio), lo de madera y la colocación de los aires a los técnicos: la lista sale de la nota y la podés corregir.
-En Avisos y Kanban seguí los proyectos atrasados o desviados. Cuando un supervisor avisa que falta material, resolvelo y marcalo "Resuelto".
-En Materiales cargás la receta de cada tipología: los materiales que se suman solos a cada proyecto de ese tipo.`},
+Abrí el proyecto: arriba están los cuatro pasos para asignar, con un tilde en cada uno hecho. Si hay que corregir la nota, el cambio queda en el historial y ventas tiene que reconfirmarlo con el cliente.
+Paso 1: en "Materiales del proyecto" marcá solo lo que está Pedido o en Falta, y después tocá "Hay stock de los … sin validar" para el resto. Sin el stock validado no se puede asignar.
+Paso 2: las órdenes de aberturas, muebles y aires salen solas al asignar, con lo que dice la nota. Si querés revisarlas antes, tocá "Revisar antes".
+Paso 3: el supervisor ya viene elegido. Poné la fecha de entrega y, si es a medida, la posición en planta.
+Paso 4: tocá "Asignar y comenzar", abajo. Mientras falte algo, el botón dice cuántos pasos faltan.
+En Avisos y en Kanban seguí los proyectos atrasados o desviados. Cuando un supervisor avisa que falta material, resolvelo y marcalo "Resuelto".`},
   {clave:'supervisor',orden:40,roles:['supervisor'],titulo:'Supervisor: parte diario y materiales',
     descripcion:'Cargar el avance del día, los materiales usados, faltantes y errores de la obra.',
     pasos:`En Hoy ves tus obras. Todos los días tocá "Cargar parte de hoy": avance (con los botones +5 y +10), personas y horas (vienen las del día anterior), horas extras si hubo, un comentario y, si querés, fotos del avance.
@@ -119,7 +119,7 @@ function renderRecursos(){
   const mios=todos_.filter(recEsMio).sort((a,b)=>(a.roles.length?0:1)-(b.roles.length?0:1));
   const lista=recs.filtro==='todos'?todos_:mios;
   el.innerHTML=`
-    <div class="sec-title">🎬 Recursos</div>
+    <div class="sec-title">Recursos</div>
     <div class="card" style="font-size:13px;color:var(--gris);line-height:1.5">Videos cortos y guías paso a paso de lo que hace cada rol en el proceso.
       ${admin?'<br>Como administrador podés reemplazar cualquier video o texto con <b>✏️ Editar</b>, sin tocar el código.':''}</div>
     ${admin&&!recs.listo?`<div class="rec-aviso">Para poder cambiar los videos desde acá hay que correr la migración <b>0015_recursos.sql</b> en Supabase. Mientras tanto se ven los que trae la app.</div>`:''}

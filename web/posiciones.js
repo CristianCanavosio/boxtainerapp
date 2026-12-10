@@ -69,6 +69,7 @@ function elegirPosicion(cod){
   const pid=posModalPid||detalleId;
   const box=document.getElementById(posModalPid?'mp-pos-mapa':'as-pos-mapa');
   if(box) box.innerHTML=mapaPosicionesHTML({elegir:true,pid,sel:cod});
+  if(!posModalPid&&typeof pasosAsignar==='function') pasosAsignar(pid);
 }
 // Devuelve la posición elegida o null (y avisa) si falta o está ocupada
 function posicionElegida(p){
@@ -108,7 +109,7 @@ function bloquePlantaHoy(){
   if(!posListo) return '';
   const oc=POSICIONES.length-libresCount(null);
   const sinPos=Object.values(todos).filter(p=>etapaDe(p)==='ejecucion'&&p.estado==='en-curso'&&!esCompany(p)&&!p.pos).length;
-  return `<div class="sec-title">🏁 Posiciones en planta <span class="sec-sub">${oc} ocupada${oc===1?'':'s'} · ${POSICIONES.length-oc} libre${POSICIONES.length-oc===1?'':'s'}</span></div>
+  return `<div class="sec-title">Posiciones en planta <span class="sec-sub">${oc} ocupada${oc===1?'':'s'} · ${POSICIONES.length-oc} libre${POSICIONES.length-oc===1?'':'s'}</span></div>
     ${mapaPosicionesHTML()}
     ${sinPos?`<p style="font-size:12px;color:var(--gris-m);margin:-4px 0 12px">${sinPos} proyecto${sinPos>1?'s':''} a medida en curso sin posición (retomados después de una pausa o asignados antes de esta función). Ubicalos desde el proyecto → ⋯ Más → 📍 Posición en planta.</p>`:''}`;
 }
