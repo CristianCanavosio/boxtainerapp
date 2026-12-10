@@ -81,7 +81,7 @@ function pintarPie(pie){
   if(pie.segunda) h+=`<button class="btn btn-sec det-seg" onclick="${pie.segunda.f}">${pie.segunda.t}</button>`;
   if(!pie.principal) h+=`<button class="btn btn-sec" onclick="closeOverlay('m-det')">Cerrar</button>`;
   if(pie.menu.length){
-    h+=`<button class="btn btn-sec det-mas" onclick="document.getElementById('det-menu').classList.toggle('on')" aria-label="Más acciones">⋯</button>
+    h+=`<button class="btn btn-sec det-mas" onclick="document.getElementById('det-menu').classList.toggle('on')" aria-label="Más acciones">⋯ Más</button>
       <div class="det-menu" id="det-menu">${pie.menu.map(x=>`<button class="${x.c==='rojo'?'rojo':''}" onclick="document.getElementById('det-menu').classList.remove('on');${x.f}">${x.t}</button>`).join('')}
         <button onclick="document.getElementById('det-menu').classList.remove('on');closeOverlay('m-det')">Cerrar el proyecto</button></div>`;
   }

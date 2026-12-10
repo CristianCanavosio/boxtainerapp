@@ -182,7 +182,7 @@ function tarjetaPedido(x,{conProyecto}={}){
 function seccionPedidosCarp(p){
   if(!(esOp()||rol()==='lectura'||(rol()==='supervisor'&&p.supId===myId))) return '';
   const e=etapaDe(p); if(!(e==='asignacion'||e==='ejecucion')) return '';
-  if(!pcListo) return esOp()?`<div class="dsec"><h3>🛠️ Órdenes de trabajo</h3><div style="font-size:13px">Para activarlo hay que correr la migración <b>0009_pedidos_a_carpinterias.sql</b> en Supabase.</div></div>`:'';
+  if(!pcListo) return esOp()?`<div class="dsec"><h3>🛠️ Órdenes de trabajo</h3><div style="font-size:13px">${sinActivar('Para activarlo hay que correr la migración <b>0009_pedidos_a_carpinterias.sql</b> en Supabase.')}</div></div>`:'';
   const ls=p.pedidosCarp||[], pid=esc(p.id);
   return `<div class="dsec" id="pc-sec"><h3>🛠️ Órdenes de trabajo (${ls.length})</h3>
     ${ls.length?ls.map(x=>tarjetaPedido(x)).join(''):'<div style="font-size:13px;color:var(--gris-m);margin-bottom:8px">Todavía no se pidió nada.</div>'}
@@ -392,7 +392,7 @@ function pcWhatsapp(id){
 function setFiltroPC(f){pcFiltro=f;renderPedidosCarp();}
 function renderPedidosCarp(){
   const el=document.getElementById('lista-pedcarp'); if(!el) return;
-  if(!pcListo){el.innerHTML=`<div class="card" style="font-size:13px">Para activarlo hay que correr la migración <b>0009_pedidos_a_carpinterias.sql</b> en Supabase.</div>`;return;}
+  if(!pcListo){el.innerHTML=`<div class="card" style="font-size:13px">${sinActivar('Para activarlo hay que correr la migración <b>0009_pedidos_a_carpinterias.sql</b> en Supabase.')}</div>`;return;}
   const taller=esTaller();
   const ls=pedidosCarp.filter(x=>!taller||esMiTaller(x.taller));
   const ban=pcBannerAvisos();
@@ -463,7 +463,13 @@ function pcBannerAvisos(){
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent), instalada=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
   if(ios&&!instalada) return `<div class="card" style="font-size:13px">📲 Para recibir los avisos en el iPhone, instalá la app: tocá <b>Compartir</b> → <b>Agregar a inicio</b>, abrila desde ese ícono y tocá "Activar" acá.</div>`;
   if(!('Notification' in window)||Notification.permission==='granted') return '';
-  if(Notification.permission==='denied') return `<div class="card" style="font-size:13px">🔕 Los avisos están bloqueados en este navegador. Para recibirlos, habilitá las notificaciones de este sitio en la configuración del navegador.</div>`;
+  // UX 10/12: pasos concretos según el celular, en vez de "andá a la configuración del navegador"
+  if(Notification.permission==='denied'){
+    const pasos=ios?['Abrí <b>Ajustes</b> del iPhone → <b>Notificaciones</b>.','Buscá <b>BoxTainer</b> y activá <b>Permitir notificaciones</b>.','Volvé a la app y recargala.']
+      :/Android/.test(navigator.userAgent)?['En la app, tocá el <b>candado</b> o los <b>⋮</b> arriba a la derecha → <b>Configuración del sitio</b> (o mantené apretado el ícono de BoxTainer → <b>Información de la app</b>).','Entrá a <b>Notificaciones</b> y elegí <b>Permitir</b>.','Volvé a la app y recargala.']
+      :['Tocá el <b>candado</b> al lado de la dirección, arriba.','En <b>Notificaciones</b>, elegí <b>Permitir</b>.','Recargá la página.'];
+    return `<div class="card" style="font-size:13px">🔕 <b>Los avisos están bloqueados.</b> Para recibirlos:<ol style="margin:6px 0 0 18px;padding:0;line-height:1.5">${pasos.map(x=>`<li>${x}</li>`).join('')}</ol></div>`;
+  }
   return `<div class="card" style="font-size:13px;display:flex;gap:10px;align-items:center;justify-content:space-between">
     <span>🔔 Activá los avisos para enterarte al instante de ${esTaller()?'cada orden de trabajo nueva':'las respuestas a tus órdenes de trabajo'}.</span>
     <button class="btn btn-nar btn-sm" onclick="pcActivarAvisos()">Activar</button></div>`;

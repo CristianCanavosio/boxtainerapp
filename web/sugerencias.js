@@ -151,7 +151,7 @@ async function sugEnviar(){
 // ── Listado: el autor ve las suyas; el administrador, todas con estado, respuesta y estado del correo
 async function sugCargarLista(){
   const {data,error}=await sb.from('sugerencias').select('*').order('creado_en',{ascending:false}).limit(300);
-  if(error){const l=document.getElementById('sug-lista'); if(l) l.innerHTML=`<div class="card">⚠️ No se pudieron leer las sugerencias. ¿Se corrió la migración 0014?</div>`; return;}
+  if(error){const l=document.getElementById('sug-lista'); if(l) l.innerHTML=`<div class="card">⚠️ No se pudieron leer las sugerencias. ${sinActivar('¿Se corrió la migración 0014?')}</div>`; return;}
   sug.lista=data||[];
   if(rol()==='admin'){
     const r=await sb.rpc('estado_correos_sugerencias');

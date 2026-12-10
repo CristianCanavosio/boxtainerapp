@@ -1042,7 +1042,7 @@ function noLleva(k,si){const campo={sinPuertas:'puertas',sinVentanas:'ventanas',
   if(k==='sinPuertas')d.puertas=g&&g.length?g:[nuevaPuerta()];
   else if(k==='sinVentanas')d.ventanas=g||[];
   else d.elec=g||{}}
-function toast(t){let el=document.getElementById('np-tt');if(!el){el=document.createElement('div');el.id='np-tt';document.body.appendChild(el)}el.textContent=t;el.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.opacity=0,/^⚠️/.test(t)?7000:2400)}
+function toast(t){if(typeof sinTecnico==='function')t=sinTecnico(t);let el=document.getElementById('np-tt');if(!el){el=document.createElement('div');el.id='np-tt';document.body.appendChild(el)}el.textContent=t;el.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.opacity=0,/^⚠️/.test(t)?7000:2400)}
 function conectar(R0){
 R0.addEventListener('click',e=>{
   const bp=e.target.closest('#np-b-pdf');if(bp){descargarPDF(bp);return}
@@ -1143,10 +1143,28 @@ $('#np-x').onclick=salir;
 $('#np-borr').onclick=()=>guardar(false,true);
 }
 const arriba=()=>{const m=$('#np-app');if(m)m.scrollTop=0};
+// UX 10/12: además de la lista de arriba, se marca en rojo cada campo que falta y se lleva la pantalla al primero
+const CAMPO_ERR=[[/^Falta el cliente/,'input[data-i="cli"]'],[/^Falta el teléfono/,'input[data-i="tel"]'],[/correo del cliente/,'input[data-i="mail"]'],
+  [/^Falta la dirección/,'input[data-i="loc"]'],[/^Verificá la dirección/,'input[data-c="mapsOk"]'],[/^Falta la fecha|^La entrega es como mínimo/,'input[data-i="fecha"]'],
+  [/^Elegí la empresa/,'.op[data-k="empresa"]'],[/^Elegí el tipo de solicitud/,'.op[data-k="sol"]'],[/^Elegí el producto/,'.op[data-k="prod"]'],
+  [/^Elegí el tamaño/,'.op[data-k="tam"]'],[/^Poné el largo final|^El corte/,'input[data-i="corte"]'],[/^Elegí qué lado/,'.op[data-k="lado"]'],
+  [/con o sin motor/,'.op[data-k="motor"]'],[/unidades/,'input[data-i="unidades"]'],[/pintura exterior/,'.op[data-k="pExt"]'],
+  [/color o código exterior/,'input[data-i="pExtOtro"]'],[/color o código interior/,'input[data-i="pIntOtro"]'],[/línea de aberturas/,'.op[data-k="linea"]'],
+  [/^Indicá aire/,'.op[data-k="aa"]'],[/^Indicá termotanque/,'.op[data-k="termo"]'],[/^Indicá tanque/,'.op[data-k="tanque"]'],
+  [/litros del termotanque/,'input[data-i="termoL"]'],[/litros del tanque/,'input[data-i="tanqueL"]'],[/cliente revisó el pedido/,'#np-confirmado']];
+function marcarCampos(errs){
+  const app=$('#np-app');if(!app)return false;let primero=null;
+  errs.forEach(m=>{const c=CAMPO_ERR.find(([re])=>re.test(m));if(!c)return;const el=app.querySelector(c[1]);if(!el)return;
+    const blanco=el.matches('input:not([type=checkbox]),select,textarea')?el:(el.closest('.card')||el.parentElement);
+    blanco.classList.add('campo-mal');if(!primero)primero=blanco;
+    const quitar=()=>blanco.classList.remove('campo-mal');blanco.addEventListener('input',quitar,{once:true});blanco.addEventListener('click',quitar,{once:true});});
+  if(primero){primero.scrollIntoView({block:'center',behavior:'smooth'});if(primero.matches('input,select,textarea'))try{primero.focus({preventScroll:true})}catch(e){}}
+  return !!primero;
+}
 async function siguiente(){
   if(ocupado)return;
   intento=true;const errs=errores();
-  if(errs.length){render();arriba();return}
+  if(errs.length){render();if(!marcarCampos(errs))arriba();return}
   intento=false;
   // un presupuesto se guarda en ventas: pasa a arquitectura cuando el cliente lo acepta (orden de compra)
   if(paso===6){await guardar(!!opts.enviar&&!esPresu(),false);return}

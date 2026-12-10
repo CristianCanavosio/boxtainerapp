@@ -5,7 +5,12 @@
 // ════════════════════════════════════════════════
 const sb=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_KEY);
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function toast(msg){const t=document.getElementById('toast');if(!t)return;t.textContent=msg;t.classList.add('show');
+// UX 10/12: los avisos técnicos ("correr la migración 00xx en Supabase") los ve solo el admin; el resto, un mensaje simple
+const SIN_ACTIVAR='Esto todavía no está activado. Avisale al administrador.';
+const esAdm=()=>{try{return rol()==='admin'}catch(e){return false}};
+const sinActivar=t=>esAdm()?t:SIN_ACTIVAR;
+const sinTecnico=m=>/migraci[oó]n|supabase/i.test(String(m||''))&&!esAdm()?'⚠️ '+SIN_ACTIVAR:m;
+function toast(msg){msg=sinTecnico(msg);const t=document.getElementById('toast');if(!t)return;t.textContent=msg;t.classList.add('show');
   clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('show'),3200)}
 function isoLocal(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function hoyISO(){return isoLocal(new Date())}
@@ -551,19 +556,19 @@ function renderUsuarios(){
   const pend=Object.entries(solicitudes);
   const miembros=Object.entries(roles).sort((a,b)=>(a[1].nombre||'').localeCompare(b[1].nombre||''));
   lista.innerHTML=`
-    <div class="card" style="border-left:5px solid var(--azul)">
-      <div class="card-title">Cómo sumar a una persona</div>
-      <div style="font-size:13px;color:var(--gris);line-height:1.5">
+    <details class="card ayuda-pleg" style="border-left:5px solid var(--azul)">
+      <summary class="card-title">ℹ️ Cómo sumar a una persona</summary>
+      <div style="font-size:13px;color:var(--gris);line-height:1.5;margin-top:6px">
         1️⃣ Pasale el enlace de la app: <b>${esc(URL_APP)}</b><br>
         2️⃣ Toca <b>Crear cuenta</b>, pone su nombre, correo y contraseña, y confirma el correo.<br>
         3️⃣ Aparece abajo: elegí su rol y tocá <b>Aprobar</b>.
       </div>
-    </div>
+    </details>
     <div class="sec-title">📥 Esperando rol (${pend.length})</div>
     ${pend.length?`<div class="card">${pend.map(([id,s],i)=>`<div class="persona-item">
       <div class="avatar">${esc(s.nombre||'?').charAt(0).toUpperCase()}</div>
       <div class="persona-info"><div class="persona-nombre">${esc(s.nombre||nombreDe(id))}</div>
-        <div class="persona-rol">${esc(s.email)} · se registró el ${esc(s.fecha)}</div>
+        <div class="persona-rol">${esc(s.email)} · se registró el ${esc(fechaCorta(s.fecha))}</div>
         <div style="display:flex;gap:6px;margin-top:6px">${selectRol('sol-rol-'+i,'supervisor')}
         <button class="btn btn-verde btn-sm" onclick="aprobar('${esc(id)}','sol-rol-${i}')">Aprobar</button></div></div></div>`).join('')}</div>`
       :'<div class="card" style="font-size:13px;color:var(--gris-m)">No hay cuentas esperando rol</div>'}
@@ -952,7 +957,7 @@ function obraHoy(p){
     <div class="oh-btns">
       ${hoy?`<button class="btn btn-sec" onclick="abrirUpdate('${esc(p.id)}')">✅ Parte de hoy cargado</button>`
         :`<button class="btn btn-verde" onclick="abrirUpdate('${esc(p.id)}')">📝 Cargar parte de hoy</button>`}
-      <button class="btn btn-sec oh-chico" onclick="abrirFaltante('${esc(p.id)}')" aria-label="Avisar falta de material">📦</button>
+      <button class="btn btn-sec oh-chico" onclick="abrirFaltante('${esc(p.id)}')" aria-label="Avisar falta de material">📦 Falta</button>
     </div></div>`;
 }
 function renderDash(){
@@ -986,9 +991,9 @@ function renderDash(){
   // pedidos a carpinterías que piden algo de la obra (atrasados, rechazados, listos para retirar)
   if((r==='supervisor'||op)&&typeof pedidosCarp!=='undefined'){
     const pc=pedidosCarp.filter(x=>PC_ABIERTO.includes(x.estado)&&esObraDe(x)).map(x=>({x,a:avisoPedido(x)})).filter(o=>o.a);
-    bloques.push(bloqueLista('azul','🪚 Pedidos a carpinterías y aires',pc.map(({x,a})=>filaHoy(x.pid,`${TALLER[x.taller]?.t||''} · N° ${esc(x.num)}`,esc(todos[x.pid]?titProy(todos[x.pid]):x.proy)+' · '+esc(a.t),`<span class="badge ${a.c==='rojo'?'b-rojo':a.c==='amar'?'b-amar':'b-verde'}">${estPC(x).t.split(' ')[0]||''}</span>`))));
+    bloques.push(bloqueLista('azul','🪚 Pedidos a carpinterías y aires',pc.map(({x,a})=>filaHoy(x.pid,`${TALLER[x.taller]?.t||''} · N° ${esc(x.num)}`,esc(todos[x.pid]?titProy(todos[x.pid]):x.proy)+' · '+esc(a.t),`<span class="badge ${a.c==='rojo'?'b-rojo':a.c==='amar'?'b-amar':'b-verde'}">${estPC(x).t||''}</span>`))));
   }
-  if(op&&desv.length) bloques.push(bloqueLista('rojo','🚨 Obras desviadas',desv.map(p=>filaHoy(p.id,esc(titProy(p)),`Avance ${p.avance||0}% (debería ${calcAvanceEsperado(p)}%) · Sup: ${esc(supNombre(p))||'—'}${costoDesviado(p)?' · costo excedido':''}`,'<span class="badge b-rojo">⚠️</span>'))));
+  if(op&&desv.length) bloques.push(bloqueLista('rojo','🚨 Obras desviadas',desv.map(p=>filaHoy(p.id,esc(titProy(p)),`Avance ${p.avance||0}% (debería ${calcAvanceEsperado(p)}%) · Sup: ${esc(supNombre(p))||'—'}${costoDesviado(p)?' · costo excedido':''}`,'<span class="badge b-rojo">⚠️ Desviada</span>'))));
   if(op||r==='lectura'){
     const urg=enCurso.filter(p=>diasRestantes(p.entrega)!==null&&diasRestantes(p.entrega)<=7).sort((a,b)=>diasRestantes(a.entrega)-diasRestantes(b.entrega));
     bloques.push(bloqueLista('amarillo','⏰ Entregas de los próximos 7 días',urg.map(p=>{const dr=diasRestantes(p.entrega);
@@ -1401,8 +1406,8 @@ function verDetalle(id){
       ${unidadesDe(p)>1?`<div class="drow"><span class="lbl">Unidades</span><span class="val">${unidadesDe(p)} iguales</span></div>`:''}
       <div class="drow"><span class="lbl">Depósito</span><span class="val">${esc(p.dep)||'—'}</span></div>
       ${posListo&&(p.pos||(e==='ejecucion'&&!esCompany(p)))?`<div class="drow"><span class="lbl">Posición en planta</span><span class="val">${p.pos?'📍 '+esc(p.pos)+(ocupaPosicion(p)?'':' (liberada)'):'—'}</span></div>`:''}
-      <div class="drow"><span class="lbl">Inicio</span><span class="val">${esc(p.inicio)||'—'}</span></div>
-      <div class="drow"><span class="lbl">Entrega</span><span class="val">${esc(p.entrega)||'—'}${dr!==null&&e==='ejecucion'?' ('+(dr<0?'⚠️ '+Math.abs(dr)+'d vencido':dr+'d restantes')+')':''}</span></div>
+      <div class="drow"><span class="lbl">Inicio</span><span class="val">${esc(fechaCorta(p.inicio))||'—'}</span></div>
+      <div class="drow"><span class="lbl">Entrega</span><span class="val">${esc(fechaCorta(p.entrega))||'—'}${dr!==null&&e==='ejecucion'?' ('+(dr<0?'⚠️ '+Math.abs(dr)+'d vencido':dr+'d restantes')+')':''}</span></div>
       ${typeof ordenesInfoHTML==='function'?ordenesInfoHTML(p):''}
       ${veoPrecio()?`<div class="drow"><span class="lbl">Valor de venta</span><span class="val">${p.val?usd(p.val):'—'}</span></div>`:''}
       <div class="drow"><span class="lbl">Supervisor</span><span class="val">${esc(supNombre(p))||'—'}</span></div>
@@ -1415,7 +1420,7 @@ function verDetalle(id){
     </div>
     <div class="dsec"><h3>📐 Planos (${planos.length})</h3>
       ${planos.length?planos.map(pl=>`<div class="drow"><a class="lbl" href="${esc(pl.url||'#')}" ${pl.archivo?`onclick="abrirPlano(event,'${esc(pl.archivo)}')"`:''} target="_blank" rel="noopener noreferrer">${pl.enlace?'🔗':'📄'} ${esc(pl.nombre)}</a>
-        <span class="val">${esc(pl.fecha)}${puedeBorrarPlano?` <button class="btn btn-rojo btn-sm" onclick="quitarPlano('${esc(id)}','${esc(pl.id)}')">✕</button>`:''}</span></div>`).join('')
+        <span class="val">${esc(fechaCorta(pl.fecha))}${puedeBorrarPlano?` <button class="btn btn-rojo btn-sm" onclick="quitarPlano('${esc(id)}','${esc(pl.id)}')">✕</button>`:''}</span></div>`).join('')
         :'<div style="font-size:13px;color:var(--gris-m)">Todavía sin plano</div>'}
       ${p.notaArq&&e!=='arquitectura'?`<div class="drow"><span class="lbl">Nota de arquitectura</span><span class="val">${esc(p.notaArq)}</span></div>`:''}
     </div>
@@ -1428,7 +1433,7 @@ function verDetalle(id){
       <div class="drow"><span class="lbl">Costo proyectado al cierre</span><span class="val">${c.proy===null?'—':usd(c.proy)}</span></div>
       ${p.val?`<div class="drow"><span class="lbl">Margen real hasta hoy</span><span class="val">${usd((Number(p.val)||0)-c.realTot)}${c.presTot?' (presup.: '+usd((Number(p.val)||0)-c.presTot)+')':''}</span></div>`:''}
       ${(p.costos||[]).length?`<div style="margin-top:8px;font-size:12px;font-weight:700">Últimos gastos cargados</div>
-        ${(p.costos||[]).slice().reverse().slice(0,6).map(x=>`<div class="drow"><span class="lbl">${esc(x.fecha)} · ${RUBROS[x.rubro]||'Otros'} · ${esc(x.desc)}</span><span class="val">${usd(x.importe)}</span></div>`).join('')}`:''}
+        ${(p.costos||[]).slice().reverse().slice(0,6).map(x=>`<div class="drow"><span class="lbl">${esc(fechaCorta(x.fecha))} · ${RUBROS[x.rubro]||'Otros'} · ${esc(x.desc)}</span><span class="val">${usd(x.importe)}</span></div>`).join('')}`:''}
       ${e==='ejecucion'&&esSupDe(p)&&r!=='lectura'?`<button class="btn btn-sec btn-sm" style="margin-top:8px" onclick="abrirCosto('${esc(id)}')">💲 Cargar gasto real</button>`:''}
     </div>`:''}
     ${seccionMateriales(p)}
@@ -1447,13 +1452,13 @@ function verDetalle(id){
       ${horasHombre(p)?`<div class="drow"><span class="lbl">👷 Horas-hombre acumuladas</span><span class="val">${horasHombre(p).toLocaleString('es-AR')} h</span></div>`:''}
       ${horasExtrasHombre(p)?`<div class="drow"><span class="lbl">⏱️ De esas, horas extras</span><span class="val">${horasExtrasHombre(p).toLocaleString('es-AR')} h</span></div>`:''}
       ${upds.length?upds.slice(0,5).map(u=>`<div class="update-item">
-        <div class="update-fecha">📅 ${esc(u.fecha)} · Por: ${esc(u.autor)}</div>
+        <div class="update-fecha">📅 ${esc(fechaCorta(u.fecha))} · Por: ${esc(u.autor)}</div>
         <div class="update-texto">${esc(u.texto)}</div>
         <div class="update-autor">Avance registrado: ${esc(u.avance)}%${u.pers!=null?` · 👷 ${esc(u.pers)} persona${u.pers==1?'':'s'}`:''}${u.hs!=null?` · ${esc(u.hs)} h`:''}${u.hsx?` · ⏱️ ${esc(u.hsx)} h extras`:''}</div>
         ${(u.fotos||[]).length?`<div class="upd-fotos-ver">${u.fotos.map((ruta,i)=>`<a href="#" onclick="abrirPlano(event,'${esc(ruta)}')">📷 Foto ${i+1}</a>`).join('')}</div>`:''}</div>`).join('')
         :'<div style="font-size:13px;color:var(--gris-m)">Sin actualizaciones aún</div>'}</div>`:''}
     ${(p.flujo||[]).length?`<div class="dsec"><h3>🔁 Recorrido</h3>
-      ${p.flujo.map(f=>`<div class="drow"><span class="lbl">${esc(f.fecha)} · ${esc(f.autor)}</span><span class="val">${ETAPA[f.a]?.label||esc(f.a)}</span></div>`).join('')}</div>`:''}
+      ${p.flujo.map(f=>`<div class="drow"><span class="lbl">${esc(fechaCorta(f.fecha))} · ${esc(f.autor)}</span><span class="val">${ETAPA[f.a]?.label||esc(f.a)}</span></div>`).join('')}</div>`:''}
   `;
   if(e==='ejecucion'&&esSupDe(p)&&r!=='lectura'){
     const hoy=parteDeHoy(p);
@@ -1689,7 +1694,7 @@ function seccionFicha(p){
       ${window.notaPrecio?notaPrecio.seccion(p):''}
       ${typeof correosHTML==='function'&&puedeCorreo(p)?correosHTML(p):''}
       ${seccionVersiones(p)}
-      ${p.verifArq?`<div style="font-size:12px;color:var(--verde);margin-top:6px">✅ Plano verificado por ${esc(p.verifArq.autor)} (${esc(p.verifArq.fecha)})</div>`:''}
+      ${p.verifArq?`<div style="font-size:12px;color:var(--verde);margin-top:6px">✅ Plano verificado por ${esc(p.verifArq.autor)} (${esc(fechaCorta(p.verifArq.fecha))})</div>`:''}
     </div>`;
   }
   if(!f) return `<div class="dsec"><h3>📏 Ficha técnica</h3><div style="font-size:13px;color:var(--rojo)">Sin ficha técnica cargada</div></div>`;
@@ -1703,7 +1708,7 @@ function seccionFicha(p){
     ${fila('Eléctrica',f.elec)}${fila('Sanitaria',f.sani)}
     ${fila('Terminaciones',f.term)}${fila('Detalles',f.extra)}
     ${f.confirmada?'<div style="font-size:12px;color:var(--verde);margin-top:4px">✅ Confirmada con el cliente</div>':''}
-    ${p.verifArq?`<div style="font-size:12px;color:var(--verde)">✅ Plano verificado por ${esc(p.verifArq.autor)} (${esc(p.verifArq.fecha)})</div>`:''}
+    ${p.verifArq?`<div style="font-size:12px;color:var(--verde)">✅ Plano verificado por ${esc(p.verifArq.autor)} (${esc(fechaCorta(p.verifArq.fecha))})</div>`:''}
   </div>`;
 }
 
@@ -1796,7 +1801,7 @@ async function guardarIncidencia(){
 function seccionIncidencias(p){
   const ins=p.incidencias||[]; if(!ins.length) return '';
   return `<div class="dsec"><h3>⚠️ Errores reportados (${ins.length})</h3>
-    ${ins.slice().reverse().map(x=>`<div class="drow"><span class="lbl">${esc(x.fecha)} · ${esc(x.tipo)} · ${esc(x.desc)}</span><span class="val">${AREAS[x.origen]||esc(x.origen)}${x.frena?' · 🛑':''}</span></div>`).join('')}
+    ${ins.slice().reverse().map(x=>`<div class="drow"><span class="lbl">${esc(fechaCorta(x.fecha))} · ${esc(x.tipo)} · ${esc(x.desc)}</span><span class="val">${AREAS[x.origen]||esc(x.origen)}${x.frena?' · 🛑':''}</span></div>`).join('')}
   </div>`;
 }
 
@@ -1833,7 +1838,7 @@ function faltantesAbiertos(){
 function seccionFaltantes(p){
   const fs=p.faltantes||[]; if(!fs.length) return '';
   return `<div class="dsec"><h3>📦 Faltantes de material (${fs.filter(f=>!f.resuelto).length} abiertos)</h3>
-    ${fs.slice().reverse().map(f=>`<div class="drow"><span class="lbl">${f.resuelto?'✅':f.frena?'🛑':'⏳'} ${esc(f.mat)}${f.cant?' · '+esc(f.cant):''} · para ${esc(f.para)}</span>
+    ${fs.slice().reverse().map(f=>`<div class="drow"><span class="lbl">${f.resuelto?'✅':f.frena?'🛑':'⏳'} ${esc(f.mat)}${f.cant?' · '+esc(f.cant):''} · para ${esc(fechaCorta(f.para))}</span>
       <span class="val">${f.resuelto?'resuelto en '+fmtHoras(horasDesde(f.ts,f.resTs)):'hace '+fmtHoras(horasDesde(f.ts))}
       ${!f.resuelto&&esOp()?` <button class="btn btn-verde btn-sm" onclick="resolverFaltante('${esc(p.id)}','${esc(f.id)}')">Resuelto</button>`:''}</span></div>`).join('')}
   </div>`;
@@ -1905,7 +1910,7 @@ function renderAlertas(){
           texto:`${esc(c.deNombre)} → ${AREAS[c.para]||esc(c.para)}: ${esc(c.texto.slice(0,90))}`,id:p.id});});
     (p.faltantes||[]).forEach(f=>{if(!f.resuelto&&(esOp()||p.supId===myId))
       alertas.push({tipo:f.frena?'error':'warn',icon:'📦',titulo:`${f.frena?'TRABAJO FRENADO por falta de':'Falta'} ${esc(f.mat)}: ${esc(p.nombre)}`,
-        texto:`Pedido por ${esc(f.autor)} hace ${fmtHoras(horasDesde(f.ts))}. Se necesita para ${esc(f.para)}.`,id:p.id});});
+        texto:`Pedido por ${esc(f.autor)} hace ${fmtHoras(horasDesde(f.ts))}. Se necesita para ${esc(fechaCorta(f.para))}.`,id:p.id});});
     if(e==='asignacion'&&esOp())
       alertas.push({tipo:'warn',icon:'🧭',titulo:`Sin asignar: ${esc(p.nombre)}`,texto:`Esperando validar materiales, supervisor y fechas.`,id:p.id});
     if(e!=='ejecucion') return;
@@ -1919,7 +1924,7 @@ function renderAlertas(){
     if(p.estado==='finalizado'||p.estado==='presupuesto') return;
     if(dr!==null&&dr<0) alertas.push({tipo:'error',icon:'🚨',titulo:`VENCIDO: ${esc(p.nombre)}`,texto:`Entrega vencida hace ${Math.abs(dr)} días. Supervisor: ${sup}. Avance: ${av}%`,id:p.id});
     else if(dr!==null&&dr<=3) alertas.push({tipo:'error',icon:'🔥',titulo:`URGENTE: ${esc(p.nombre)}`,texto:`Solo ${dr} días para la entrega. Avance: ${av}%. Supervisor: ${sup}`,id:p.id});
-    else if(dr!==null&&dr<=7) alertas.push({tipo:'warn',icon:'⏰',titulo:`Entrega próxima: ${esc(p.nombre)}`,texto:`${dr} días para la entrega del ${esc(p.entrega)}. Avance: ${av}%`,id:p.id});
+    else if(dr!==null&&dr<=7) alertas.push({tipo:'warn',icon:'⏰',titulo:`Entrega próxima: ${esc(p.nombre)}`,texto:`${dr} días para la entrega del ${esc(fechaCorta(p.entrega))}. Avance: ${av}%`,id:p.id});
     if(esperado-av>25) alertas.push({tipo:'error',icon:'📉',titulo:`DESVÍO DE AVANCE: ${esc(p.nombre)}`,texto:`Avance real: ${av}% — esperado: ${esperado}%. Desvío: ${esperado-av}%. Supervisor: ${sup}`,id:p.id});
     if(p.pri==='urgente') alertas.push({tipo:'warn',icon:'🚨',titulo:`Prioridad urgente: ${esc(p.nombre)}`,texto:`Este proyecto tiene prioridad URGENTE. Cliente: ${esc(p.cli)}`,id:p.id});
   });

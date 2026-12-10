@@ -214,3 +214,6 @@
 #nota svg [data-croq="ab"]:active{cursor:grabbing}
 .cst-ceros{margin-top:6px;font-size:12px}
 .cst-ceros summary{cursor:pointer;color:var(--gris-m)}
+
+/* campo que falta completar (UX 10/12) */
+#nota .campo-mal{border-color:var(--err)!important;box-shadow:0 0 0 3px rgba(211,58,44,.18)!important}

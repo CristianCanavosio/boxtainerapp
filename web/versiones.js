@@ -74,14 +74,14 @@ function seccionVersiones(p){
   if(ult.tipo==='cambio'){
     const ok=vs.slice().reverse().find(v=>v.tipo!=='cambio');
     const cam=ok?cambiosEntre(ok.ficha,p.ficha):[];
-    estado=`<div class="nota-pend">✏️ <b>${esc(ult.autor||'El líder')} cambió la nota</b> el ${esc(ult.fecha)}${cam.length?' ('+esc(cam.join(', ').toLowerCase())+')':''}. El cliente todavía no lo aprobó: ventas tiene que mandarle el PDF nuevo${etapaDe(p)==='ejecucion'?'. <b>El proyecto ya está en ejecución.</b>':' y no puede pasar a ejecución hasta que lo apruebe.'}
+    estado=`<div class="nota-pend">✏️ <b>${esc(ult.autor||'El líder')} cambió la nota</b> el ${esc(fechaCorta(ult.fecha))}${cam.length?' ('+esc(cam.join(', ').toLowerCase())+')':''}. El cliente todavía no lo aprobó: ventas tiene que mandarle el PDF nuevo${etapaDe(p)==='ejecucion'?'. <b>El proyecto ya está en ejecución.</b>':' y no puede pasar a ejecución hasta que lo apruebe.'}
       ${puedeReconfirmar(p)?`<div style="margin-top:8px"><button class="btn btn-verde btn-sm" onclick="reconfirmarNota('${esc(p.id)}',this)">✅ El cliente aprobó el cambio</button></div>`:''}</div>`;
-  }else estado=`<div class="nota-ok">🔒 Confirmada con el cliente · ${esc(ult.fecha)}${ult.autor?' · '+esc(ult.autor):''}</div>`;
+  }else estado=`<div class="nota-ok">🔒 Confirmada con el cliente · ${esc(fechaCorta(ult.fecha))}${ult.autor?' · '+esc(ult.autor):''}</div>`;
   return `<div class="nota-vers">${estado}
     ${vs.length>1?`<details><summary>Historial (${vs.length} registros)</summary>
       ${vs.slice().reverse().map((v,i,arr)=>{const ant=arr.slice(i+1).find(x=>x.tipo!=='reconfirmada');
         const cam=v.tipo==='cambio'&&ant?cambiosEntre(ant.ficha,v.ficha):[];
-        return `<div class="nota-v"><div><b>${TIPO_VER[v.tipo]||'Versión'}</b> · ${esc(v.fecha)}${v.autor?' · '+esc(v.autor):''}
+        return `<div class="nota-v"><div><b>${TIPO_VER[v.tipo]||'Versión'}</b> · ${esc(fechaCorta(v.fecha))}${v.autor?' · '+esc(v.autor):''}
           ${v.tipo==='cambio'?`<small>${cam.length?'Cambió: '+esc(cam.join(', ').toLowerCase()):'Sin cambios en el contenido'}</small>`:''}</div>
           ${v.tipo!=='reconfirmada'?`<button class="btn btn-sec btn-sm" onclick="pdfVersion('${esc(p.id)}',${v.version},this)">📄 PDF</button>`:''}</div>`}).join('')}
     </details>`:''}
