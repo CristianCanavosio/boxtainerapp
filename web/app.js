@@ -858,6 +858,20 @@ function esDesviado(p){
 function progColor(av,esp){if(av>=esp)return 'prog-verde';if(esp-av>25)return 'prog-rojo';return 'prog-amar';}
 function pct(n){return (n>0?'+':'')+Math.round(n)+'%'}
 
+// Nombre corto (UX 10/12): el nombre sugerido es "Producto — Cliente". En tarjetas y listas va el cliente
+// como título y el producto abajo, para no repetir el mismo dato dos o tres veces.
+function partesProy(p){
+  const nom=(p.nombre||'').trim(), cli=(p.cli||'').trim();
+  if(cli&&cli!=='Sin nombre'&&cli!=='Sin cliente'&&nom.toLowerCase().includes(cli.toLowerCase())){
+    const i=nom.toLowerCase().lastIndexOf(cli.toLowerCase());
+    const prod=(nom.slice(0,i)+nom.slice(i+cli.length)).replace(/^\s*[—–-]\s*|\s*[—–-]\s*$/g,'').trim();
+    return {tit:cli,prod};
+  }
+  return {tit:nom||cli,prod:''};
+}
+const titProy=p=>partesProy(p).tit;
+const fechaCorta=iso=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso||''));return m?`${m[3]}/${m[2]}/${m[1]}`:String(iso||'');};
+const prodProy=p=>partesProy(p).prod;
 function proyCard(p){
   const av=p.avance||0, dr=diasRestantes(p.entrega), desv=esDesviado(p), esperado=calcAvanceEsperado(p);
   const e=etapaDe(p);
@@ -877,8 +891,8 @@ function proyCard(p){
   return `<div class="${cardCls}" onclick="verDetalle('${esc(p.id)}')">
     <div style="display:flex;justify-content:space-between;align-items:flex-start">
       <div style="flex:1;margin-right:8px">
-        <div class="proy-nombre">${esc(p.nombre)}</div>
-        <div class="proy-cliente">👤 ${esc(p.cli)}${p.emp?` · 🏢 ${esc(p.emp)}`:''}</div>
+        <div class="proy-nombre">${esc(titProy(p))}</div>
+        <div class="proy-cliente">${[prodProy(p),p.emp].filter(Boolean).map(esc).join(' · ')||'&nbsp;'}</div>
       </div>
       ${esBorrador(p)?'<span class="badge b-amar">📝 Borrador</span>':badgeEstado(p)}
     </div>
@@ -889,9 +903,8 @@ function proyCard(p){
       </div>
       <div class="prog-bar"><div class="prog-fill ${progColor(av,esperado)}" style="width:${av}%"></div></div>
     </div>`:''}
-    <div class="proy-meta">
-      ${p.num?`<span class="badge b-morado">#️⃣ ${esc(p.num)}</span>`:''}
-      <span class="badge b-azul">📦 ${esc(p.tipo)}${unidadesDe(p)>1?' × '+unidadesDe(p):''}</span>
+    ${(()=>{const m=`${p.num?`<span class="badge b-morado">#️⃣ ${esc(p.num)}</span>`:''}
+      ${p.tipo&&!(unidadesDe(p)<=1&&prodProy(p).toLowerCase().includes(String(p.tipo).toLowerCase()))?`<span class="badge b-azul">📦 ${esc(p.tipo)}${unidadesDe(p)>1?' × '+unidadesDe(p):''}</span>`:''}
       ${ocupaPosicion(p)?`<span class="badge b-verde">📍 ${esc(p.pos)}</span>`:''}
       ${sup?`<span class="badge b-gris">👷 ${esc(sup)}</span>`:''}
       ${(p.planos||[]).length?`<span class="badge b-morado">📐 ${p.planos.length} plano${p.planos.length>1?'s':''}</span>`:''}
@@ -901,7 +914,7 @@ function proyCard(p){
       ${p.val&&veoPrecio()?`<span class="badge b-verde">💰 ${usd(p.val)}</span>`:''}
       ${(()=>{const cn=costoNota(p);if(!cn||!cn.total) return '';const m=p.val&&!cn.sinPrecio.length?(Number(p.val)-cn.total)/Number(p.val)*100:null;
         return `<span class="badge ${m!=null&&m<0?'b-rojo':'b-gris'}">🔒 Costo ${usd(cn.total)}${m!=null?' · margen '+m.toFixed(0)+'%':''}${cn.sinPrecio.length?' · faltan '+cn.sinPrecio.length+' precios':''}</span>`;})()}
-    </div>
+`.trim();return m?`<div class="proy-meta">${m}</div>`:'';})()}
   </div>`;
 }
 
@@ -931,7 +944,7 @@ function obraHoy(p){
   const fa=(p.faltantes||[]).filter(f=>!f.resuelto).length;
   return `<div class="obra-hoy${desv?' desviado':''}">
     <div onclick="verDetalle('${esc(p.id)}')" style="cursor:pointer">
-      <div class="oh-top"><div class="proy-nombre">${esc(p.nombre)}</div>${desv?'<span class="badge b-rojo">⚠️ Atrasado</span>':''}</div>
+      <div class="oh-top"><div><div class="proy-nombre">${esc(titProy(p))}</div>${prodProy(p)?`<div class="proy-cliente">${esc(prodProy(p))}</div>`:''}</div>${desv?'<span class="badge b-rojo">⚠️ Atrasado</span>':''}</div>
       <div class="oh-meta">${dr===null?'':dr<0?`⚠️ Entrega vencida hace ${Math.abs(dr)} d`:`📅 Entrega en ${dr} d`}${fa?` · 📦 ${fa} faltante${fa>1?'s':''}`:''}</div>
       <div class="oh-av"><span>Avance <b>${av}%</b></span><span>Debería ir en ${esp}%</span></div>
       <div class="prog-bar" style="height:12px"><div class="prog-fill ${progColor(av,esp)}" style="width:${av}%"></div></div>
@@ -961,30 +974,30 @@ function renderDash(){
   // lo que espera una respuesta mía
   const cp=consultasPendientesParaMi();
   bloques.push(bloqueLista('amarillo','❓ Consultas para responder',cp.map(({p,c})=>{const h=horasDesde(c.ts);
-    return filaHoy(p.id,(c.incidencia?'⚠️ ':'')+esc(c.texto.slice(0,60)),esc(p.nombre.slice(0,30))+' · de '+esc(c.deNombre),`<span class="sla ${claseSla(h)}">${fmtHoras(h)}</span>`);})));
+    return filaHoy(p.id,(c.incidencia?'⚠️ ':'')+esc(c.texto.slice(0,60)),esc(titProy(p))+' · de '+esc(c.deNombre),`<span class="sla ${claseSla(h)}">${fmtHoras(h)}</span>`);})));
   if(typeof aprBloqueHoy==='function') bloques.push(aprBloqueHoy());   // aprobación del administrador (0033)
   if(cargoComoVentas()){
     const cam=proyectos.filter(p=>esNota(p)&&notaPendiente(p)&&(p.creadoPorId===myId||p.vendId===myId));
-    bloques.push(bloqueLista('rojo','✋ Cambios que el cliente tiene que aprobar',cam.map(p=>filaHoy(p.id,esc(p.nombre.slice(0,34)),'Cliente: '+esc(p.cli)+' · mandale la nota nueva y marcá que la aprobó','<span class="badge b-rojo">Abrir</span>'))));
+    bloques.push(bloqueLista('rojo','✋ Cambios que el cliente tiene que aprobar',cam.map(p=>filaHoy(p.id,esc(titProy(p)),[prodProy(p),'mandale la nota nueva y marcá que la aprobó'].filter(Boolean).map(esc).join(' · '),'<span class="badge b-rojo">Abrir</span>'))));
   }
   if(op){const fa=faltantesAbiertos();
-    bloques.push(bloqueLista('rojo','📦 Faltantes de material',fa.map(({p,f})=>filaHoy(p.id,(f.frena?'🛑 ':'')+esc(f.mat)+(f.cant?' · '+esc(f.cant):''),esc(p.nombre.slice(0,30))+' · pidió '+esc(f.autor)+' · para '+esc(f.para),`<span class="badge b-rojo">${fmtHoras(horasDesde(f.ts))}</span>`))));}
-  if(pend.items.length) bloques.push(bloqueLista('morado',txtPend[pend.etapa],pend.items.map(p=>filaHoy(p.id,esc(p.nombre.slice(0,34)),'Cliente: '+esc(p.cli)+(p.entrega?' · Entrega '+esc(p.entrega):''),'<span class="badge b-morado">Abrir</span>'))));
+    bloques.push(bloqueLista('rojo','📦 Faltantes de material',fa.map(({p,f})=>filaHoy(p.id,(f.frena?'🛑 ':'')+esc(f.mat)+(f.cant?' · '+esc(f.cant):''),esc(titProy(p))+' · pidió '+esc(f.autor)+' · para '+esc(fechaCorta(f.para)),`<span class="badge b-rojo">${fmtHoras(horasDesde(f.ts))}</span>`))));}
+  if(pend.items.length) bloques.push(bloqueLista('morado',txtPend[pend.etapa],pend.items.map(p=>filaHoy(p.id,esc(titProy(p)),[prodProy(p),p.entrega?'Entrega '+fechaCorta(p.entrega):''].filter(Boolean).map(esc).join(' · '),'<span class="badge b-morado">Abrir</span>'))));
   // pedidos a carpinterías que piden algo de la obra (atrasados, rechazados, listos para retirar)
   if((r==='supervisor'||op)&&typeof pedidosCarp!=='undefined'){
     const pc=pedidosCarp.filter(x=>PC_ABIERTO.includes(x.estado)&&esObraDe(x)).map(x=>({x,a:avisoPedido(x)})).filter(o=>o.a);
-    bloques.push(bloqueLista('azul','🪚 Pedidos a carpinterías y aires',pc.map(({x,a})=>filaHoy(x.pid,`${TALLER[x.taller]?.t||''} · N° ${esc(x.num)}`,esc(x.proy.slice(0,30))+' · '+esc(a.t),`<span class="badge ${a.c==='rojo'?'b-rojo':a.c==='amar'?'b-amar':'b-verde'}">${estPC(x).t.split(' ')[0]||''}</span>`))));
+    bloques.push(bloqueLista('azul','🪚 Pedidos a carpinterías y aires',pc.map(({x,a})=>filaHoy(x.pid,`${TALLER[x.taller]?.t||''} · N° ${esc(x.num)}`,esc(todos[x.pid]?titProy(todos[x.pid]):x.proy)+' · '+esc(a.t),`<span class="badge ${a.c==='rojo'?'b-rojo':a.c==='amar'?'b-amar':'b-verde'}">${estPC(x).t.split(' ')[0]||''}</span>`))));
   }
-  if(op&&desv.length) bloques.push(bloqueLista('rojo','🚨 Obras desviadas',desv.map(p=>filaHoy(p.id,esc(p.nombre.slice(0,30)),`Avance ${p.avance||0}% (debería ${calcAvanceEsperado(p)}%) · Sup: ${esc(supNombre(p))||'—'}${costoDesviado(p)?' · costo excedido':''}`,'<span class="badge b-rojo">⚠️</span>'))));
+  if(op&&desv.length) bloques.push(bloqueLista('rojo','🚨 Obras desviadas',desv.map(p=>filaHoy(p.id,esc(titProy(p)),`Avance ${p.avance||0}% (debería ${calcAvanceEsperado(p)}%) · Sup: ${esc(supNombre(p))||'—'}${costoDesviado(p)?' · costo excedido':''}`,'<span class="badge b-rojo">⚠️</span>'))));
   if(op||r==='lectura'){
     const urg=enCurso.filter(p=>diasRestantes(p.entrega)!==null&&diasRestantes(p.entrega)<=7).sort((a,b)=>diasRestantes(a.entrega)-diasRestantes(b.entrega));
     bloques.push(bloqueLista('amarillo','⏰ Entregas de los próximos 7 días',urg.map(p=>{const dr=diasRestantes(p.entrega);
-      return filaHoy(p.id,esc(p.nombre.slice(0,28)),'Cliente: '+esc(p.cli),`<span class="badge ${dr<0?'b-rojo':'b-amar'}">${dr<0?'Vencido':dr+'d'}</span>`);})));
+      return filaHoy(p.id,esc(titProy(p)),esc(prodProy(p)),`<span class="badge ${dr<0?'b-rojo':'b-amar'}">${dr<0?'Vencido':dr+'d'}</span>`);})));
   }
   const nAccion=bloques.join('').split('fila-click').length-1;
   const mc=misConsultasEsperando();
   bloques.push(bloqueLista('azul','⏳ Tus consultas esperando respuesta',mc.map(({p,c})=>{const h=horasDesde(c.ts);
-    return filaHoy(p.id,esc(c.texto.slice(0,60)),esc(p.nombre.slice(0,30))+' · para '+(AREAS[c.para]||esc(c.para)),`<span class="sla ${claseSla(h)}">${fmtHoras(h)}</span>`);})));
+    return filaHoy(p.id,esc(c.texto.slice(0,60)),esc(titProy(p))+' · para '+(AREAS[c.para]||esc(c.para)),`<span class="sla ${claseSla(h)}">${fmtHoras(h)}</span>`);})));
   const hayPend=bloques.some(b=>b.includes('hoy-bloque'));
   if(!hayPend&&r!=='supervisor') bloques.push(`<div class="card hoy-ok">✅ <b>Todo al día.</b> No hay nada esperando por vos.</div>`);
   // números generales, solo para quien mira toda la operación

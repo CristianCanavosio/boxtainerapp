@@ -127,11 +127,14 @@ function resumenDesvios(p){
 function pintarMateriales(pid){
   const el=document.getElementById('mp-sec'), p=todos[pid];
   if(!el||!p) return;
-  const abierta=!el.classList.contains('plegada'), okAbierto=el.querySelector('details.mp-ok')?.open;
+  const abierta=!el.classList.contains('plegada'), okAbierto=el.querySelector('details.mp-ok')?.open,
+    svAbierto=el.querySelector('details.mp-sinval')?.open, tbAbierto=el.querySelector('details.mp-tabla-d')?.open;
   el.outerHTML=seccionMateriales(p);
   const nuevo=document.getElementById('mp-sec');
   if(nuevo&&typeof plegarSecciones==='function'){plegarSecciones(nuevo.parentElement,p,{mp:abierta});}
   if(okAbierto){const d=document.querySelector('#mp-sec details.mp-ok');if(d)d.open=true;}
+  if(svAbierto){const d=document.querySelector('#mp-sec details.mp-sinval');if(d)d.open=true;}
+  if(tbAbierto){const d=document.querySelector('#mp-sec details.mp-tabla-d');if(d)d.open=true;}
   if(typeof repintarStockYPedidos==='function') repintarStockYPedidos(pid);
 }
 function seccionMateriales(p){
@@ -154,14 +157,21 @@ function seccionMateriales(p){
           :(x.stock===k?`<span class="mp-b on ${STOCK[k].c}">${STOCK[k].t}</span>`:'')).join('')}</div>
       </div>`;
     const pares=it.map((x,i)=>[x,i]);
-    const aMirar=pares.filter(([x])=>x.stock!=='hay'||x.fuera), conStock=pares.filter(([x])=>x.stock==='hay'&&!x.fuera);
-    return `<div class="dsec" id="mp-sec"><h3>📦 Materiales del proyecto</h3>
-      <div style="font-size:12px;color:var(--gris-m);margin-bottom:8px">Salen de la nota de pedido y de la receta de la tipología. Validá el stock de cada uno: sin eso no se puede asignar. Si hace falta, corregí la cantidad.</div>
+    // Por excepción (UX 10/12): lo pedido, en falta o fuera de la nota se ve siempre; los sin validar van plegados
+    // (salvo que sean pocos) para que el líder marque solo lo que no hay y el resto con un botón.
+    const excep=pares.filter(([x])=>(x.stock&&x.stock!=='hay')||x.fuera), sinVal=pares.filter(([x])=>!x.stock&&!x.fuera);
+    const conStock=pares.filter(([x])=>x.stock==='hay'&&!x.fuera);
+    const nPed=it.filter(x=>x.stock==='pedido'&&!x.fuera).length, nFal=it.filter(x=>x.stock==='falta'&&!x.fuera).length;
+    const resumen=[nOk?nOk+' hay':'',nPed?nPed+' pedido'+(nPed>1?'s':''):'',nFal?nFal+' en falta':'',nSin?nSin+' sin validar':''].filter(Boolean).join(' · ');
+    return `<div class="dsec" id="mp-sec"><h3>📦 Materiales del proyecto (${it.length})</h3>
+      ${nSin<it.length?`<div class="mp-res">${resumen}</div>`:''}
       ${falta?`<div class="cst-aviso amar">${esc(falta)}</div>`:'<div class="nota-ok" style="margin-bottom:8px">✅ Stock validado de todos los materiales</div>'}
       ${op&&nSin?`<button class="btn btn-verde mp-todo" onclick="todoHay('${id}')">✅ Hay stock de los ${nSin} sin validar</button>
-        <div class="mp-ayuda">Primero marcá abajo lo que está pedido o en falta; con este botón el resto queda como "hay".</div>`:''}
-      ${aMirar.length?`<div class="mp-lista">${aMirar.map(([x,i])=>fila(x,i)).join('')}</div>`:''}
-      ${nOk?`<details class="mp-ok"${aMirar.length?'':' open'}><summary>✅ ${nOk} con stock · tocá para ver o cambiar</summary>
+        <div class="mp-ayuda">Si algo está pedido o en falta, marcalo primero en la lista de abajo.</div>`:''}
+      ${excep.length?`<div class="mp-lista">${excep.map(([x,i])=>fila(x,i)).join('')}</div>`:''}
+      ${sinVal.length?`<details class="mp-sinval"${sinVal.length<=5?' open':''}><summary>📋 ${op?`Ver los ${sinVal.length} para marcar pedido o falta`:`Ver los ${sinVal.length} sin validar`}</summary>
+        <div class="mp-lista">${sinVal.map(([x,i])=>fila(x,i)).join('')}</div></details>`:''}
+      ${nOk?`<details class="mp-ok"${excep.length||sinVal.length?'':' open'}><summary>✅ ${nOk} con stock · tocá para ver o cambiar</summary>
         <div class="mp-lista">${conStock.map(([x,i])=>fila(x,i)).join('')}</div></details>`:''}
       ${op?formAgregarMat(id,false):''}
     </div>`;
@@ -169,8 +179,9 @@ function seccionMateriales(p){
   const puedeCargar=(esSupDe(p)||esOp())&&r!=='lectura'&&p.estado!=='finalizado';
   return `<div class="dsec" id="mp-sec"><h3>📦 Materiales: planificado vs usado</h3>
     <div style="font-size:12px;color:var(--gris-m);margin-bottom:8px">${puedeCargar?'Cargá cuánto se usó de cada material (el total acumulado). ':''}${R.cerrado?'Proyecto finalizado: el desvío compara todo lo usado contra lo planificado.':'Mientras la obra sigue, el desvío marca solo lo que se pasó de lo planificado.'}</div>
-    ${R.sobre?`<div class="cst-aviso">⚠️ ${R.sobre} material${R.sobre>1?'es':''} por encima de lo planificado</div>`:''}
+    ${R.sobre?`<div class="cst-aviso">⚠️ ${R.sobre} material${R.sobre>1?'es':''} por encima de lo planificado: ${esc(it.filter(x=>{const d=desvioItem(x,R.cerrado);return d&&d.d>0;}).map(x=>x.clave).slice(0,3).join(', '))}${R.sobre>3?'…':''}</div>`:''}
     ${esAdmin()&&(R.cargados||R.cerrado)?`<div class="mp-usd ${R.usd>0?'rojo':'verde'}">🔒 Desvío en materiales: <b>${R.usd>0?'+':''}${usd(R.usd)}</b> <small>solo vos lo ves${R.sinPrecio?` · ${R.sinPrecio} ítem${R.sinPrecio>1?'s':''} sin costo cargado`:''}</small></div>`:''}
+    <details class="mp-tabla-d"${it.length<=6?' open':''}><summary>${puedeCargar?'✏️ Cargar lo usado':'📋 Ver la lista'} · ${it.length} materiales · ${R.cargados} con consumo cargado</summary>
     <div class="mp-tabla">
       <div class="mp-h"><span>Material</span><span>Plan</span><span>Usado</span><span>Desvío</span></div>
       ${it.map((x,i)=>{const dv=desvioItem(x,R.cerrado);const pr=esAdmin()?(typeof precioItem==='function'?precioItem(x.clave):listaCostos[x.clave]):null;
@@ -181,7 +192,7 @@ function seccionMateriales(p){
           <span class="${dv?(dv.d>0?(dv.pct===null||dv.pct>10?'rojo':'amar'):'verde'):''}">${dv?(dv.d>0?'+':'')+mpFmt(dv.d)+(dv.pct!==null?` <small>${dv.pct>0?'+':''}${Math.round(dv.pct)}%</small>`:''):'—'}
             ${dv&&pr&&pr.costo?`<small>🔒 ${dv.d>0?'+':''}${usd(dv.d*pr.costo)}</small>`:''}</span>
         </div>`}).join('')}
-    </div>
+    </div></details>
     ${puedeCargar?formAgregarMat(id,true):''}
   </div>`;
 }
