@@ -540,9 +540,37 @@ async function cotPasarAOC(pid,sinPreguntar){
   const c=cotDeProy(pid);
   if(c&&c.sin_costo){toast('⚠️ El precio no está completo (hay ítems sin costo): avisale al administrador');return;}
   if(c&&!['lista','autorizada'].includes(c.estado)){toast(c.estado==='pendiente'?'⏳ El precio todavía espera la autorización del administrador':'⚠️ Primero corregí el precio del presupuesto');return;}
-  if(!sinPreguntar&&!await confirmar(`¿${p.cli} aceptó el presupuesto${c?' de '+usd(c.precio_final)+' + IVA':''}? Se abre la nota como orden de compra confirmada: revisala, tildá que el cliente la confirmó y enviala.`)) return;
-  closeOverlay('m-det'); if(document.getElementById('m-crm')?.classList.contains('active')) crmCerrar(); closeOverlay('m-cot');
-  editarNota(pid,{sol:'Orden de compra confirmada',paso:6});
+  if(sinPreguntar){cotRevisarOC(pid);return;}
+  // Un toque (Cristian 11/12): se confirma acá y se envía sola, sin reabrir la nota. "Revisar la nota primero" es el camino de antes.
+  const dest=destinoNota(p.ficha)==='asignacion'?'al líder de operaciones':'a arquitectura';
+  const m=crmModal('m-acepta',265);
+  m.querySelector('.crm-body').innerHTML=`<div class="modal-title">✅ ${esc(p.cli)} aceptó</div>
+    <p style="font-size:15px;margin:6px 0 4px">¿El cliente confirmó el pedido${c?' de <b>'+usd(c.precio_final)+' + IVA</b>':''}?</p>
+    <p class="crm-ayuda">Pasa a orden de compra confirmada y va ${dest}.${typeof apr!=='undefined'&&apr.activa&&rol()!=='admin'?' Si el administrador ya aprobó este precio, no espera otra aprobación.':''}</p>
+    <button class="btn btn-verde" style="width:100%" id="acepta-ok" onclick="cotAceptarYEnviar('${esc(pid)}')">✅ Sí, confirmó: enviar</button>
+    <button class="btn btn-sec" style="width:100%;margin-top:8px" onclick="closeOverlay('m-acepta');cotRevisarOC('${esc(pid)}')">✏️ Cambió algo: revisar la nota primero</button>
+    <button class="btn btn-sec" style="width:100%;margin-top:8px" onclick="closeOverlay('m-acepta')">Cancelar</button>`;
+  openOverlay(m.id);
+}
+function cotCerrarTodo(){closeOverlay('m-det'); if(document.getElementById('m-crm')?.classList.contains('active')) crmCerrar(); if(document.getElementById('m-cot')) closeOverlay('m-cot');}
+// El camino largo: se abre la nota en el último paso, ya como orden de compra, para revisarla y enviarla
+function cotRevisarOC(pid){cotCerrarTodo();editarNota(pid,{sol:'Orden de compra confirmada',paso:6});}
+// Lo mismo que hace la nota al tildar "El cliente revisó y confirmó" y tocar Enviar, sin abrirla
+async function cotAceptarYEnviar(pid){
+  const b=document.getElementById('acepta-ok'); if(b){if(b.disabled) return; b.disabled=true;}
+  const p=todos[pid]; if(!p) return;
+  const f={...p.ficha,sol:'Orden de compra confirmada',confirmado:true,borrador:false};
+  const falta=NotaPedido.faltantes(f);
+  if(falta.length){closeOverlay('m-acepta');toast('⚠️ Antes de enviarla falta: '+falta[0]);cotRevisarOC(pid);return;}
+  const q=limpiar(p); q.ficha={...NotaPedido.compat(f),borrador:false};
+  try{await guardarProyectoOError(q);}catch(e){if(b) b.disabled=false;return;}
+  notaPrecio.abrir({proyectoId:pid},f);   // conserva el precio pedido o autorizado del presupuesto
+  const msg=await notaPrecio.guardado(pid,f);
+  cot.nota=null;
+  closeOverlay('m-acepta'); cotCerrarTodo();
+  if(/^⚠️/.test(msg||'')){toast(msg);refrescar();return;}
+  await moverEtapa(pid,destinoNota(f));
+  refrescar();
 }
 // Presupuesto armado con la nota de pedido, desde la ficha del contacto del CRM (no hay que cargar los datos de nuevo)
 function cotNotaDesdeOp(oid){
