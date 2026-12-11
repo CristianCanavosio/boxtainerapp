@@ -126,3 +126,4 @@ Lo anterior al 4/12 sale de lo que se fue registrando en el proyecto. El 4/12 Cr
 | 0057 | supervisor company responde consultas para Ventas y reconfirma la nota | #109 | 8/12/2026 · Cristian · corrida ("listo"; resultado del verificador sin detalle). ⚠️ 9/12 el verificador la mostró faltante en prueba; Cristian la corrió de nuevo el 9/12 · ✅ | 8/12/2026 · Cristian · corrida a la noche ("listo"; resultado del verificador sin detalle). PR #109 se había mergeado unos minutos antes, el mismo día |
 | 0058 | un solo rol Supervisor Aberturas y Muebles (Utilbox) | #113 | 9/12/2026 · Cristian · ✅ verificador | 9/12/2026 · Cristian · ✅ verificador |
 | 0059 | margen distinto para 20 y 40 pies | #115 | 9/12/2026 · Cristian · ✅ verificador | 9/12/2026 · Cristian · ✅ verificador (PR #115 mergeado el mismo día) |
+| 0060 | seguimiento de presupuestos (motivos de pérdida nuevos) | (este PR) | falta correr | falta correr |
