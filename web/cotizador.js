@@ -323,32 +323,10 @@ function cotFila(c){
     <div class="fh-s">${esc(c.cliente||'')}${veTodoCRM()?' · '+esc(nombreDe(c.vendedor_id)):''} · ${crmFecha(String(c.actualizado_en||c.creado_en).slice(0,10))}</div></div>
     <div style="text-align:right;flex:none"><b>${usd(p)}</b><div><span class="badge ${e[2]}">${e[0]} ${e[1]}</span></div></div></div>`;
 }
-const _crmPintarDetSinCot=crmPintarDet;
-crmPintarDet=function(){
-  _crmPintarDetSinCot();
-  const o=crmOp(crm.det); if(!o) return;
-  const paso=document.querySelector('#m-crm .crm-paso'); if(paso) paso.insertAdjacentHTML('afterend',cotSeccionOp(o));
-};
-// Pestaña "Cotizaciones" dentro del CRM
-const _renderCRMSinCot=renderCRM;
-renderCRM=function(){
-  if(crm.tab==='cotiz'&&(crm.falta||cot.falta)) crm.tab='hoy';
-  const tab=crm.tab;
-  if(tab==='cotiz') crm.tab='hoy';           // el CRM original no conoce la pestaña: se pinta y se reemplaza
-  _renderCRMSinCot();
-  crm.tab=tab;
-  const el=document.getElementById('crm-content'); if(!el||crm.falta||cot.falta) return;
-  const tabs=el.querySelector('.crm-tabs'); if(!tabs) return;
-  const n=veTodoCRM()?cotPend().length:cot.lista.filter(c=>c.vendedor_id===myId&&(['rechazada','autorizada'].includes(c.estado)||(typeof aprCotEstado==='function'&&aprCotEstado(c)==='devuelta'))).length;
-  (tabs.firstElementChild||tabs).insertAdjacentHTML(tabs.firstElementChild?'afterend':'beforeend',`<button class="chip${tab==='cotiz'?' active':''}" onclick="crmTab('cotiz')">🧮 Cotizaciones${n?` <span class="chip-n">${n}</span>`:''}</button>`);
-  if(tab!=='cotiz') return;
-  tabs.querySelectorAll('.chip').forEach(b=>b.classList.toggle('active',/Cotizaciones/.test(b.textContent)));
-  [...el.children].forEach(x=>{if(x!==tabs) x.remove();});
-  el.insertAdjacentHTML('beforeend',(veTodoCRM()?crmSelVendedor():'')+cotTabHTML());
-};
+// La pestaña de precios (autorizar / respuestas) la muestra Presupuestos (crm.js) con cotTabHTML()
 function cotTabHTML(){
   const l=cot.lista.filter(c=>!crm.vend||c.vendedor_id===crm.vend).sort((a,b)=>String(b.actualizado_en).localeCompare(String(a.actualizado_en)));
-  let h=`${puedeCrear()?'<button class="btn btn-nar crm-nuevo-btn" onclick="cotElegirOp()">📝 Nuevo presupuesto</button>':''}
+  let h=`${puedeCrear()?'<button class="btn btn-nar crm-nuevo-btn" onclick="segNuevo()">📝 Nuevo presupuesto</button>':''}
     <div class="fg" style="margin-top:8px"><input type="search" id="cot-q" placeholder="🔍 Buscar por cliente, número o producto" value="${esc(cot.q||'')}" oninput="cotBuscar(this.value)"></div>`;
   // buscando (pedido de Cristian 3/12): todas las que coinciden, también las ya aceptadas, para usarlas como base
   if(String(cot.q||'').trim()){
@@ -367,7 +345,7 @@ function cotTabHTML(){
   }
   const resto=l.filter(c=>veTodoCRM()?c.estado!=='pendiente':!(['rechazada','autorizada'].includes(c.estado)||(typeof aprCotEstado==='function'&&aprCotEstado(c)==='devuelta')));
   if(resto.length) h+=`<div class="sec-title" style="font-size:15px">Últimas cotizaciones</div><div class="card">${resto.slice(0,60).map(cotFila).join('')}</div>`;
-  else if(!l.length) h+='<div class="empty"><div class="em">🧮</div><h3>Todavía no hay cotizaciones</h3><p>Cotizá desde la ficha de cada contacto o con el botón de arriba.</p></div>';
+  else if(!l.length) h+='<div class="empty"><div class="em">🧮</div><h3>Todavía no hay cotizaciones</h3><p>Armá un presupuesto con el botón de arriba.</p></div>';
   return h;
 }
 // el buscador repinta solo la pestaña y deja el cursor donde estaba
@@ -392,7 +370,7 @@ function cotPintarElegir(){
 // Cuando la nota es un "Presupuesto", en el último paso aparece el precio al cliente de ESA nota
 // (tipología estándar o versión a medida). La base calcula con lo que sale de la nota + la receta de la
 // tipología, por el maestro de insumos; al vendedor le llega solo el precio. Al guardar, el cliente queda
-// en el CRM en Presupuesto. Cuando acepta, la nota pasa a orden de compra con ese precio.
+// en Presupuestos (seguimiento, crm.js) con recontactos a los 3 y 7 días. Cuando acepta, la nota pasa a orden de compra con ese precio.
 const cotDeProy=pid=>pid?cot.lista.filter(c=>c.origen==='nota'&&c.proyecto_id===pid).sort((a,b)=>String(b.creado_en).localeCompare(String(a.creado_en)))[0]||null:null;
 const cotTel=t=>String(t||'').replace(/\D/g,'').slice(-8);
 let cotNotaT=null, cotNotaSeq=0;
@@ -479,7 +457,7 @@ const notaPrecio={
       ${fila('Total con IVA','USD '+cotNum(Math.round(p*(1+iva))),true)}
       ${tc?`<div style="font-size:12px;color:#5E6675;margin-top:4px">Equivalente en pesos: ${cotArs(p*(1+iva)*tc)} (dólar ${crmNum(tc)}). Se factura al tipo de cambio del día del pago.</div>`:''}</div>`;
   },
-  // Después de guardar la nota: guarda el precio, deja al cliente en el CRM y, si el cliente aceptó, carga el valor de venta.
+  // Después de guardar la nota: guarda el precio, deja el presupuesto en seguimiento y, si el cliente aceptó, carga el valor de venta.
   // Devuelve el mensaje para el usuario ('' si esta nota no lleva precio).
   async guardado(pid,f,oid){
     if(!cotNotaVa(f,pid)) return '';
@@ -507,7 +485,7 @@ const notaPrecio={
       if(r.error) throw r.error;
       const g=await sb.from('cotizaciones').select('*').eq('id',r.data).single(); if(g.error) throw g.error;
       c=g.data; const i=cot.lista.findIndex(x=>x.id===c.id); if(i>=0) cot.lista[i]=c; else cot.lista.push(c);
-      // 3. si el cliente aceptó (orden de compra): el contacto pasa a Ganado y el precio queda como valor de venta
+      // 3. si el cliente aceptó (orden de compra): el seguimiento queda Aceptado y el precio queda como valor de venta
       let ganado=false;
       if(!presu&&['lista','autorizada'].includes(c.estado)&&!c.sin_costo){
         const a=await sb.rpc('cot_nota_aceptada',{p_proyecto:pid}); if(a.error) throw a.error;
@@ -517,12 +495,14 @@ const notaPrecio={
       }
       const o=await sb.from('oportunidades').select('*').eq('id',oid).single();
       if(!o.error){const j=crm.ops.findIndex(x=>x.id===oid); if(j>=0) crm.ops[j]=o.data; else crm.ops.unshift(o.data);}
-      if(!ganado&&!crmPendientes(oid).length&&CRM_AUTO.presupuesto){const t=CRM_AUTO.presupuesto;await crmNuevaTarea(oid,t[0],t[1],crmMas(t[2]),true);}
+      // recontactos a los 3 y 7 días (si no tenía ninguno agendado)
+      if(!ganado&&presu&&typeof segAgendarRecontactos==='function') await segAgendarRecontactos(oid);
       crmRefrescar();
       const cli=o.data?.cliente||f.cli||'El cliente';
-      if(ganado) return `✅ Orden de compra con ${usd(c.precio_final)} + IVA · ${cli} pasó a Ganado en el CRM`;
+      if(ganado) return `✅ Orden de compra con ${usd(c.precio_final)} + IVA · ${cli} quedó como Aceptado en Presupuestos`;
       if(!presu) return c.estado==='pendiente'?'⏳ Nota guardada: el precio cambió y espera la autorización del administrador':'✅ Nota guardada';
-      const crmTxt=nuevo?` · ${cli} quedó en el CRM en Presupuesto`:` · ${cli} está en el CRM en ${crmEt(o.data?.etapa||'presupuesto').t}`;
+      const pc=crmPendientes(oid)[0];
+      const crmTxt=nuevo?' · queda en Presupuestos con recontacto a los 3 y 7 días':pc?` · próximo recontacto ${crmCuandoTxt(pc.vence)}`:'';
       if(c.sin_costo) return `⚠️ Presupuesto guardado, pero el precio no está completo (${c.sin_costo} ítem${c.sin_costo>1?'s':''} sin costo): avisale al administrador`+crmTxt;
       if(c.estado==='pendiente') return '⏳ Presupuesto guardado: el precio más bajo espera la autorización del administrador'+crmTxt;
       if(typeof aprCotFrena==='function'&&aprCotFrena(c)) return '🛂 Presupuesto guardado: espera la aprobación del administrador antes de mandarlo'+crmTxt;
@@ -548,6 +528,7 @@ const notaPrecio={
       ${typeof aprCotAvisoHTML==='function'&&rol()!=='admin'?aprCotAvisoHTML(c):''}
       ${typeof bonBotonHTML==='function'?bonBotonHTML(c):''}
       ${puede?`<button class="btn btn-verde" style="width:100%;margin-top:8px" onclick="cotPasarAOC('${id}')">✅ El cliente aceptó: pasar a orden de compra</button>`:''}
+      ${presu&&typeof segBotonProy==='function'?segBotonProy(p):''}
       ${typeof puedeReusar==='function'&&puedeReusar(p)?`<button class="btn btn-sec" style="width:100%;margin-top:8px" onclick="reusarAbrir('${id}')">♻️ Usar como base para un pedido nuevo</button>`:''}
     </div>${c.estado==='pendiente'?cotLiderHTML(c):''}${typeof aprCotAvisoHTML==='function'&&rol()==='admin'?aprCotAvisoHTML(c):''}`;
   },
@@ -559,9 +540,37 @@ async function cotPasarAOC(pid,sinPreguntar){
   const c=cotDeProy(pid);
   if(c&&c.sin_costo){toast('⚠️ El precio no está completo (hay ítems sin costo): avisale al administrador');return;}
   if(c&&!['lista','autorizada'].includes(c.estado)){toast(c.estado==='pendiente'?'⏳ El precio todavía espera la autorización del administrador':'⚠️ Primero corregí el precio del presupuesto');return;}
-  if(!sinPreguntar&&!await confirmar(`¿${p.cli} aceptó el presupuesto${c?' de '+usd(c.precio_final)+' + IVA':''}? Se abre la nota como orden de compra confirmada: revisala, tildá que el cliente la confirmó y enviala.`)) return;
-  closeOverlay('m-det'); if(document.getElementById('m-crm')?.classList.contains('active')) crmCerrar(); closeOverlay('m-cot');
-  editarNota(pid,{sol:'Orden de compra confirmada',paso:6});
+  if(sinPreguntar){cotRevisarOC(pid);return;}
+  // Un toque (Cristian 11/12): se confirma acá y se envía sola, sin reabrir la nota. "Revisar la nota primero" es el camino de antes.
+  const dest=destinoNota(p.ficha)==='asignacion'?'al líder de operaciones':'a arquitectura';
+  const m=crmModal('m-acepta',265);
+  m.querySelector('.crm-body').innerHTML=`<div class="modal-title">✅ ${esc(p.cli)} aceptó</div>
+    <p style="font-size:15px;margin:6px 0 4px">¿El cliente confirmó el pedido${c?' de <b>'+usd(c.precio_final)+' + IVA</b>':''}?</p>
+    <p class="crm-ayuda">Pasa a orden de compra confirmada y va ${dest}.${typeof apr!=='undefined'&&apr.activa&&rol()!=='admin'?' Si el administrador ya aprobó este precio, no espera otra aprobación.':''}</p>
+    <button class="btn btn-verde" style="width:100%" id="acepta-ok" onclick="cotAceptarYEnviar('${esc(pid)}')">✅ Sí, confirmó: enviar</button>
+    <button class="btn btn-sec" style="width:100%;margin-top:8px" onclick="closeOverlay('m-acepta');cotRevisarOC('${esc(pid)}')">✏️ Cambió algo: revisar la nota primero</button>
+    <button class="btn btn-sec" style="width:100%;margin-top:8px" onclick="closeOverlay('m-acepta')">Cancelar</button>`;
+  openOverlay(m.id);
+}
+function cotCerrarTodo(){closeOverlay('m-det'); if(document.getElementById('m-crm')?.classList.contains('active')) crmCerrar(); if(document.getElementById('m-cot')) closeOverlay('m-cot');}
+// El camino largo: se abre la nota en el último paso, ya como orden de compra, para revisarla y enviarla
+function cotRevisarOC(pid){cotCerrarTodo();editarNota(pid,{sol:'Orden de compra confirmada',paso:6});}
+// Lo mismo que hace la nota al tildar "El cliente revisó y confirmó" y tocar Enviar, sin abrirla
+async function cotAceptarYEnviar(pid){
+  const b=document.getElementById('acepta-ok'); if(b){if(b.disabled) return; b.disabled=true;}
+  const p=todos[pid]; if(!p) return;
+  const f={...p.ficha,sol:'Orden de compra confirmada',confirmado:true,borrador:false};
+  const falta=NotaPedido.faltantes(f);
+  if(falta.length){closeOverlay('m-acepta');toast('⚠️ Antes de enviarla falta: '+falta[0]);cotRevisarOC(pid);return;}
+  const q=limpiar(p); q.ficha={...NotaPedido.compat(f),borrador:false};
+  try{await guardarProyectoOError(q);}catch(e){if(b) b.disabled=false;return;}
+  notaPrecio.abrir({proyectoId:pid},f);   // conserva el precio pedido o autorizado del presupuesto
+  const msg=await notaPrecio.guardado(pid,f);
+  cot.nota=null;
+  closeOverlay('m-acepta'); cotCerrarTodo();
+  if(/^⚠️/.test(msg||'')){toast(msg);refrescar();return;}
+  await moverEtapa(pid,destinoNota(f));
+  refrescar();
 }
 // Presupuesto armado con la nota de pedido, desde la ficha del contacto del CRM (no hay que cargar los datos de nuevo)
 function cotNotaDesdeOp(oid){

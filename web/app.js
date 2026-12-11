@@ -1323,7 +1323,7 @@ function verDetalle(id){
       pie.principal={t:'✏️ Terminar la nota',f:`closeOverlay('m-det');editarNota('${esc(id)}')`};
     }else if(e==='ventas'&&(esOp()||(cargoComoVentas()&&p.creadoPorId===myId))&&esPresupuesto(p)){
       // un presupuesto no va a arquitectura: primero el cliente lo acepta y pasa a orden de compra
-      acciones+=`<div class="accion"><p>Es un <b>presupuesto</b>. Cuando el cliente lo acepte, pasalo a orden de compra confirmada: se abre la nota ya cargada, la revisás y la enviás.</p></div>`;
+      acciones+=`<div class="accion"><p>Es un <b>presupuesto</b>. Cuando el cliente lo acepte, tocá <b>"✅ El cliente aceptó"</b>: con un toque pasa a orden de compra y se envía.</p></div>`;
       pie.principal={t:'✅ El cliente aceptó',f:`pasarAOC('${esc(id)}')`};
     }else if(e==='ventas'&&(esOp()||(cargoComoVentas()&&p.creadoPorId===myId))){
       if(typeof aprOCAccionHTML==='function') acciones+=aprOCAccionHTML(p);   // devuelta por el administrador: su comentario

@@ -267,7 +267,8 @@ async function generarOrdenesAuto(p,talleres){
 // ── formulario del pedido ──
 // Sugerencias que salen de la nota de pedido (el supervisor las revisa y corrige)
 const SUGERIR={
-  aluminio:c=>/^Ventana|^Puerta exterior · (?!Original)|^Mosquitero/.test(c),
+  // la puerta interior de aluminio también la hace la carpintería de aluminio (faltaba: no salía en la orden)
+  aluminio:c=>/^Ventana|^Puerta exterior · (?!Original)|^Puerta interior · Aluminio|^Mosquitero/.test(c),
   madera:c=>/^Puerta interior · Madera|Bajo mesada|Alacena|^Sanitario · Mueble/.test(c),
   aires:c=>/^Aire acondicionado|^Pre-instalación de aire/.test(c),
 };
