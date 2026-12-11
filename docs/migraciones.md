@@ -127,3 +127,4 @@ Lo anterior al 4/12 sale de lo que se fue registrando en el proyecto. El 4/12 Cr
 | 0058 | un solo rol Supervisor Aberturas y Muebles (Utilbox) | #113 | 9/12/2026 · Cristian · ✅ verificador | 9/12/2026 · Cristian · ✅ verificador |
 | 0059 | margen distinto para 20 y 40 pies | #115 | 9/12/2026 · Cristian · ✅ verificador | 9/12/2026 · Cristian · ✅ verificador (PR #115 mergeado el mismo día) |
 | 0060 | seguimiento de presupuestos (motivos de pérdida nuevos) y una sola aprobación (presupuesto → orden de compra) | #126 | 11/12/2026 · Cristian · ✅ verificador (probada en la vista previa) | 11/12/2026 · Cristian · ✅ verificador (confirmó "sí" después del merge de #126, el mismo día) |
+| 0061 | asignación automática al confirmar (supervisor, fechas, posición y órdenes de aberturas, muebles y aires) y N° por defecto de los Company | #128 | 11/12/2026 · Cristian · ✅ verificador | |

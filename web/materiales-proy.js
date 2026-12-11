@@ -31,7 +31,8 @@ function itemsMateriales(p){
   // lo de la nota + la receta de su tipología (si un material está en las dos, manda la receta).
   // La receta se toma hasta que se asigna: en obra queda lo que se fijó.
   let base=esNota(p)?NotaPedido.lineasCosteo(p.ficha).filter(x=>x.rubro==='mat'&&!MP_SOLO_COSTO.has(x.clave)):[];
-  const rec=etapaDe(p)==='ejecucion'?[]:lineasReceta(p).filter(x=>x.rubro==='mat');
+  // (0061: un proyecto asignado solo todavía no tiene la lista fija: se arma con la receta, igual que al asignar a mano)
+  const rec=etapaDe(p)==='ejecucion'&&(p.mats||[]).length?[]:lineasReceta(p).filter(x=>x.rubro==='mat');
   base=baseConReceta(p,base,rec);
   base.forEach(x=>{
     const s=g.find(y=>key(y.clave,y.det)===key(x.clave,x.det)); if(s) usados.add(s);

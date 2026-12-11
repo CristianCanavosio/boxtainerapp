@@ -242,7 +242,9 @@ async function aprOCResponder(id,ok){
   delete apr.com['p'+id];
   if(p){p.aprob=ok?'aprobada':'devuelta';p.aprobCom=com;if(ok){p.etapa=p.aprobDest||'arquitectura';}if(ORIG[id]) Object.assign(ORIG[id],{aprob:p.aprob,aprobCom:p.aprobCom,etapa:p.etapa});}
   closeOverlay('m-det'); refrescar(); programarRecarga(300);
-  toast(ok?'✅ Aprobada: pasó a '+aprDestino(p?.aprobDest):'↩️ Devuelta: el vendedor ve tu comentario');
+  // asignación automática (0061): al llegar al líder la base la asigna sola
+  if(ok&&p&&p.etapa==='asignacion'&&typeof oaListo!=='undefined'&&oaListo&&typeof avisoAsignacionAuto==='function') await avisoAsignacionAuto(id);
+  else toast(ok?'✅ Aprobada: pasó a '+aprDestino(p?.aprobDest):'↩️ Devuelta: el vendedor ve tu comentario');
   // QR para la planta (0047): al aprobar se genera y se muestra para imprimir (solo la primera vez)
   if(ok&&p&&!p.qr&&typeof qrAbrir==='function') setTimeout(()=>qrAbrir(id),300);
 }
