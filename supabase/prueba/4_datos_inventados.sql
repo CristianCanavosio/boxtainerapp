@@ -41,12 +41,13 @@ begin
   -- Los dos que siguen ya los aprobó el administrador (se cargan como si lo hubiera hecho desde la app)
   perform set_config('app.aprobando', '1', true);
 
-  -- Asignación: esperando que el líder asigne supervisor y fechas
+  -- Asignación: esperando que el líder asigne supervisor y fechas. Desde la 0061 una orden de compra se asigna sola
+  -- al llegar acá: esta queda en "Por asignar" porque tiene la pintura exterior a confirmar con el cliente.
   insert into proyectos (nombre, cliente, tipo, etapa, estado, valor_venta, creado_por, vendedor_id, vendedor, empresa, entrega, aprob_oc, aprob_oc_por, aprob_oc_en, ficha)
   values ('Módulo habitable 40 pies · Minera Puna (prueba)', 'Minera Puna (prueba)', 'Módulo habitable', 'asignacion', 'presupuesto', 13000, v2, v2,
           'Víctor Vendedor (prueba)', 'LT1 SAS', current_date + 30, 'aprobada', admin, now(),
           jsonb_build_object('v', 2, 'sol', 'Orden de compra confirmada', 'cli', 'Minera Puna (prueba)', 'tel', '387 555-0104',
-                             'empresa', 'LT1 SAS', 'unidades', 1, 'prod', 'Módulo habitable', 'obs', 'Datos inventados'))
+                             'empresa', 'LT1 SAS', 'unidades', 1, 'prod', 'Módulo habitable', 'obs', 'Datos inventados', 'pExtP', true))
   returning id into p2;
 
   -- Ejecución: en el taller, con supervisor, posición P1 y un parte diario

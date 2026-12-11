@@ -264,6 +264,33 @@ async function generarOrdenesAuto(p,talleres){
   return {ok,mal};
 }
 
+// Asignación automática (0061): lo que la nota manda a cada taller, para que la base genere las órdenes sola
+// cuando el proyecto llega a "Por asignar". Se guarda en proyectos.ordenes_auto cada vez que se guarda la nota.
+function ordenesAutoDe(p){
+  const o={};
+  TALLERES.forEach(k=>{const it=sugerenciasCarp(p,k); if(it.length) o[k]=it;});
+  return Object.keys(o).length?o:null;
+}
+// Lo que la base no puede hacer sola lo completa la app del líder o del admin al abrirse, sin que toquen nada:
+// la lista de materiales planificada (sale de la nota y de la receta) y las órdenes de los proyectos que se
+// cargaron antes de la 0061 (no tenían la lista de órdenes guardada). Una orden cancelada no se vuelve a generar.
+let _completandoAuto=false;
+async function completarAutoAsignados(){
+  if(_completandoAuto) return; _completandoAuto=true;
+  try{
+    for(const p of Object.values(todos)){
+      if(etapaDe(p)!=='ejecucion'||!esNota(p)) continue;
+      if(!(p.flujo||[]).some(f=>f.a==='ejecucion'&&/^Asignación automática/.test(f.autor||''))) continue;
+      if(typeof mpListo!=='undefined'&&mpListo&&!(p.mats||[]).length){
+        try{await fijarPlanMateriales(p);}catch(e){console.error('Lista de materiales automática',e);}
+      }
+      const ks=faltaPedir(p).filter(k=>!(p.pedidosCarp||[]).some(x=>x.taller===k));
+      if(ks.length) await generarOrdenesAuto(p,ks);
+    }
+  }catch(e){console.error(e);}
+  finally{_completandoAuto=false;}
+}
+
 // ── formulario del pedido ──
 // Sugerencias que salen de la nota de pedido (el supervisor las revisa y corrige)
 const SUGERIR={

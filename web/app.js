@@ -147,6 +147,7 @@ function aApp(r){
     // aprobación del administrador (migración 0033): solo se leen, la app nunca las escribe
     aprob:r.aprob_oc||null,aprobDest:r.aprob_oc_destino||null,aprobCom:r.aprob_oc_comentario||'',aprobEn:ts(r.aprob_oc_pedida_en),
     qr:!!r.qr_token,  // QR para la planta (migración 0047)
+    ordAuto:r.ordenes_auto??null,  // órdenes que sugiere la nota, para la asignación automática (0061)
     historial:[],costos:[],planos:[],flujo:[],consultas:[],incidencias:[],faltantes:[]};
 }
 async function cargarTodo(){
@@ -160,6 +161,7 @@ async function cargarTodo(){
     op?traerSinOrden('personal'):[],op?traerSinOrden('contenedores'):[],traerSinOrden('materiales')]);
   const T={};
   ps.forEach(r=>{T[r.id]=aApp(r)});
+  if(ps.length) oaListo='ordenes_auto' in ps[0];
   const en=(pid,fn)=>{const p=T[pid]; if(p) fn(p);};
   pres.forEach(r=>en(r.proyecto_id,p=>{p.presup={mat:Number(r.materiales)||0,mo:Number(r.mano_obra)||0,ter:Number(r.terceros)||0,otr:Number(r.otros)||0}}));
   pl.forEach(r=>en(r.proyecto_id,p=>p.planos.push({id:r.id,nombre:r.nombre,archivo:r.archivo||null,enlace:!r.archivo,url:r.enlace||'',
@@ -198,6 +200,7 @@ async function cargarTodo(){
   contenedores.forEach(x=>ORIGL.contenedores[x.id]=JSON.stringify(x));
   materiales.forEach(x=>ORIGL.materiales[x.id]=JSON.stringify(x));
   recalcular();
+  if(esOp()&&typeof completarAutoAsignados==='function') completarAutoAsignados();
 }
 
 // ════════════════════════════════════════════════
@@ -219,7 +222,16 @@ function aFila(p){
     vendedor_id:p.vendId||null,vendedor:p.vend||null,supervisor_id:p.supId||null,
     inicio:p.inicio||null,entrega:p.entrega||null,deposito:p.dep||null,prioridad:p.pri||'normal',
     personas:parseInt(p.pers)||0,observaciones:p.obs||null,ficha:p.ficha||{},nota_arquitectura:p.notaArq||null,
-    ...(posListo?{posicion:p.pos||null}:{})};
+    ...(posListo?{posicion:p.pos||null}:{}),
+    ...(oaListo&&esNota(p)&&escriboFicha(p)&&typeof ordenesAutoDe==='function'?{ordenes_auto:ordenesAutoDe(p)}:{})};
+}
+// Asignación automática (0061): la app le deja a la base lo que la nota manda a aberturas, muebles y aires,
+// así cuando el proyecto llega a "Por asignar" la base genera las órdenes sola. Solo lo manda quien puede cambiar la nota.
+let oaListo=false;
+function escriboFicha(p){
+  if(esOp()) return true;
+  const o=ORIG[p.id];
+  return (o?etapaDe(o):'ventas')==='ventas'&&cargoComoVentas();
 }
 const nuevos=(a,b)=>{const ids=new Set((b||[]).map(x=>x.id));return (a||[]).filter(x=>!ids.has(x.id));};
 const isoTs=t=>t?new Date(t).toISOString():undefined;
@@ -275,7 +287,8 @@ async function guardarProyectoOError(p){
       }
       // datos del proyecto: solo columnas que cambiaron
       const antes=aFila(o), cambios={};
-      for(const k in fila) if(JSON.stringify(fila[k])!==JSON.stringify(antes[k])) cambios[k]=fila[k];
+      // ordenes_auto se compara con lo que tiene la base (en los proyectos viejos está vacío)
+      for(const k in fila) if(JSON.stringify(fila[k])!==JSON.stringify(k==='ordenes_auto'?(o.ordAuto??null):antes[k])) cambios[k]=fila[k];
       if(Object.keys(cambios).length) chk(await sb.from('proyectos').update(cambios).eq('id',pid));
     }
     if(esAdmin()&&p.presup&&JSON.stringify(p.presup)!==JSON.stringify(o&&o.presup||null)){
@@ -283,6 +296,7 @@ async function guardarProyectoOError(p){
       chk(await sb.from('presupuestos').upsert({proyecto_id:pid,materiales:Number(x.mat)||0,mano_obra:Number(x.mo)||0,
         terceros:Number(x.ter)||0,otros:Number(x.otr)||0}));
     }
+    if('ordenes_auto' in fila) p.ordAuto=fila.ordenes_auto;
     ORIG[pid]=limpiar(p);
   }catch(e){
     toast(msgError(e));
@@ -1354,7 +1368,8 @@ function verDetalle(id){
       const sinSupComp=comp&&!Object.keys(roles).some(esSupCompany);
       // Sugerencia UX 5 (9/12): la asignación en pasos ordenados, con tilde en cada uno; el botón dice qué falta
       const supBox=`<div class="fg"><label>Supervisor</label><select id="as-sup" onchange="pasosAsignar('${esc(id)}')">${opcionesSupervisores(supSugerido(p),comp?'company':'comun')}</select>${supSugerido(p)&&!p.supId?`<div style="font-size:12px;color:var(--gris-m);margin-top:4px">Ya viene elegido el supervisor ${comp?'Company':'de proyectos a medida'}. Si hace falta, cambialo.</div>`:''}${sinSupComp?' <div style="font-size:12px;color:var(--rojo);margin-top:4px">Todavía no hay ningún Supervisor Company: el administrador lo asigna en Usuarios.</div>':''}</div>`;
-      acciones+=`<div class="accion asig"><p><b>Líder de operaciones:</b> seguí los pasos en orden. ${comp?'Es un producto <b>Company</b> (producción estándar): no hace falta validar el stock.':''}</p>
+      const sinAuto=oaListo?motivoSinAsignacionAuto(p):'';
+      acciones+=`<div class="accion asig">${sinAuto?`<p style="font-size:12px;background:#fff4e5;border-radius:8px;padding:6px 8px">⚙️ No se asignó solo porque ${esc(sinAuto)}. Asignalo a mano.</p>`:''}<p><b>Líder de operaciones:</b> seguí los pasos en orden. ${comp?'Es un producto <b>Company</b> (producción estándar): no hace falta validar el stock.':''}</p>
         <ol class="asig-pasos" id="asig-pasos"></ol>
         <div class="asig-h">1 · Stock de materiales${comp?'':' y 2 · Órdenes de trabajo'}</div>
         ${(()=>{const pm=materiales.filter(m=>String(m.proyId)===String(id)&&m.est!=='comprado');
@@ -1517,7 +1532,26 @@ async function moverEtapa(id,a){
   p.etapa=a; p.flujo=(p.flujo||[]); p.flujo.push({fecha:hoyISO(),a,autor:currentUser.nombre,autorId:myId});
   if(!await guardarProyecto(p)) return;
   closeOverlay('m-det'); refrescar();
+  if(a==='asignacion'&&oaListo){await avisoAsignacionAuto(id);return;}
   toast({arquitectura:'📐 Enviado a Arquitectura',asignacion:'🧭 Enviado al Líder de Operaciones',ventas:'↩️ Devuelto a Ventas'}[a]||'✅ Listo');
+}
+// Asignación automática (0061): al llegar a "Por asignar" la base lo asigna sola. Acá se cuenta qué pasó.
+async function avisoAsignacionAuto(id){
+  let r=null;
+  try{r=(await sb.from('proyectos').select('etapa,supervisor_id,numero_proyecto').eq('id',id).maybeSingle()).data;}catch(e){console.error(e);}
+  if(r&&r.etapa==='ejecucion'){
+    toast('✅ Confirmado y asignado solo a '+(nombreDe(r.supervisor_id)||'el supervisor')+(r.numero_proyecto?' · #️⃣ '+r.numero_proyecto:'')
+      +'. Las órdenes de aberturas, muebles y aires salen solas');
+  }else toast('🧭 Enviado al Líder de Operaciones: no se pudo asignar solo (revisá que la nota no tenga nada a confirmar con el cliente)');
+  programarRecarga(300);
+}
+// Por qué un proyecto quedó en "Por asignar" con la asignación automática prendida (las mismas reglas que _asignar_auto en la 0061)
+function motivoSinAsignacionAuto(p){
+  if(!esNota(p)) return 'es un proyecto cargado con la ficha vieja';
+  if(notaPendiente(p)) return 'la nota tiene un cambio que el cliente todavía no aprobó';
+  const pe=NotaPedido.pendientes(p.ficha); if(pe.length) return 'falta confirmar con el cliente: '+pe.join(', ').toLowerCase();
+  if(!(p.supId&&roles[p.supId]?.rol==='supervisor')&&!supervisoresDeTipo(esCompany(p)).length) return 'no hay ningún '+(esCompany(p)?'Supervisor Company':'supervisor de proyectos a medida');
+  return 'llegó antes de prender la asignación automática o algo falló';
 }
 // Pasos de la asignación (sugerencia UX 5): tilde en cada paso hecho y el botón de abajo dice cuántos faltan
 function pasosAsignar(id){

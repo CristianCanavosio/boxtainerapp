@@ -68,6 +68,10 @@ from (values
            and not exists(select 1 from perfiles where rol::text='carp_madera'), 'Un solo rol: Supervisor Aberturas y Muebles (Utilbox)'),
   ('0059', exists(select 1 from cot_parametros where clave='margen_20') and coalesce((select pg_get_functiondef(f) like '%-- 0059%' from to_regprocedure('public._cot_calc_nota(jsonb,text,text,integer)') f where f is not null), false), 'Margen distinto para 20 y 40 pies'),
   ('0060', exists(select 1 from pg_constraint where conname='perdido_con_razon' and pg_get_constraintdef(oid) like '%competencia%')
-           and coalesce((select pg_get_functiondef(f) like '%-- 0056 · 0060%' from to_regprocedure('public.oc_pedir_aprobacion(uuid,etapa_proy)') f where f is not null), false), 'Seguimiento de presupuestos y una sola aprobación')
+           and coalesce((select pg_get_functiondef(f) like '%-- 0056 · 0060%' from to_regprocedure('public.oc_pedir_aprobacion(uuid,etapa_proy)') f where f is not null), false), 'Seguimiento de presupuestos y una sola aprobación'),
+  ('0061', to_regprocedure('public._asignar_auto(uuid)') is not null
+           and exists(select 1 from information_schema.columns where table_schema='public' and table_name='proyectos' and column_name='ordenes_auto')
+           and exists(select 1 from pg_trigger where tgname='zz_asignar_al_llegar') and exists(select 1 from pg_trigger where tgname='zz_numerar_company'),
+           'Asignación automática al confirmar y N° por defecto de los Company')
 ) as m(migracion, ok, para_que)
 order by 1;
