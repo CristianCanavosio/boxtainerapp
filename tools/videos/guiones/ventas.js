@@ -8,6 +8,8 @@ module.exports={
       await g.pestana('proyectos');
       await g.tocar('#fab-proy',{espera:700});
     });
+    await g.decir('Primero elegí el camino: construcción modular, o contenedor marítimo si se vende tal cual, sin modificaciones.',
+      ()=>g.tocar('#nota [data-camino="modular"]'));
     await g.decir('Podés arrancar desde un modelo: Oficina ya trae los espacios, el piso y las aberturas.',
       ()=>g.tocar('#nota .modelo[data-modelo="oficina"]'));
     await g.decir('La empresa ya viene con la tuya. Elegí el tipo de solicitud y cargá el cliente con su correo: ahí le llega el PDF.',async()=>{
