@@ -224,3 +224,12 @@
 #np-recup .np-recup-b{display:flex;gap:8px}
 #np-recup .np-rb{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--borde);background:#fff;font-weight:700;font-size:14px;cursor:pointer}
 #np-recup .np-rb.on{background:var(--nar);border-color:var(--nar);color:#fff}
+/* dos caminos al empezar la nota (14/12) */
+#nota .caminos{display:grid;gap:12px;margin-top:6px}
+#nota .camino{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;border:2px solid var(--borde);border-radius:16px;padding:22px 14px;background:var(--chip);cursor:pointer;font:inherit;color:inherit}
+#nota .camino span{font-size:34px;line-height:1}
+#nota .camino b{font-size:18px}
+#nota .camino small{font-size:13px;color:var(--tx2);line-height:1.35}
+#nota .camino:hover,#nota .camino:focus-visible{border-color:var(--nar)}
+@media(min-width:700px){#nota .caminos{grid-template-columns:1fr 1fr}}
+#nota .camino-elegido{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px}
