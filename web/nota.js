@@ -284,7 +284,7 @@ function render(){agProgramar();
   if(paso===0){
     if(!d.camino)h=`<div class="paso-t">¿Qué vendés?</div><div class="paso-s">Elegí el camino. Lo podés cambiar después.</div>
     <div class="caminos">
-      <button class="camino" data-camino="modular"><span>🏗️</span><b>Construcción modular</b><small>Módulos, oficinas, sanitarios o cualquier contenedor con una modificación, aunque sea mínima</small></button>
+      <button class="camino" data-camino="modular"><span>🏗️</span><b>Construcción modular</b><small>Módulos, oficinas, sanitarios, pañoles, showrooms: todo lo que lleva alguna modificación, aunque sea mínima</small></button>
       <button class="camino" data-camino="contenedor"><span>🚢</span><b>Venta de contenedor marítimo</b><small>El contenedor solo, tal cual está en stock: entero, cortado o reefer, sin modificaciones</small></button>
     </div>`;
     else h=`<div class="paso-t">Cliente y pedido</div><div class="paso-s">El vendedor se completa solo con tu usuario.</div>
@@ -314,7 +314,7 @@ function render(){agProgramar();
       <div class="lbl" style="margin-top:12px">N° de serie <small>opcional · si son varias unidades, separalos con coma</small></div>
       <input type="text" data-i="serie" placeholder="Ej: ABCU 123456-7" autocomplete="off" value="${esc(d.serie||'')}"></div>`:`
     <div class="card"><div class="lbl">¿Qué se fabrica?</div>${ops('prod',PROD_MOD,d.cont?'':d.prod)}
-      <div class="lbl" style="margin-top:12px">Sobre un contenedor, con modificaciones</div>${ops('cont',Object.keys(CONT),d.cont)}
+      ${d.cont?`<div class="lbl" style="margin-top:12px">Contenedor de una nota anterior</div>${ops('cont',Object.keys(CONT),d.cont)}`:''}
       ${hayEstandar(d.prod)?`<div class="auto">⭐ ${d.estandar===d.prod?'Tiene cargada la <b>configuración estándar Company</b>: revisá los pasos siguientes y cambiá lo que haga falta.':'Este producto tiene <b>configuración estándar Company</b>.'}</div><button class="add" id="np-std" style="margin-top:6px">${d.estandar===d.prod?'↺ Volver a la configuración estándar':'⭐ Cargar la configuración estándar'}</button>`:''}
       ${esSolo(d.prod)?`<div class="auto">Contenedor entero: cargá en los pasos siguientes las modificaciones que lleva (los que no apliquen son opcionales).</div>`:''}</div>`}
     <div class="card"><div class="lbl">Tamaño de contenedor</div>${PROD_CORTE[d.prod]?`<div class="auto">${esc(d.prod)}: contenedor <b>${esc(PROD_CORTE[d.prod].tam)} cortado</b> a unos ${PROD_CORTE[d.prod].corte/100} m.</div>
