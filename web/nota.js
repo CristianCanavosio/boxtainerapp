@@ -43,6 +43,8 @@ const CORTINA='Cortina roller'; // opcional por ventana (Cristian 30/11); se cos
 // no tiene distribución, terminaciones, aberturas ni instalaciones. Con cualquier modificación, aunque sea mínima, es construcción modular.
 const CAMINOS={modular:'Construcción modular',contenedor:'Venta de contenedor marítimo'};
 const soloCont=()=>d.camino==='contenedor';
+// en construcción modular también se puede cortar un contenedor (Cristian 14/12)
+const CORTADOS=Object.keys(CONT).filter(k=>CONT[k].prod==='Contenedor cortado');
 // pasos que el camino contenedor marítimo no muestra
 const salta=i=>soloCont()&&i>=2&&i<=5;
 const esSolo=p=>p==='Contenedor'||soloCont(); // venta del contenedor sin transformar
@@ -314,7 +316,8 @@ function render(){agProgramar();
       <div class="lbl" style="margin-top:12px">N° de serie <small>opcional · si son varias unidades, separalos con coma</small></div>
       <input type="text" data-i="serie" placeholder="Ej: ABCU 123456-7" autocomplete="off" value="${esc(d.serie||'')}"></div>`:`
     <div class="card"><div class="lbl">¿Qué se fabrica?</div>${ops('prod',PROD_MOD,d.cont?'':d.prod)}
-      ${d.cont?`<div class="lbl" style="margin-top:12px">Contenedor de una nota anterior</div>${ops('cont',Object.keys(CONT),d.cont)}`:''}
+      <div class="lbl" style="margin-top:12px">Cortar un contenedor</div>${ops('cont',CORTADOS,d.cont)}
+      ${d.cont&&!CORTADOS.includes(d.cont)?`<div class="lbl" style="margin-top:12px">Contenedor de una nota anterior</div>${ops('cont',[d.cont],d.cont)}`:''}
       ${hayEstandar(d.prod)?`<div class="auto">⭐ ${d.estandar===d.prod?'Tiene cargada la <b>configuración estándar Company</b>: revisá los pasos siguientes y cambiá lo que haga falta.':'Este producto tiene <b>configuración estándar Company</b>.'}</div><button class="add" id="np-std" style="margin-top:6px">${d.estandar===d.prod?'↺ Volver a la configuración estándar':'⭐ Cargar la configuración estándar'}</button>`:''}
       ${esSolo(d.prod)?`<div class="auto">Contenedor entero: cargá en los pasos siguientes las modificaciones que lleva (los que no apliquen son opcionales).</div>`:''}</div>`}
     <div class="card"><div class="lbl">Tamaño de contenedor</div>${PROD_CORTE[d.prod]?`<div class="auto">${esc(d.prod)}: contenedor <b>${esc(PROD_CORTE[d.prod].tam)} cortado</b> a unos ${PROD_CORTE[d.prod].corte/100} m.</div>
