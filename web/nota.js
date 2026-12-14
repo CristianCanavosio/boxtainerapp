@@ -41,7 +41,7 @@ const CORTINA='Cortina roller'; // opcional por ventana (Cristian 30/11); se cos
 // Dos caminos al empezar la nota (pedido de Cristian 14/12): construcción modular o contenedor marítimo.
 // Contenedor marítimo = se vende tal cual, del stock (enteros, cortados y reefers, identificados por N° de serie):
 // no tiene distribución, terminaciones, aberturas ni instalaciones. Con cualquier modificación, aunque sea mínima, es construcción modular.
-const CAMINOS={modular:'Construcción modular',contenedor:'Contenedor marítimo'};
+const CAMINOS={modular:'Construcción modular',contenedor:'Venta de contenedor marítimo'};
 const soloCont=()=>d.camino==='contenedor';
 // pasos que el camino contenedor marítimo no muestra
 const salta=i=>soloCont()&&i>=2&&i<=5;
@@ -285,7 +285,7 @@ function render(){agProgramar();
     if(!d.camino)h=`<div class="paso-t">¿Qué vendés?</div><div class="paso-s">Elegí el camino. Lo podés cambiar después.</div>
     <div class="caminos">
       <button class="camino" data-camino="modular"><span>🏗️</span><b>Construcción modular</b><small>Módulos, oficinas, sanitarios o cualquier contenedor con una modificación, aunque sea mínima</small></button>
-      <button class="camino" data-camino="contenedor"><span>🚢</span><b>Contenedor marítimo</b><small>El contenedor solo, tal cual está en stock: entero, cortado o reefer, sin modificaciones</small></button>
+      <button class="camino" data-camino="contenedor"><span>🚢</span><b>Venta de contenedor marítimo</b><small>El contenedor solo, tal cual está en stock: entero, cortado o reefer, sin modificaciones</small></button>
     </div>`;
     else h=`<div class="paso-t">Cliente y pedido</div><div class="paso-s">El vendedor se completa solo con tu usuario.</div>
     <div class="card camino-elegido"><span>${soloCont()?'🚢':'🏗️'} <b>${esc(CAMINOS[d.camino])}</b></span><button class="x" data-camino="cambiar">Cambiar</button></div>
