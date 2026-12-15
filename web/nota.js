@@ -954,6 +954,10 @@ function elegirDibujo(adj){
 }
 // Arma el PDF que va al cliente: {blob,nombre}, o null si todavía no puede salir (aprobación del administrador)
 async function armarPDF(extra,pid){
+  // el precio de la nota abierta tiene que estar calculado antes de armar el PDF
+  if(esPresu()&&window.notaPrecio&&window.notaPrecio.preparar){
+    try{await window.notaPrecio.preparar(limpio(d),pid===undefined?opts.proyectoId:pid)}catch(e){console.error(e)}
+  }
   // aprobación del administrador (migración 0033): el presupuesto sale con precio solo cuando él lo aprueba
   if(esPresu()&&window.notaPrecio&&window.notaPrecio.bloqueoPDF){
     let bloq='';try{bloq=window.notaPrecio.bloqueoPDF(limpio(d),pid===undefined?opts.proyectoId:pid)}catch(e){console.error(e)}
