@@ -122,6 +122,21 @@ function maeBanoHTML(){
     <div style="color:var(--gris-m);margin-top:6px">Opcionales aparte: ducha, mampara y termotanque. El revestimiento símil mármol va por m².</div>
     <button class="btn btn-sec btn-sm" style="margin-top:8px" onclick="mae.sub='equiv';mae.busca='Baño';mae.eqAbierto=null;renderMaterialesTab();maeEqAbrir('Baño')">✏️ Cambiar el desglose</button></div>`;
 }
+// Cocina y habitación, a la vista como el baño (pedido de Cristian 15/12): qué suma cada espacio de la nota, con su costo
+function maeEspaciosHTML(){
+  const fila=(clave,nom,uni,nota)=>{const p=precioItem(clave);
+    return `<div style="display:flex;justify-content:space-between;gap:8px"><span>${esc(nom)}${uni?` <small style="display:inline;color:var(--gris-m)">${esc(uni)}</small>`:''}${nota?` <small style="display:inline;color:var(--gris-m)">· ${esc(nota)}</small>`:''}</span><span>${p&&p.costo!=null?usd(p.costo):'<span style="color:var(--rojo)">falta costo</span>'}</span></div>`};
+  const esp=(tit,lleva,ops,pie)=>`<div class="card" style="font-size:13px;margin:0"><b>${tit}</b>
+    <div style="color:var(--gris-m);margin:4px 0 6px">Lleva por defecto:</div>${lleva}
+    ${ops?`<div style="color:var(--gris-m);margin:6px 0 4px">Opcionales:</div>${ops}`:''}
+    <div style="color:var(--gris-m);margin-top:6px;font-size:12px">${pie}</div></div>`;
+  return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-bottom:10px">
+    ${esp('🍳 Cocina',fila('Cocina · Bacha monocomando','Bacha con grifería','c/u')+fila('Cocina · Bajo mesada','Bajo mesada','por metro','1,40 m por defecto')+fila('Cocina · Alacena','Alacena','por metro','1,40 m por defecto')+fila('Instalación sanitaria por ambiente','Instalación sanitaria','c/u'),
+      fila('Cocina · Cocina eléctrica','Cocina eléctrica','c/u'),'El revestimiento de la cocina va por m², solo si el vendedor lo elige.')}
+    ${esp('🛏️ Habitación',fila('Muro interior','Muro interior (tabique)','c/u')+['Aluminio','Chapa contenedor','Madera'].map(m=>fila('Puerta interior · '+m,'Puerta interior · '+m.toLowerCase(),'c/u')).join('')+fila(VENT_M2,'Ventana','por m²'),
+      '','El tipo de puerta interior lo elige el vendedor (una para todo el módulo). La ventana se cobra por m² de abertura.')}</div>
+    <div style="font-size:12px;color:var(--gris-m);margin:-4px 0 10px">En el costeo de cada proyecto, lo que suma cada baño, cocina y habitación aparece agrupado con su subtotal.</div>`;
+}
 // ── Insumos ──
 // Grupos en el orden en que se arma un módulo (pedido de Cristian 30/11: la lista ordenada y agrupada).
 // Cada insumo cae en el primer grupo cuyo patrón coincide con su nombre (o, si no, con su rubro). Dentro del grupo, por nombre.
@@ -170,6 +185,7 @@ function maeInsumosHTML(){
       <div style="margin-top:6px;font-size:12px;color:var(--gris)">Se importa apenas la elegís y te muestra el resultado. La planilla lleva las hojas Insumos_Maestra y Parametros (como "Cotizador Boxtainer.xlsx"). Cuando conectemos Flexxus, los costos van a llegar solos y esta importación queda como respaldo.</div></details></div>
     ${mae.imp?maeImpHTML():''}
     ${maeBanoHTML()}
+    ${maeEspaciosHTML()}
     <div class="fg"><input type="search" id="mae-busca" placeholder="🔍 Buscar insumo, código o rubro…" value="${esc(mae.busca)}" oninput="mae.busca=this.value;renderMaestro();maeFoco('#mae-busca')"></div>
     ${tc?'':`<div class="card" style="font-size:12px;color:var(--gris-m)">Para ver el precio en pesos, cargá el tipo de cambio en <a href="#" onclick="mae.sub='parametros';renderMaterialesTab();return false">⚙️ Parámetros</a>.</div>`}
     <datalist id="mi-unidades">${unidades.map(u=>`<option value="${esc(u)}">`).join('')}</datalist>
