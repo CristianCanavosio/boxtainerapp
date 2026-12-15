@@ -1283,6 +1283,11 @@ function tipoTrabajo(f){if(f.prod==='Contenedor')return 'Contenedor '+(/^40/.tes
 function lineasCosteo(){
   const out=[];const r2=x=>Math.round(x*100)/100;
   const add=(clave,rubro,unidad,cant,det='',pend=false)=>{if(!(cant>0))return;const ya=out.find(x=>x.clave===clave&&x.det===det);if(ya)ya.cant=r2(ya.cant+cant);else out.push({clave,rubro,unidad,cant:r2(cant),det,pend})};
+  // A qué espacio pertenece cada ítem (pedido de Cristian 15/12: el costeo agrupa lo que suma cada baño, cocina, habitación…).
+  // Solo marca: no cambia ninguna cantidad. Un ítem compartido (muros, puertas interiores, ventanas por m²) se reparte por espacio;
+  // lo que no se marca queda en "Resto del módulo".
+  const marcas={},marca=(clave,det,esp,cant)=>{if(!esp||!(cant>0))return;const k=clave+'|'+(det||''),m=marcas[k]||(marcas[k]={});m[esp]=(m[esp]||0)+cant};
+  const espDeVentana=v=>{const x=d.espacios.find(y=>y.tipo!==LIBRE&&etiqueta(y)===v.esp);return x?ESP[x.tipo]:''};
   const L=largoTot()/100,A=(Number(d.ancho)||0)/100,H=(Number(d.alto)||0)/100;
   const paredes=2*(L+A)*H, techo=L*A, piso=L*A;
   if(d.tam)add('Contenedor '+d.tam+(d.ot?' OT':'')+(d.prod==='Reefer'?' reefer '+(d.motor||'').toLowerCase():''),'mat','c/u',1);
@@ -1293,14 +1298,21 @@ function lineasCosteo(){
   esp.forEach(x=>{
     // el baño es un solo ítem con lo fijo (inodoro, vanitory, lavamatic y espejo, pedido de Cristian 30/11). Cada pieza sigue
     // en la lista para el taller, con costo 0 (queda incluida en "Baño"). El termotanque es el de Instalaciones.
-    if(x.tipo==='bano')add(BANO,'mat','c/u',1);
+    if(x.tipo==='bano'){add(BANO,'mat','c/u',1);marca(BANO,'','Baño',1)}
     // bajo mesada y alacena van por metro de mesada (pedido de Cristian 27/11)
-    (x.items||[]).forEach(it=>{if(x.tipo==='bano'&&it==='Termotanque')return;x.tipo==='cocina'&&(it==='Bajo mesada'||it==='Alacena')?add('Cocina · '+it,'mat','ml',mlDe(x)):add((x.tipo==='bano'?'Sanitario · ':'Cocina · ')+it,'mat','c/u',1)})});
+    (x.items||[]).forEach(it=>{if(x.tipo==='bano'&&it==='Termotanque')return;
+      if(x.tipo==='cocina'&&(it==='Bajo mesada'||it==='Alacena')){add('Cocina · '+it,'mat','ml',mlDe(x));marca('Cocina · '+it,'',ESP.cocina,mlDe(x));return}
+      const k=(x.tipo==='bano'?'Sanitario · ':'Cocina · ')+it;add(k,'mat','c/u',1);marca(k,'',ESP[x.tipo],1)})});
   // cada baño y cada habitación llevan sí o sí tabique y puerta (pedido de Cristian 27/11)
   const T=tabs(),nCerr=cerrados();
   const nPInt=nPuertasInt();   // la planta libre no lleva puerta propia
   add(MURO,'mat','c/u',murosInternos());
   if(humedos.length)add('Instalación sanitaria por ambiente','mat','c/u',humedos.length);
+  humedos.forEach(x=>marca('Instalación sanitaria por ambiente','',ESP[x.tipo],1));
+  // muros y puertas interiores: uno por baño y habitación primero (los llevan sí o sí), lo que sobra a los demás espacios
+  const reparto=(clave,n)=>{const orden=esp.filter(x=>x.tipo!==LIBRE).sort((a,b)=>(/^(bano|habitacion)$/.test(b.tipo)?1:0)-(/^(bano|habitacion)$/.test(a.tipo)?1:0));
+    orden.forEach(x=>{if(n>0){marca(clave,'',ESP[x.tipo],1);n--}})};
+  reparto(MURO,murosInternos());
   const enZona=u=>Math.max(1,esp.filter(x=>x.ubi===u).length);
   const Lz=u=>{const i=UBI.indexOf(u);return d.tab&&i>=0?largoZona(T,i)/T.Li*L:L/3};
   let humedo=0;
@@ -1309,9 +1321,9 @@ function lineasCosteo(){
   const companyMel=/Company$/.test(d.prod||'')&&(d.rev||[]).length===1&&d.rev[0]==='Melamina';
   humedos.forEach(x=>{const m=2*(Lz(x.ubi)+A)*H/enZona(x.ubi)*REV_DESP;humedo+=m;
     // Company con melamina: las paredes ya están en los 140 / 70 m²; el techo se cotiza igual (antes el return lo salteaba)
-    if(lleva(x.rev)&&!(companyMel&&x.rev==='Melamina'))x.rev==='Melamina'?add(MELAMINA,'mat','m²',m):add('Revestimiento '+x.rev.toLowerCase()+' (baño/cocina)','mat','m²',m,etiqueta(x));
+    if(lleva(x.rev)&&!(companyMel&&x.rev==='Melamina')){if(x.rev==='Melamina'){add(MELAMINA,'mat','m²',m);marca(MELAMINA,'',ESP[x.tipo],m)}else add('Revestimiento '+x.rev.toLowerCase()+' (baño/cocina)','mat','m²',m,etiqueta(x))}
     const mT=Lz(x.ubi)*A/enZona(x.ubi)*REV_DESP;if(companyMel&&x.revT==='PVC')return;if(lleva(x.revT))humedoT+=mT;
-    if(lleva(x.revT))x.revT==='Melamina'?add(MELAMINA,'mat','m²',mT):add('Revestimiento de techo '+x.revT.toLowerCase()+' (baño/cocina)','mat','m²',mT,etiqueta(x))});
+    if(lleva(x.revT)){if(x.revT==='Melamina'){add(MELAMINA,'mat','m²',mT);marca(MELAMINA,'',ESP[x.tipo],mT)}else add('Revestimiento de techo '+x.revT.toLowerCase()+' (baño/cocina)','mat','m²',mT,etiqueta(x))}});
   // terminaciones
   // pintura: un solo ítem (exterior + interior), en tachos de 20 l. Se redondea para arriba al final.
   // Los m² de cada cara salen de la medida del módulo (m2Cara, pedido de Cristian 30/11).
@@ -1341,7 +1353,7 @@ function lineasCosteo(){
     if(!dest.length){add(v==='Melamina'?MELAMINA:'Revestimiento interior · '+v,'mat','m²',resto/d.rev.length);return}
     const n=d.rev.length>1?dest.filter(x=>d.revAsig[x.k]===v).length:dest.length;
     if(n)add(v==='Melamina'?MELAMINA:'Revestimiento interior · '+v,'mat','m²',resto*n/dest.length)});
-  if(nPInt&&d.pInterior!==NO)add(d.pInterior?'Puerta interior · '+d.pInterior:'Puerta interior','mat','c/u',nPInt);
+  if(nPInt&&d.pInterior!==NO){const k=d.pInterior?'Puerta interior · '+d.pInterior:'Puerta interior';add(k,'mat','c/u',nPInt);reparto(k,nPInt)}
   // aberturas
   if(d.puertaP)add('Puerta exterior (a confirmar)','mat','c/u',d.puertas.length||1,'',true);
   else if(d.segunPlano&&!d.sinPuertas&&!d.puertas.some(p=>p.tipo))add('Puerta exterior (según plano)','mat','c/u',1,'',true);
@@ -1354,15 +1366,19 @@ function lineasCosteo(){
   const hueco=soloHueco();
   // rubros (decisión de Cristian 30/11): la mano de obra del taller va toda en los USD 80 por m²; las ventanas son de la
   // carpintería (Terceros) y el hueco suma como material
+  const m2De=v=>{const m=String(v.med||'').match(/(\d+) × (\d+)/);return (Number(v.ancho)||(m?+m[1]:0))*(Number(v.alto)||(m?+m[2]:0))/10000};
   if(hueco)add(HUECO_M2,'mat','m²',m2V);
   // Company: cada ventana se cobra con el insumo "Ventana Company" (precio por unidad), no por m² (Cristian 4/12, 0051)
   else if(/Company$/.test(d.prod||''))add('Ventana Company','ter','c/u',d.ventanas.length);
   else{add(VENT_M2,'ter','m²',m2V);if(esDVH())add(DVH_M2,'ter','m²',m2V)}
-  d.ventanas.forEach(v=>{if(hueco){if(v.prot==='Reja')add('Reja de ventana','mat','c/u',1);return}
-    add('Ventana '+(lleva(d.linea)?d.linea:'')+(esDVH()&&d.linea!=='DVH'?' DVH':'')+' · '+(v.med==='Otra'?'medida especial':(v.med||'').replace(' (baño)','')),'mat','c/u',1,v.med==='Otra'?v.ancho+' × '+v.alto+' cm':'');
-    if(v.prot==='Reja')add('Reja de ventana','mat','c/u',1);if(v.prot==='Mosquitero')add('Mosquitero','mat','c/u',1);
+  d.ventanas.forEach(v=>{const e=espDeVentana(v),mk=(k,c,det='')=>marca(k,det,e,c);
+    if(hueco){mk(HUECO_M2,m2De(v));if(v.prot==='Reja'){add('Reja de ventana','mat','c/u',1);mk('Reja de ventana',1)}return}
+    if(/Company$/.test(d.prod||''))mk('Ventana Company',1);else{mk(VENT_M2,m2De(v));if(esDVH())mk(DVH_M2,m2De(v))}
+    const kv='Ventana '+(lleva(d.linea)?d.linea:'')+(esDVH()&&d.linea!=='DVH'?' DVH':'')+' · '+(v.med==='Otra'?'medida especial':(v.med||'').replace(' (baño)','')),dv=v.med==='Otra'?v.ancho+' × '+v.alto+' cm':'';
+    add(kv,'mat','c/u',1,dv);mk(kv,1,dv);
+    if(v.prot==='Reja'){add('Reja de ventana','mat','c/u',1);mk('Reja de ventana',1)}if(v.prot==='Mosquitero'){add('Mosquitero','mat','c/u',1);mk('Mosquitero',1)}
     // cortina opcional por ventana (decisión de Cristian 30/11): una por ventana marcada, insumo de "Cortina roller"
-    if(v.cortina===CORTINA)add(CORTINA,'mat','c/u',1)});
+    if(v.cortina===CORTINA){add(CORTINA,'mat','c/u',1);mk(CORTINA,1)}});
   // instalaciones
   const el=Object.values(d.elec||{});
   if(!esSolo(d.prod)&&!d.sinElec)add('Tablero y disyuntor','mat','c/u',1);
@@ -1387,6 +1403,9 @@ function lineasCosteo(){
   // varias unidades iguales: todo se multiplica por la cantidad
   const u=unidades();if(u>1)out.forEach(x=>x.cant=r2(x.cant*u));
   out.forEach(x=>{if(x.unidad===PINT_UNI)x.cant=Math.ceil(x.cant-1e-9)});
+  // espacio de cada ítem (también por la cantidad de unidades); los revestimientos de baño/cocina ya traen el espacio en el detalle
+  out.forEach(x=>{const m=marcas[x.clave+'|'+(x.det||'')];if(m){x.esp={};Object.keys(m).forEach(k=>x.esp[k]=r2(m[k]*u))}
+    else{const e=d.espacios.find(y=>ITEMS[y.tipo]&&/\(baño\/cocina\)$/.test(x.clave)&&etiqueta(y)===x.det);if(e)x.esp={[ESP[e.tipo]]:x.cant}}});
   return out;
 }
 // ── Breve descripción para quien aprueba (pedido de Cristian 27/11): 6 a 8 renglones con lo que se pidió ──

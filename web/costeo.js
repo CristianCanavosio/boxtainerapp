@@ -63,15 +63,38 @@ const num=v=>{const n=Number(String(v).replace(',','.'));return isFinite(n)?n:0}
 const cstCero=x=>!x.costo||!Number(x.sub);
 const fmt2=n=>(Math.round(n*100)/100).toLocaleString('es-AR');
 
+// Pedido de Cristian 15/12: para aprobar más rápido, lo que suma cada espacio va junto (el mueble de la cocina con el
+// revestimiento de la cocina, como ya pasaba con el baño). Primero baño, cocina, habitación y oficina, cada uno con su
+// subtotal; el resto (contenedor, revestimientos generales, pintura, mano de obra…) queda como siempre en "Resto del módulo".
+// Un ítem compartido (muros, puertas interiores, ventanas por m²) se muestra partido en cada espacio. Solo cambia la vista.
+const CST_ESP=[['Baño','🚽'],['Cocina','🍳'],['Habitación','🛏️'],['Oficina','💼']];
+function cstGrupos(lineas){
+  const g={},resto=[],r2=n=>Math.round(n*100)/100;
+  CST_ESP.forEach(([e])=>g[e]=[]);
+  lineas.forEach(x=>{
+    const esp=Object.entries(x.esp||{}).filter(([e,c])=>g[e]&&c>0);
+    if(!esp.length){resto.push(x);return}
+    // si el administrador corrigió la cantidad, cada parte cambia en la misma proporción
+    const f=x.cantNota>0?x.cant/x.cantNota:1;let usado=0;
+    esp.forEach(([e,c])=>{const cant=r2(c*f);usado+=cant;g[e].push({...x,cant,sub:cant*(x.costo||0),off:r2(x.cant-cant),parte:esp.length>1||c<x.cantNota-0.005?'parte de '+fmt2(x.cant)+' '+x.unidad:''})});
+    const queda=r2(x.cant-usado);
+    if(queda>0.005)resto.push({...x,cant:queda,sub:queda*(x.costo||0),off:r2(usado),parte:'parte de '+fmt2(x.cant)+' '+x.unidad});
+  });
+  const out=CST_ESP.filter(([e])=>g[e].length).map(([e,ic])=>({tit:ic+' '+e,filas:g[e],sub:g[e].reduce((s,x)=>s+x.sub,0)}));
+  if(!out.length) return [{tit:'',filas:resto}];
+  if(resto.length) out.push({tit:'🏗️ Resto del módulo',filas:resto,sub:resto.reduce((s,x)=>s+x.sub,0)});
+  return out;
+}
 function seccionCosteo(p){
   if(!esAdmin()) return '';
   if(!costeoListo) return `<div class="dsec"><h3>🔒 Costeo del pedido</h3><div style="font-size:13px">Para activarlo hay que correr la migración <b>0004_costeo_solo_admin.sql</b> en Supabase.</div></div>`;
   if(!esNota(p)) return `<div class="dsec"><h3>🔒 Costeo del pedido</h3><div style="font-size:13px">Este proyecto tiene la ficha anterior: el costeo automático necesita la nota de pedido nueva.</div></div>`;
   const c=costeoDe(p), id=esc(p.id), val=Number(p.val)||0;
   const margen=val?val-c.total:null;
+  // x.off: en un ítem repartido entre espacios, lo que tiene el resto (la corrección cambia solo esta parte)
   const cstFila=x=>`<div class="cst-f ${x.costo||x.fuente==='incluido'?'':'sinp'}">
-        <span>${esc(x.clave)}${x.det?`<small>${esc(x.det)}</small>`:''}</span>
-        <span><input type="number" step="0.01" value="${x.cant}" title="Cantidad calculada de la nota: corregila solo si hace falta" onchange="ajustarCant('${id}',${esc(JSON.stringify(x.k))},this.value,${x.cantNota})">
+        <span>${esc(x.clave)}${x.det||x.parte?`<small>${esc([x.det,x.parte].filter(Boolean).join(' · '))}</small>`:''}</span>
+        <span><input type="number" step="0.01" value="${x.cant}" title="Cantidad calculada de la nota: corregila solo si hace falta" onchange="ajustarCant('${id}',${esc(JSON.stringify(x.k))},${x.off?`this.value===''?'':String(num(this.value)+${x.off})`:'this.value'},${x.cantNota})">
           <small>${esc(x.unidad)}${x.ajustada?' · corregido':''}${x.receta?' · receta':''}</small></span>
         <span class="cst-pu">${x.fuente==='incluido'?'<small>incluido en instalación eléctrica</small>':x.costo?usd(x.costo)+(x.fuente==='viejo'?'<small>precio viejo</small>':''):'<b style="color:var(--rojo)">sin precio</b>'}</span>
         <span class="cst-sub">${x.costo!=null?usd(x.sub):'—'}</span></div>`;
@@ -87,7 +110,7 @@ function seccionCosteo(p){
     ${c.pend.length?`<div class="cst-aviso amar">Hay ítems "a confirmar" en la nota: el costo puede cambiar.</div>`:''}
     <div class="cst-tabla">
       <div class="cst-h"><span>Ítem</span><span>Cant.</span><span>Costo u.</span><span>Subtotal</span></div>
-      ${c.lineas.filter(x=>!cstCero(x)).map(cstFila).join('')}
+      ${cstGrupos(c.lineas.filter(x=>!cstCero(x))).map(g=>(g.tit?`<div class="cst-g"><span>${g.tit}</span><span>${usd(g.sub)}</span></div>`:'')+g.filas.map(cstFila).join('')).join('')}
       ${c.extras.map(x=>`<div class="cst-f extra">
         <span>${esc(x.desc)}<small>${esc(RUBROS[x.rubro]||'Otros')} · agregado a mano <a href="#" onclick="quitarExtra(event,'${id}',${x.i})">quitar</a></small></span>
         <span>${fmt2(Number(x.cant)||0)}</span><span>${usd(x.costo)}</span><span class="cst-sub">${usd(x.sub)}</span></div>`).join('')}
