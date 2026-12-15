@@ -126,7 +126,8 @@ const REV_EXT=['Sin revestimiento','Megacold','Chapa prepintada negra','Chapa pr
 const nuevaPuerta=()=>({tipo:'',med:'',ancho:'',alto:'',pared:'',pos:'',mano:'',prot:''});
 const ITEMS={bano:['Inodoro','Bacha','Mueble','Lavamatic','Espejo','Ducha','Mampara','Termotanque','Bidet','Mingitorio'],cocina:['Bacha monocomando','Bajo mesada','Alacena','Cocina eléctrica']};
 // Lo mínimo que lleva cada ambiente, ya marcado al agregarlo (pedido de Cristian 27/11): el vendedor suma o saca lo demás.
-// Baño: inodoro, lavamatic y vanitory (bacha con grifería + mueble), más un ventiluz, tabique y puerta interior.
+// Baño: inodoro, lavamatic y vanitory (bacha con grifería + mueble), más tabique y puerta interior.
+// La ventana del baño no se agrega sola: el vendedor carga la que quiera en Aberturas (Cristian 15/12).
 // Si lleva bidet no va el lavamatic. Cocina: bacha con grifería, bajo mesada y alacena (por metro). Habitación: ventana, tabique y puerta.
 // Baño (pedido de Cristian 30/11): en todos los casos lleva inodoro, vanitory (bacha con grifería + mueble), lavamatic y espejo,
 // con revestimiento símil mármol. Eso es un solo ítem "Baño" en el costo (su desglose está en Materiales y costos → Ítems de proyectos).
@@ -229,12 +230,11 @@ const unidades=()=>Math.max(1,Math.floor(Number(d.unidades))||1);
 const cuenta=k=>d.espacios.filter(x=>x.tipo===k).length;
 function etiqueta(x){const n=d.espacios.filter(y=>y.tipo===x.tipo);return ESP[x.tipo]+(n.length>1?' '+(n.indexOf(x)+1):'')}
 const nid=()=>Math.random().toString(36).slice(2,8);
-// Agrega un espacio con lo que lleva por defecto. El baño trae su ventiluz y la habitación su ventana (falta elegir pared y medida).
+// Agrega un espacio con lo que lleva por defecto. La habitación trae su ventana (falta elegir pared y medida); el baño no trae ventana.
 function nuevoEsp(tipo,ubi){
   if(tipo!==LIBRE&&plantaLibre()){d.espacios=[];d.tab=null;d.ventanas.forEach(v=>{if(v.esp==='Planta libre')v.esp=''});toast('Se sacó la planta libre: ahora el contenedor tiene espacios definidos')}
   const x={id:nid(),tipo,ubi:ubi||'',items:(DEF_ITEMS[tipo]||[]).slice()};if(tipo==='cocina')x.ml=ML_COCINA;if(tipo==='bano')x.rev=REV_BANO;
   d.espacios.push(x);
-  if(tipo==='bano'&&!d.sinVentanas)d.ventanas.push({esp:etiqueta(x),med:'60 × 40 (baño)',ancho:'60',alto:'40',tipo:tiposVentana().includes('Ventiluz')?'Ventiluz':'',pared:'',pos:x.ubi||'',prot:'',auto:x.id});
   if(tipo==='habitacion'&&!d.sinVentanas)d.ventanas.push({esp:etiqueta(x),med:'',ancho:'',alto:'',tipo:'',pared:'',pos:x.ubi||'',prot:'',auto:x.id});
   return x}
 // las ventanas que trajo un espacio siguen su nombre (Baño → Baño 1 cuando se agrega otro)
@@ -335,7 +335,7 @@ function render(){agProgramar();
     h=`<div class="paso-t">Distribución</div><div class="paso-s">Cada espacio se personaliza por separado. Elegí qué querés poner y tocá en el dibujo dónde va.</div><div class="card">${libreHTML()}</div><div class="card" id="np-croq">${croquisEsp()}</div><div class="card">
     ${ESP_DEF.concat(cuenta(LIBRE)&&!plantaLibre()?[LIBRE]:[]).map(k=>`<div class="esp"><div class="esp-h"><b>${ESP[k]}</b><div class="cnt"><button data-menos="${k}">−</button><span>${cuenta(k)}</span><button data-mas="${k}">+</button></div></div>
       ${d.espacios.filter(x=>x.tipo===k).map(x=>`<div class="sub"><div class="lbl">${esc(etiqueta(x))}: ¿dónde va?</div>${ops('ubi.'+x.id,UBI,x.ubi||'')}${puertaOps(x)}${k==='habitacion'?`<div class="auto" style="margin-top:6px">Ya trae su ventana (elegí medida y pared en Aberturas), tabique y puerta.</div>`:''}
-      ${ITEMS[k]?`${k==='bano'?`<div class="auto" style="margin-top:10px">🚽 El baño lleva siempre <b>inodoro, vanitory con grifería, lavamatic (ducha higiénica) y espejo</b>, con revestimiento símil mármol. También ventiluz (elegí la pared en Aberturas), tabique y puerta.</div><div class="lbl" style="margin-top:10px">Opcionales <small>tocá lo que lleve</small></div>${multi('it.'+x.id,ITEMS.bano.filter(i=>!BANO_FIJO.includes(i)),x.items,itemTxt)}${(x.items||[]).includes('Termotanque')?`<div class="auto" style="margin-top:6px">Los litros y el tipo del termotanque se eligen en Instalaciones.</div>`:''}`:`<div class="lbl" style="margin-top:10px">¿Qué lleva ${esc(etiqueta(x).toLowerCase())}? <small>tocá todo lo que aplique</small></div>${multi('it.'+x.id,ITEMS[k],x.items,itemTxt)}`}${k==='cocina'?`<div class="lbl" style="margin-top:10px">Metros de mesada <small>bajo mesada y alacena se cotizan por metro</small></div><div class="unidad"><input type="number" inputmode="decimal" step="0.1" min="0.5" data-esml="${esc(x.id)}" value="${esc(x.ml??ML_COCINA)}"><b>m</b></div>`:''}<div class="lbl" style="margin-top:10px">Revestimiento de paredes</div>${opsNo('rh.'+x.id,REV_HUM,x.rev||NO)}<div class="lbl" style="margin-top:10px">Revestimiento de techo</div>${opsNo('rt.'+x.id,REV_HUM,x.revT||NO)}`:''}</div>`).join('')}</div>`).join('')}
+      ${ITEMS[k]?`${k==='bano'?`<div class="auto" style="margin-top:10px">🚽 El baño lleva siempre <b>inodoro, vanitory con grifería, lavamatic (ducha higiénica) y espejo</b>, con revestimiento símil mármol. También tabique y puerta. La ventana del baño, si lleva, se carga en Aberturas.</div><div class="lbl" style="margin-top:10px">Opcionales <small>tocá lo que lleve</small></div>${multi('it.'+x.id,ITEMS.bano.filter(i=>!BANO_FIJO.includes(i)),x.items,itemTxt)}${(x.items||[]).includes('Termotanque')?`<div class="auto" style="margin-top:6px">Los litros y el tipo del termotanque se eligen en Instalaciones.</div>`:''}`:`<div class="lbl" style="margin-top:10px">¿Qué lleva ${esc(etiqueta(x).toLowerCase())}? <small>tocá todo lo que aplique</small></div>${multi('it.'+x.id,ITEMS[k],x.items,itemTxt)}`}${k==='cocina'?`<div class="lbl" style="margin-top:10px">Metros de mesada <small>bajo mesada y alacena se cotizan por metro</small></div><div class="unidad"><input type="number" inputmode="decimal" step="0.1" min="0.5" data-esml="${esc(x.id)}" value="${esc(x.ml??ML_COCINA)}"><b>m</b></div>`:''}<div class="lbl" style="margin-top:10px">Revestimiento de paredes</div>${opsNo('rh.'+x.id,REV_HUM,x.rev||NO)}<div class="lbl" style="margin-top:10px">Revestimiento de techo</div>${opsNo('rt.'+x.id,REV_HUM,x.revT||NO)}`:''}</div>`).join('')}</div>`).join('')}
     </div><div class="card"><div class="lbl">Croquis o plano del cliente <small>recomendado · hasta ${MAX_CROQUIS} archivos</small></div>
       ${opts.croquisPrevios?`<div class="auto">Ya ${opts.croquisPrevios===1?'hay 1 archivo subido':'hay '+opts.croquisPrevios+' archivos subidos'} en este proyecto.</div>`:''}
       ${archivos.map((f,i)=>`<div class="auto">📎 ${esc(f.name)}: se sube al guardar <button class="x" data-quitaf="${i}">Quitar</button></div>`).join('')}
@@ -377,7 +377,7 @@ function render(){agProgramar();
       ${d.sinPuertas?'':'<button class="add" id="np-add-p">+ Agregar puerta</button>'}</div>
     <div class="card"><div class="lbl">Ventanas ${d.sinVentanas?'':`<small>${d.ventanas.length} cargadas</small>`}</div>
       ${noBox('sinVentanas','No lleva ventanas')}
-      ${d.sinVentanas?'<div class="aviso" style="text-align:left">No se agrega ninguna ventana (tampoco el ventiluz del baño ni la ventana de las habitaciones).</div>':''}
+      ${d.sinVentanas?'<div class="aviso" style="text-align:left">No se agrega ninguna ventana (tampoco la ventana de las habitaciones).</div>':''}
       ${d.ventanas.length?`<div class="lbl" style="font-weight:600">¿Colocamos las ventanas?</div>${ops('ventInst',VENT_INST,soloHueco()?VENT_INST[1]:VENT_INST[0])}${soloHueco()?'<div class="auto" style="margin-top:6px">Dejamos los huecos con su bastidor, sin ventana ni vidrio. Igual cargá medida y pared de cada una.</div>':''}`:''}
       ${d.ventanas.map((v,i)=>`<div class="abert"><div class="abert-h">Ventana ${i+1} <span style="color:var(--azul)">(V${i+1})</span><button class="x" data-quitar="${i}">Quitar</button></div>
         <div class="lbl" style="font-weight:600">Espacio</div>${ops('v.'+i+'.esp',espOps.length?espOps:['General'],v.esp)}
