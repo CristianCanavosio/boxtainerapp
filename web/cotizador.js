@@ -416,6 +416,21 @@ const notaPrecio={
         <input type="number" inputmode="decimal" min="0" placeholder="USD" value="${esc(n.pedido)}" oninput="cot.nota.pedido=this.value;cotNotaPintarPrecio()">
         <div class="fila"><textarea rows="2" placeholder="¿Por qué? (lo lee el administrador)" oninput="cot.nota.motivo=this.value">${esc(n.motivo)}</textarea></div></details></div>`;
   },
+  // Antes de armar el PDF desde la nota abierta: si el precio todavía se está calculando (se toca "Descargar"
+  // apenas se llega al último paso, o se cambió algo y no se volvió a pintar), lo calcula ya y lo espera.
+  // Antes el PDF salía sin la parte de precio.
+  async preparar(f,pid){
+    const n=cot.nota, enAsistente=document.getElementById('nota')?.classList.contains('on')&&n&&(n.pid||null)===(pid||null);
+    if(!enAsistente||!cotNotaVa(f,pid)) return;
+    const c=cotDeProy(pid); if(c&&c.estado==='enviada') return;
+    const dat=cotNotaDatos(f), firma=JSON.stringify(dat);
+    if(n.calc&&n.firma===firma) return;
+    const r=await sb.rpc('cot_calcular_nota',{p_lineas:dat.lineas,p_prod:dat.prod,p_tam:dat.tam,p_unidades:dat.uni});
+    if(cot.nota!==n) return;
+    if(r.error){console.error(r.error);return;}
+    n.firma=firma; n.calc=r.data; n.err=''; cotNotaSeq++;   // descarta un cálculo viejo que todavía no volvió
+    cotNotaPintarPrecio();
+  },
   // Aprobación del administrador (0033): '' si el PDF del presupuesto se puede bajar, o el motivo por el que no
   bloqueoPDF(f,pid){
     if(typeof aprBloqueoPDFNota!=='function'||!cotNotaVa(f,pid)) return '';
@@ -433,8 +448,8 @@ const notaPrecio={
       if(!cotNotaVa(f,pid)) return '';
       const n=cot.nota, k=n.calc, c=cotDeProy(pid);
       if(c&&c.estado==='enviada'){p=Number(c.precio_final);iva=Number(c.iva)||0;tc=Number(c.tipo_cambio)||0;}
+      else if(!k) fin='a confirmar';   // no se pudo calcular: que el cliente lo vea, en vez de un PDF sin precio
       else{
-        if(!k) return '';
         const ped=Number(n.pedido)||0, lista=Number(k.precio_total)||0;
         if(k.sin_costo) fin='a confirmar';
         else if(ped&&ped<lista&&!veTodoCRM()&&!cotNotaAutorizado(c,ped,lista)) fin='a confirmar';
@@ -442,10 +457,11 @@ const notaPrecio={
         iva=Number(k.iva)||0; tc=Number(k.tipo_cambio)||0;
       }
     }else{
-      const c=cotDeProy(pid); if(!c) return '';
-      if(c.sin_costo||!['lista','autorizada','enviada'].includes(c.estado)||c.precio_final==null) fin='a confirmar';
+      const c=cotDeProy(pid);
+      if(!c){ if(f.sol!=='Presupuesto') return ''; fin='a confirmar'; }   // presupuesto todavía sin precio guardado
+      else if(c.sin_costo||!['lista','autorizada','enviada'].includes(c.estado)||c.precio_final==null) fin='a confirmar';
       else p=Number(c.precio_final);
-      iva=Number(c.iva)||0; tc=Number(c.tipo_cambio)||0; u=c.unidades||u;
+      if(c){iva=Number(c.iva)||0; tc=Number(c.tipo_cambio)||0; u=c.unidades||u;}
     }
     const h4='<h4 style="font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#5E6675;margin:14px 0 4px">Precio</h4>';
     if(fin) return h4+'<p style="margin:0 0 6px">Precio a confirmar: te lo pasamos por WhatsApp.</p>';
