@@ -893,7 +893,9 @@ function partesProy(p){
 const titProy=p=>partesProy(p).tit;
 const fechaCorta=iso=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso||''));return m?`${m[3]}/${m[2]}/${m[1]}`:String(iso||'');};
 const prodProy=p=>partesProy(p).prod;
-function proyCard(p){
+// Tarjeta de proyecto (orden 16/12): arriba cliente + estado; una línea de datos en texto gris (sin pastillas);
+// pastillas de color solo para lo que pide atención; y la plata (si la ve) en un pie fijo con Venta · Costo · Margen.
+function proyCard(p,enGrupo){
   const av=p.avance||0, dr=diasRestantes(p.entrega), desv=esDesviado(p), esperado=calcAvanceEsperado(p);
   const e=etapaDe(p);
   let cardCls='proy-card';
@@ -906,37 +908,72 @@ function proyCard(p){
     if(dr<0) drLabel=`<span class="badge b-rojo">⚠️ ${Math.abs(dr)}d vencido</span>`;
     else if(dr<=3) drLabel=`<span class="badge b-rojo">🔥 ${dr}d restantes</span>`;
     else if(dr<=7) drLabel=`<span class="badge b-amar">⏰ ${dr}d restantes</span>`;
-    else drLabel=`<span class="badge b-gris">📅 ${dr}d</span>`;
   }
-  const sup=supNombre(p);
+  const sup=supNombre(p), n=unidadesDe(p), prod=prodProy(p);
+  const tipoRep=p.tipo&&n<=1&&prod.toLowerCase().includes(String(p.tipo).toLowerCase());
+  const dep=(p.dep||'').split('—')[0].trim(), nPl=(p.planos||[]).length;
+  // línea de datos: texto corrido, se corta con · y baja de renglón si no entra
+  const info=[
+    p.num?`#${esc(p.num)}`:'',
+    p.tipo&&!tipoRep?`📦 ${esc(p.tipo)}${n>1?' × '+n:''}`:'',
+    p.emp?`🏢 ${esc(p.emp)}`:'',
+    sup?`👷 ${esc(sup)}`:'',
+    ocupaPosicion(p)?`📍 ${esc(p.pos)}`:dep&&e==='ejecucion'?`📍 ${esc(dep)}`:'',
+    e==='ejecucion'&&p.pers?`👥 ${p.pers} persona${p.pers>1?'s':''}`:'',
+    nPl?`📐 ${nPl} plano${nPl>1?'s':''}`:'',
+    e==='ejecucion'&&dr!==null&&p.estado!=='finalizado'&&dr>7?`📅 entrega en ${dr}d`:'',
+  ].filter(Boolean).map(x=>`<span>${x}</span>`).join('');
+  const cn=typeof costoNota==='function'?costoNota(p):null, falta=cn&&cn.total?cn.sinPrecio.length:0;
+  const alertas=[
+    drLabel,
+    desv?`<span class="badge b-rojo">⚠️ ${costoDesviado(p)?'Desvío de costo':'Desviado'}</span>`:'',
+    p.pri&&p.pri!=='normal'?`<span class="badge b-rojo">${PC[p.pri]}</span>`:'',
+  ].join('');
+  // pie de plata: venta (admin y ventas), costo y margen (solo admin)
+  const val=p.val&&veoPrecio()?Number(p.val):0, costo=cn&&cn.total?cn.total:0;
+  const m=val&&costo&&!falta?(val-costo)/val*100:null;
+  const pie=val||costo?`<div class="pc-fill"></div><div class="pc-plata">
+      ${val?`<div><small>Venta</small><b>${usd(val)}</b></div>`:''}
+      ${costo?`<div><small>🔒 Costo</small><b>${usd(costo)}</b>${falta?`<em title="Ítems de la nota sin precio en la lista de costos">falta${falta>1?'n':''} ${falta} precio${falta>1?'s':''}</em>`:''}</div>`:''}
+      ${costo&&val?`<div><small>Margen</small><b class="${m==null?'':m<0?'m-neg':'m-pos'}">${m==null?'—':m.toFixed(0)+'%'}</b></div>`:''}
+    </div>`:'';
   return `<div class="${cardCls}" onclick="verDetalle('${esc(p.id)}')">
-    <div style="display:flex;justify-content:space-between;align-items:flex-start">
-      <div style="flex:1;min-width:0;margin-right:8px">
+    <div class="pc-top">
+      <div class="pc-tit">
         <div class="proy-nombre">${esc(titProy(p))}</div>
-        <div class="proy-cliente">${[prodProy(p),p.emp].filter(Boolean).map(esc).join(' · ')||'&nbsp;'}</div>
+        ${prod?`<div class="proy-cliente">${esc(prod)}</div>`:''}
       </div>
-      ${esBorrador(p)?'<span class="badge b-amar">📝 Borrador</span>':badgeEstado(p)}
+      ${(()=>{const b=esBorrador(p)?'<span class="badge b-amar">📝 Borrador</span>':enGrupo?(e==='ventas'&&typeof aprBadge==='function'?aprBadge(p):'')+(e==='ejecucion'&&p.estado==='pausado'?badgeEstado(p):''):badgeEstado(p);return b?`<div class="pc-estado">${b}</div>`:'';})()}
     </div>
-    ${e==='ejecucion'?`<div style="margin-top:10px">
-      <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--gris-m);margin-bottom:4px">
-        <span>👷 ${p.pers||0} personas · 📍 ${esc((p.dep||'').split('—')[0])}</span>
-        <span><b>${av}%</b> / esp.${esperado}%</span>
-      </div>
+    ${info?`<div class="pc-info">${info}</div>`:''}
+    ${e==='ejecucion'&&p.estado!=='finalizado'?`<div class="pc-avance">
+      <div class="pc-av-txt"><span>Avance <b>${av}%</b></span><span>esperado ${esperado}%</span></div>
       <div class="prog-bar"><div class="prog-fill ${progColor(av,esperado)}" style="width:${av}%"></div></div>
     </div>`:''}
-    ${(()=>{const m=`${p.num?`<span class="badge b-morado">#️⃣ ${esc(p.num)}</span>`:''}
-      ${p.tipo&&!(unidadesDe(p)<=1&&prodProy(p).toLowerCase().includes(String(p.tipo).toLowerCase()))?`<span class="badge b-azul">📦 ${esc(p.tipo)}${unidadesDe(p)>1?' × '+unidadesDe(p):''}</span>`:''}
-      ${ocupaPosicion(p)?`<span class="badge b-verde">📍 ${esc(p.pos)}</span>`:''}
-      ${sup?`<span class="badge b-gris">👷 ${esc(sup)}</span>`:''}
-      ${(p.planos||[]).length?`<span class="badge b-morado">📐 ${p.planos.length} plano${p.planos.length>1?'s':''}</span>`:''}
-      ${p.pri&&p.pri!=='normal'?`<span class="badge b-rojo">${PC[p.pri]}</span>`:''}
-      ${drLabel}
-      ${desv?`<span class="badge b-rojo">⚠️ ${costoDesviado(p)?'DESVÍO DE COSTO':'DESVIADO'}</span>`:''}
-      ${p.val&&veoPrecio()?`<span class="badge b-verde">💰 ${usd(p.val)}</span>`:''}
-      ${(()=>{const cn=costoNota(p);if(!cn||!cn.total) return '';const m=p.val&&!cn.sinPrecio.length?(Number(p.val)-cn.total)/Number(p.val)*100:null;
-        return `<span class="badge ${m!=null&&m<0?'b-rojo':'b-gris'}">🔒 Costo ${usd(cn.total)}${m!=null?' · margen '+m.toFixed(0)+'%':''}${cn.sinPrecio.length?' · faltan '+cn.sinPrecio.length+' precios':''}</span>`;})()}
-`.trim();return m?`<div class="proy-meta">${m}</div>`:'';})()}
+    ${alertas?`<div class="proy-meta">${alertas}</div>`:''}
+    ${pie}
   </div>`;
+}
+// En "Todos" la lista va agrupada por etapa, en el orden en que avanza un proyecto, y dentro de cada grupo
+// primero lo que necesita atención (desviado, vence antes) y después lo más nuevo.
+const GRUPOS_PROY=[
+  ['ventas','💼 En ventas',p=>etapaDe(p)==='ventas'],
+  ['arquitectura','📐 En arquitectura',p=>etapaDe(p)==='arquitectura'],
+  ['asignacion','🧭 Por asignar',p=>etapaDe(p)==='asignacion'],
+  ['en-curso','🔨 En curso',p=>etapaDe(p)==='ejecucion'&&p.estado!=='finalizado'&&p.estado!=='pausado'],
+  ['pausado','⏸️ Pausados',p=>etapaDe(p)==='ejecucion'&&p.estado==='pausado'],
+  ['finalizado','✅ Finalizados',p=>etapaDe(p)==='ejecucion'&&p.estado==='finalizado'],
+];
+function ordenProy(a,b){
+  const da=esDesviado(a)?0:1, db=esDesviado(b)?0:1; if(da!==db) return da-db;
+  const ra=diasRestantes(a.entrega), rb=diasRestantes(b.entrega);
+  if(etapaDe(a)==='ejecucion'&&ra!==rb) return (ra??1e9)-(rb??1e9);
+  return (b.creadoTs||0)-(a.creadoTs||0);
+}
+function listaAgrupada(lista){
+  const grupos=GRUPOS_PROY.map(([k,t,f])=>[k,t,lista.filter(f).sort(ordenProy)]).filter(g=>g[2].length);
+  if(grupos.length<2) return lista.slice().sort(ordenProy).map(p=>proyCard(p)).join('');
+  return grupos.map(([k,t,ps])=>`<div class="proy-grupo"><span>${t}</span><span class="chip-n">${ps.length}</span></div>`+ps.map(p=>proyCard(p,true)).join('')).join('');
 }
 
 // ════════════════════════════════════════════════
@@ -1035,7 +1072,7 @@ function renderDash(){
   if(r!=='supervisor'){
     const mios=(r==='ventas'?proyectos.filter(p=>p.creadoPorId===myId||p.vendId===myId):proyectos).slice(0,3);
     bloques.push(`<div class="sec-title" style="margin-top:4px">${r==='ventas'?'Tus últimos pedidos':'Últimos proyectos'}</div>
-      ${mios.length?mios.map(proyCard).join('')+`<button class="btn btn-sec" onclick="showView('proyectos')">Ver todos los proyectos</button>`
+      ${mios.length?mios.map(p=>proyCard(p)).join('')+`<button class="btn btn-sec" onclick="showView('proyectos')">Ver todos los proyectos</button>`
         :`<div class="empty"><div class="em">📋</div><h3>Sin proyectos</h3><p>Todavía no hay proyectos cargados</p></div>`}`);
   }
   const n=(currentUser?.nombre||'').split(' ')[0];
@@ -1086,7 +1123,7 @@ function renderProyectos(){
   const base=proyectos.filter(p=>(!q||(p.nombre||'').toLowerCase().includes(q)||(p.cli||'').toLowerCase().includes(q)||(p.num||'').toLowerCase().includes(q))&&(!filtroEmpresa||(filtroEmpresa==='-'?!p.emp:p.emp===filtroEmpresa)));
   pintarChips(base);
   const filtered=base.filter(pasaFiltroEstado);
-  document.getElementById('lista-proyectos').innerHTML=filtered.length?filtered.map(proyCard).join('')
+  document.getElementById('lista-proyectos').innerHTML=filtered.length?(filtroEstado==='todos'?listaAgrupada(filtered):filtered.slice().sort(ordenProy).map(p=>proyCard(p)).join(''))
     :`<div class="empty"><div class="em">🔍</div><h3>Sin resultados</h3><p>No hay proyectos que coincidan</p></div>`;
 }
 // tipo 'company': solo Supervisores Company (si hay alguno). tipo 'comun': se esconden los Supervisores Company
