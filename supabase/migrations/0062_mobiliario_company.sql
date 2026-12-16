@@ -1,7 +1,8 @@
 -- 0062: insumo "Mobiliario Company" (USD 2.500 c/u) para el Módulo habitable Company (pedido de Cristian 16/12/2026).
 -- Agrupa todos los muebles de cocina, baño y habitaciones. La nota del Módulo habitable Company trae el ítem
 -- "Mobiliario Company" (1 por unidad); el bajo mesada, la alacena y el mueble del baño siguen en la lista para el
--- taller y la orden de muebles, pero con costo 0.
+-- taller y la orden de muebles, pero con costo 0. El ítem "Baño" se cobra sin el vanitory (Baño − Sanitario · Mueble),
+-- porque el mueble ya está en el Mobiliario Company.
 -- Cambio en _cot_calc_nota (copiada de la 0059): si la nota trae "Mobiliario Company", esos muebles sueltos van en 0.
 -- Sin tablas temporales: se puede pegar entera en el editor SQL de Supabase. Se puede correr más de una vez.
 -- Los presupuestos abiertos se recalculan solos; los aceptados conservan su precio.
@@ -98,6 +99,10 @@ begin
                  or (pint_m2 and r.clave = 'Pintura')
                  or (mob and r.clave in ('Cocina · Bajo mesada', 'Cocina · Alacena', 'Sanitario · Mueble'));   -- 0062
     c := case when incl then 0 else (_cot_costo_item(r.clave)).costo end;
+    -- 0062: con Mobiliario Company el vanitory ya va ahí, así que el "Baño" se cobra sin el mueble (Cristian 16/12)
+    if mob and r.clave = 'Baño' and c is not null then
+      c := greatest(0, c - coalesce((_cot_costo_item('Sanitario · Mueble')).costo, 0));
+    end if;
     det := det || jsonb_build_object('nombre', r.clave, 'cant', round(r.cant, 2));
     if c is null then sin := sin + 1; sin_nom := sin_nom || to_jsonb(r.clave);
     else costo := costo + r.cant * c; end if;
@@ -115,6 +120,10 @@ revoke all on function _cot_calc_nota(jsonb, text, text, int) from public, anon,
 revoke all on function _cot_calc_nota(jsonb, text, text, int) from public, anon, authenticated;
 
 select _cot_recalcular_abiertas() as presupuestos_actualizados;
+
+-- Chequeo: el Baño de los Company queda en (baño − vanitory)
+select (_cot_costo_item('Baño')).costo as bano, (_cot_costo_item('Sanitario · Mueble')).costo as vanitory,
+       (_cot_costo_item('Baño')).costo - coalesce((_cot_costo_item('Sanitario · Mueble')).costo, 0) as bano_company;
 
 -- Chequeo: el insumo y su equivalencia
 select i.codigo, i.nombre, i.costo_usd, e.clave from cot_insumos i join cot_equivalencias e on e.composicion @> '[{"insumo": "INS-MOB-COMPANY"}]'::jsonb
