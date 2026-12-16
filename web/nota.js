@@ -1428,7 +1428,8 @@ function lineasCosteo(){
   if(!esSolo(d.prod)&&!d.sinElec)add('Instalación eléctrica','mo','m²',piso);
   // sin instalación eléctrica: va en 0 para que la base no la calcule sola desde los m² de la mano de obra (regla de la 0030)
   if(!esSolo(d.prod)&&d.sinElec)out.push({clave:'Instalación eléctrica',rubro:'mo',unidad:'m²',cant:0,det:'no lleva',pend:false});
-  add('Flete','ter','c/u',1,d.loc||'');
+  // los Company no suman flete (Cristian 16/12)
+  if(!/Company$/.test(d.prod||''))add('Flete','ter','c/u',1,d.loc||'');
   // van en todos los pedidos, sea cual sea el producto (pedido de Cristian 19/11): el administrador carga en Costos cuánto es por unidad
   add('Comisión de venta','otr','c/u',1);
   add('Amortización de planta y máquinas','otr','c/u',1);
