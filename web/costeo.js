@@ -38,10 +38,15 @@ function costeoDe(p){
   const bano=typeof esPiezaBano==='function'&&!company&&base.some(x=>x.clave===BANO_M);
   const ret=typeof esRetirado==='function'&&!company;
   const pintM2=typeof PINT_M2_ITEM!=='undefined'&&base.some(x=>x.clave===PINT_M2_ITEM);
+  // Mobiliario Company (0062): los muebles sueltos quedan incluidos, con costo 0 (igual que _cot_calc_nota)
+  const mob=base.some(x=>x.clave===NotaPedido.MOB_COMPANY);
   const lineas=base.map(x=>{
     const k=x.clave+(x.det?' | '+x.det:'');
     // costo: del maestro de insumos (migración 0025); si el ítem no está emparejado, la lista de costos vieja
-    const precio=(elec&&x.clave!==ELEC_M2&&esElectrico(x.clave))||(vent&&esVentana(x.clave)&&x.clave!=='Ventana Company')||(bano&&esPiezaBano(x.clave))||(ret&&esRetirado(x.clave))||(pintM2&&x.clave==='Pintura')?{costo:0,fuente:'incluido'}:typeof precioItem==='function'?precioItem(x.clave):listaCostos[x.clave];
+    let precio=(elec&&x.clave!==ELEC_M2&&esElectrico(x.clave))||(vent&&esVentana(x.clave)&&x.clave!=='Ventana Company')||(bano&&esPiezaBano(x.clave))||(ret&&esRetirado(x.clave))||(pintM2&&x.clave==='Pintura')||(mob&&NotaPedido.MOB_INCLUIDO.includes(x.clave))?{costo:0,fuente:'incluido'}:typeof precioItem==='function'?precioItem(x.clave):listaCostos[x.clave];
+    // Mobiliario Company (0062): el vanitory ya va ahí, así que el Baño se cobra sin el mueble
+    if(mob&&x.clave===BANO_M&&precio&&precio.costo!=null){const mu=typeof precioItem==='function'?precioItem('Sanitario · Mueble'):listaCostos['Sanitario · Mueble'];
+      precio={...precio,costo:Math.max(0,precio.costo-(mu&&mu.costo||0))}}
     const cant=c.ajustes[k]!=null?Number(c.ajustes[k]):x.cant;
     return {...x,k,cant,cantNota:x.cant,ajustada:c.ajustes[k]!=null,
       rubro:precio?.rubro||x.rubro,unidad:precio?.unidad||x.unidad,costo:precio?precio.costo:null,fuente:precio?.fuente||'',

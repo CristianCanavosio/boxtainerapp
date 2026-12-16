@@ -72,6 +72,9 @@ from (values
   ('0061', to_regprocedure('public._asignar_auto(uuid)') is not null
            and exists(select 1 from information_schema.columns where table_schema='public' and table_name='proyectos' and column_name='ordenes_auto')
            and exists(select 1 from pg_trigger where tgname='zz_asignar_al_llegar') and exists(select 1 from pg_trigger where tgname='zz_numerar_company'),
-           'Asignación automática al confirmar y N° por defecto de los Company')
+           'Asignación automática al confirmar y N° por defecto de los Company'),
+  ('0062', exists(select 1 from cot_insumos where codigo='INS-MOB-COMPANY') and exists(select 1 from cot_equivalencias where clave='Mobiliario Company')
+           and coalesce((select pg_get_functiondef(f) like '%-- 0062%' from to_regprocedure('public._cot_calc_nota(jsonb,text,text,integer)') f where f is not null), false),
+           'Mobiliario Company (USD 2.500) en el Módulo habitable Company')
 ) as m(migracion, ok, para_que)
 order by 1;
