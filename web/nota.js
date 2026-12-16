@@ -41,6 +41,8 @@ const CORTINA='Cortina roller'; // opcional por ventana (Cristian 30/11); se cos
 // Dos caminos al empezar la nota (pedido de Cristian 14/12): construcción modular o contenedor marítimo.
 // Contenedor marítimo = se vende tal cual, del stock (enteros, cortados y reefers, identificados por N° de serie):
 // no tiene distribución, terminaciones, aberturas ni instalaciones. Con cualquier modificación, aunque sea mínima, es construcción modular.
+// Única excepción (pedido de Cristian 16/12): se puede entregar pintado, por fuera, por dentro o las dos caras. El costo es el de
+// siempre, "Pintura por m²" × los m² de cada cara que se pinta (m2Cara). Si lleva una puerta o cualquier otra cosa, es construcción modular.
 const CAMINOS={modular:'Construcción modular',contenedor:'Venta de contenedor marítimo'};
 const soloCont=()=>d.camino==='contenedor';
 // en construcción modular también se puede cortar un contenedor (Cristian 14/12)
@@ -48,6 +50,17 @@ const CORTADOS=Object.keys(CONT).filter(k=>CONT[k].prod==='Contenedor cortado');
 // pasos que el camino contenedor marítimo no muestra
 const salta=i=>soloCont()&&i>=2&&i<=5;
 const esSolo=p=>p==='Contenedor'||soloCont(); // venta del contenedor sin transformar
+const DONDE_PINT=['Exterior','Interior','Exterior e interior'];
+const pintaExt=()=>d.pintado==='Sí'&&/^Exterior/.test(d.pDonde||''), pintaInt=()=>d.pintado==='Sí'&&/nterior$/.test(d.pDonde||'')&&d.pDonde!=='Exterior';
+// el contenedor marítimo guarda la pintura en los mismos campos que la construcción modular (pExt / pInt), así el costeo es uno solo
+function aplicarPintado(){
+  if(pintaExt()){if(!d.pExt||d.pExt===SIN_PINT)d.pExt=''}else{d.pExt=SIN_PINT;d.pExtOtro=''}
+  if(pintaInt()){if(!d.pInt||d.pInt==='Sin pintura')d.pInt=''}else{d.pInt='Sin pintura';d.pIntOtro=''}
+  d.pExtP=false}
+// texto de la pintura del contenedor marítimo para el resumen, el PDF y la breve descripción
+function pintTxt(){if(!soloCont()||d.pintado!=='Sí')return '';const c=[];
+  if(pintaExt())c.push('exterior '+((d.pExt==='Otro'?d.pExtOtro:d.pExt)||'?'));if(pintaInt())c.push('interior '+((d.pInt==='Otro'?d.pIntOtro:d.pInt)||'?'));
+  return 'Se entrega pintado: '+c.join(', ')}
 // Notas guardadas antes de los dos caminos: un contenedor tal cual sin nada agregado es contenedor marítimo; el resto, construcción modular
 function caminoDe(x){if(!x.prod)return '';if(x.prod!=='Contenedor')return 'modular';
   const agregado=(x.espacios||[]).length||(x.ventanas||[]).length||(x.puertas||[]).some(p=>p&&p.tipo);return agregado?'modular':'contenedor'}
@@ -204,7 +217,7 @@ function fechaMin(dias){const f=new Date();f.setDate(f.getDate()+dias);return f.
 // Error si la fecha de entrega no respeta el plazo mínimo del producto (solo al cargar o cambiar la fecha)
 function errPlazo(){if(revisandoGuardada||!d.fecha||!d.prod||sinCambioFecha())return null;const n=plazoMin(d.prod);
   return d.fecha<fechaMin(n)?`Para ${nomProd()} la entrega es como mínimo a ${n} días: poné la fecha desde el ${fechaMin(n).split('-').reverse().join('/')} (paso 1)`:null}
-function nuevo(){return {camino:'',serie:'',empresa:'',arq:'Sí',sol:'',cli:'',tel:'',mail:'',cuit:'',loc:'',maps:'',mapsOk:false,fecha:'',modelo:'',
+function nuevo(){return {camino:'',serie:'',pintado:'',pDonde:'',empresa:'',arq:'Sí',sol:'',cli:'',tel:'',mail:'',cuit:'',loc:'',maps:'',mapsOk:false,fecha:'',modelo:'',
   unidades:1,prod:'',cont:'',ot:false,tam:'',motor:'',corte:'',lado:'',largo:'',ancho:'',alto:'',
   espacios:[],tab:null,
   pExt:'',pExtOtro:'',pExtP:false,pInt:'',pIntOtro:'',piso:'',rev:[],revAsig:{},revExt:'',pInterior:'',
@@ -254,6 +267,10 @@ function errores(){
     if(conCorte()){const c=Number(d.corte);if(!c)e.push('Poné el largo final del corte');else if(c>=Number(d.largo))e.push(`El corte (${c} cm) tiene que ser menor que el largo del contenedor (${d.largo} cm)`)}
     if(d.prod==='Contenedor cortado'){if(!d.lado)e.push('Elegí qué lado se conserva')}
     if(d.prod==='Reefer'&&!d.motor)e.push('Indicá si es con o sin motor');
+    if(soloCont()){if(!d.pintado){if(!revisandoGuardada)e.push('Indicá si el contenedor se entrega pintado')}
+      else if(d.pintado==='Sí'){if(!d.pDonde)e.push('Elegí qué se pinta: exterior, interior o las dos caras');
+        if(pintaExt()){if(!d.pExt)e.push('Elegí el color de la pintura exterior');else if(d.pExt==='Otro'&&!d.pExtOtro.trim())e.push('Escribí el color o código exterior')}
+        if(pintaInt()){if(!d.pInt)e.push('Elegí el color de la pintura interior');else if(d.pInt==='Otro'&&!d.pIntOtro.trim())e.push('Escribí el color o código interior')}}}
     const u=Number(d.unidades);if(!Number.isInteger(u)||u<1)e.push('La cantidad de unidades tiene que ser un número entero, 1 o más');else if(u>MAX_U)e.push(`Máximo ${MAX_U} unidades por nota`)}
   if(esSolo(d.prod)&&paso>=2&&paso<=5)return e;
   if(paso===2){d.espacios.forEach(x=>{if(!x.ubi)e.push(`Elegí dónde va ${etiqueta(x).toLowerCase()}`);});if(!revisandoGuardada)e.push(...cortos())}
@@ -287,7 +304,7 @@ function render(){agProgramar();
     if(!d.camino)h=`<div class="paso-t">¿Qué vendés?</div><div class="paso-s">Elegí el camino. Lo podés cambiar después.</div>
     <div class="caminos">
       <button class="camino" data-camino="modular"><span>🏗️</span><b>Construcción modular</b><small>Módulos, oficinas, sanitarios, pañoles, showrooms: todo lo que lleva alguna modificación, aunque sea mínima</small></button>
-      <button class="camino" data-camino="contenedor"><span>🚢</span><b>Venta de contenedor marítimo</b><small>El contenedor solo, tal cual está en stock: entero, cortado o reefer, sin modificaciones</small></button>
+      <button class="camino" data-camino="contenedor"><span>🚢</span><b>Venta de contenedor marítimo</b><small>El contenedor solo, tal cual está en stock: entero, cortado o reefer, sin modificaciones. Lo único que se puede agregar es entregarlo pintado</small></button>
     </div>`;
     else h=`<div class="paso-t">Cliente y pedido</div><div class="paso-s">El vendedor se completa solo con tu usuario.</div>
     <div class="card camino-elegido"><span>${soloCont()?'🚢':'🏗️'} <b>${esc(CAMINOS[d.camino])}</b></span><button class="x" data-camino="cambiar">Cambiar</button></div>
@@ -312,9 +329,16 @@ function render(){agProgramar();
   if(paso===1){
     h=`<div class="paso-t">Producto</div><div class="paso-s">Elegí el tipo y el tamaño: las medidas se completan solas.</div>
     ${soloCont()?`<div class="card"><div class="lbl">¿Qué contenedor?</div>${ops('cont',Object.keys(CONT),d.cont)}
-      <div class="auto">🚢 Se vende <b>tal cual, sin modificaciones</b>: después de este paso vas directo a revisar con el cliente. Si quiere aunque sea una modificación mínima, tocá <b>Cambiar</b> en el paso 1 y elegí construcción modular.</div>
+      <div class="auto">🚢 Se vende <b>tal cual, sin modificaciones</b>: lo único que se le puede agregar es la pintura. Después de este paso vas directo a revisar con el cliente. Si quiere una puerta, una ventana o cualquier otra modificación, tocá <b>Cambiar</b> en el paso 1 y elegí construcción modular.</div>
       <div class="lbl" style="margin-top:12px">N° de serie <small>opcional · si son varias unidades, separalos con coma</small></div>
-      <input type="text" data-i="serie" placeholder="Ej: ABCU 123456-7" autocomplete="off" value="${esc(d.serie||'')}"></div>`:`
+      <input type="text" data-i="serie" placeholder="Ej: ABCU 123456-7" autocomplete="off" value="${esc(d.serie||'')}"></div>
+    <div class="card"><div class="lbl">¿Se entrega pintado?</div>${ops('pintado',['No','Sí'],d.pintado)}
+      ${d.pintado==='Sí'?`<div class="lbl" style="margin-top:12px">¿Qué se pinta?</div>${ops('pDonde',DONDE_PINT,d.pDonde)}
+      ${pintaExt()?`<div class="lbl" style="margin-top:12px">Color exterior</div>${ops('pExt',COLORES,d.pExt)}
+        ${d.pExt==='Otro'?`<div class="fila"><input type="text" data-i="pExtOtro" placeholder="Color o código (ej: RAL 5010)" value="${esc(d.pExtOtro)}"></div>`:''}`:''}
+      ${pintaInt()?`<div class="lbl" style="margin-top:12px">Color interior</div>${ops('pInt',['Blanco','Gris claro','Otro'],d.pInt)}
+        ${d.pInt==='Otro'?`<div class="fila"><input type="text" data-i="pIntOtro" placeholder="Color o código (ej: RAL 9002)" value="${esc(d.pIntOtro)}"></div>`:''}`:''}
+      ${d.pDonde?`<div class="auto">🎨 Se suma al precio la pintura de ${pintaExt()&&pintaInt()?'las dos caras':pintaExt()?'la cara exterior':'la cara interior'}: ${(m2Cara()*((pintaExt()?1:0)+(pintaInt()?1:0))).toLocaleString('es-AR')} m²${unidades()>1?' por unidad':''}.</div>`:''}`:''}</div>`:`
     <div class="card"><div class="lbl">¿Qué se fabrica?</div>${ops('prod',PROD_MOD,d.cont?'':d.prod)}
       <div class="lbl" style="margin-top:12px">Cortar un contenedor</div>${ops('cont',CORTADOS,d.cont)}
       ${d.cont&&!CORTADOS.includes(d.cont)?`<div class="lbl" style="margin-top:12px">Contenedor de una nota anterior</div>${ops('cont',[d.cont],d.cont)}`:''}
@@ -459,7 +483,7 @@ function sinTabTxt(){const T=tabs();return [0,1].filter(k=>T.off[k]&&tabUsada(k)
 function resumenCuerpo(){
   const espTxt=(d.espacios.map(x=>`${espDesc(x)}${x.items&&x.items.length?' con '+x.items.join(', ').toLowerCase():''}${x.rev?(lleva(x.rev)?', revestimiento '+x.rev.toLowerCase():', sin revestimiento'):''}${x.revT?(lleva(x.revT)?', techo '+x.revT.toLowerCase():', techo sin revestimiento'):''}${x.art&&Object.keys(x.art).length?', sanitarios ubicados como en el dibujo':''}${puertaTxt(x)}`).join('; ')||'sin divisiones')+(hayResto()?'; resto del contenedor abierto':'')+sinTabTxt();
   return `      <h4>Pedido</h4><p>${d.empresa?`Vende <b>${esc(d.empresa)}</b>. `:''}<b>${esc(d.sol||'?')}</b> para <b>${esc(d.cli||'?')}</b>${d.tel||d.mail?` (${esc([d.tel,d.mail].filter(Boolean).join(' · '))})`:''}, entrega en ${esc(d.loc||'?')}${d.maps?' (<a href="'+esc(d.maps)+'" target="_blank" rel="noopener">ubicación</a>)':''} el ${esc(d.fecha?d.fecha.split('-').reverse().join('/'):'?')}.</p>
-      <h4>Producto</h4><p>${soloCont()?'Contenedor marítimo, <b>tal cual, sin modificaciones</b>: ':''}${unidades()>1?`<b>${unidades()} unidades iguales</b>, cada una: `:''}${esc(d.cont||((d.prod||'?')+' '+d.tam))}${d.prod==='Contenedor cortado'?`, cortado a ${esc(d.corte)} cm conservando ${esc(d.lado.toLowerCase())}`:PROD_CORTE[d.prod]?`, cortado a ${esc(d.corte)} cm`:''}${d.prod==='Reefer'&&d.cont?' '+esc(d.tam):''}${d.motor?', '+esc(d.motor.toLowerCase()):''}. Medidas exteriores ${esc(d.largo)} × ${esc(d.ancho)} × ${esc(d.alto)} cm.${(d.serie||'').trim()?` N° de serie: <b>${esc(d.serie.trim())}</b>.`:''}</p>${soloCont()?'':`
+      <h4>Producto</h4><p>${soloCont()?'Contenedor marítimo, <b>tal cual, sin modificaciones</b>: ':''}${unidades()>1?`<b>${unidades()} unidades iguales</b>, cada una: `:''}${esc(d.cont||((d.prod||'?')+' '+d.tam))}${d.prod==='Contenedor cortado'?`, cortado a ${esc(d.corte)} cm conservando ${esc(d.lado.toLowerCase())}`:PROD_CORTE[d.prod]?`, cortado a ${esc(d.corte)} cm`:''}${d.prod==='Reefer'&&d.cont?' '+esc(d.tam):''}${d.motor?', '+esc(d.motor.toLowerCase()):''}. Medidas exteriores ${esc(d.largo)} × ${esc(d.ancho)} × ${esc(d.alto)} cm.${(d.serie||'').trim()?` N° de serie: <b>${esc(d.serie.trim())}</b>.`:''}${pintTxt()?` <b>${esc(pintTxt())}</b>.`:soloCont()&&d.pintado==='No'?' Sin pintar.':''}</p>${soloCont()?'':`
       <h4>Distribución</h4><p>${esc(espTxt)}.</p>
       <h4>Terminaciones</h4><p>Pintura exterior ${d.pExtP?'<span class="tag">a confirmar</span>':(d.pExt===SIN_PINT?'no lleva':esc((d.pExt==='Otro'?d.pExtOtro:d.pExt)||'?'))}, revestimiento exterior ${d.revExt===SIN_REV?'no lleva':esc((d.revExt||'?').toLowerCase())}, pintura interior ${d.pInt==='Sin pintura'?'no lleva':esc((d.pInt==='Otro'?d.pIntOtro:d.pInt)||'—')}. Piso ${d.piso===NO?'no lleva':esc(d.piso.toLowerCase()||'?')}, revestimiento interior ${d.rev.length===1&&d.rev[0]===SIN_REV?'no lleva':esc(revTexto())}.${nPuertasInt()&&d.pInterior?` Puertas interiores: ${d.pInterior===NO?'no lleva':esc(d.pInterior.toLowerCase())}.`:''}</p>
       <h4>Aberturas</h4><p>${d.segunPlano?'<b>Tal cual plano adjunto.</b> ':''}${d.linea===NO?'Línea de aberturas: no lleva. ':d.linea||!d.segunPlano?`Línea ${esc(d.linea||'?')}. `:''}${soloHueco()&&d.ventanas.length?'<b>Ventanas: solo el hueco con bastidor, sin ventana ni vidrio.</b> ':d.vidrio&&(d.ventanas.length||d.segunPlano)?`Vidrio ${esc(d.vidrio)}. `:''}${d.sinPuertas?'Puertas exteriores: no lleva.':d.puertaP?'Puertas exteriores <span class="tag">a confirmar</span>.':puertasVal().map((p,i)=>`Puerta ${i+1} (P${i+1}): ${esc(p.tipo.toLowerCase())} de ${p.med==='Otra'?esc(p.ancho)+' × '+esc(p.alto):esc(p.med||'?')} cm en ${esc(dondeTxt(p))}, ${esc(p.mano.toLowerCase())}${p.prot?', '+esc(p.prot.toLowerCase()):''}.`).join(' ')}
@@ -1128,6 +1152,7 @@ R0.addEventListener('click',e=>{
   if(k==='prod'){d.cont='';d.ot=false;const fx=PROD_CORTE[v];
     if(fx){d.tam=fx.tam;const [l,a,h]=MED[fx.tam];d.largo=l;d.ancho=a;d.alto=h;d.corte=String(fx.corte)}
     else if(PROD_CORTE[d.prod])d.corte='';}
+  if(k==='pintado'||k==='pDonde'){d[k]=v;if(k==='pintado'&&v==='No')d.pDonde='';aplicarPintado();render();return}
   setPath(k,v);
   // producto Company: si la nota todavía no tiene distribución, se carga su configuración estándar
   if(k==='prod'&&hayEstandar(v)&&(!d.espacios.length||plantaLibre())){cargarEstandar();render();return}
@@ -1189,7 +1214,7 @@ const CAMPO_ERR=[[/^Falta el cliente/,'input[data-i="cli"]'],[/^Falta el teléfo
   [/^Falta la dirección/,'input[data-i="loc"]'],[/^Verificá la dirección/,'input[data-c="mapsOk"]'],[/^Falta la fecha|^La entrega es como mínimo/,'input[data-i="fecha"]'],
   [/^Elegí la empresa/,'.op[data-k="empresa"]'],[/^Elegí el tipo de solicitud/,'.op[data-k="sol"]'],[/^Elegí el producto/,'.op[data-k="prod"]'],
   [/^Elegí el tamaño/,'.op[data-k="tam"]'],[/^Poné el largo final|^El corte/,'input[data-i="corte"]'],[/^Elegí qué lado/,'.op[data-k="lado"]'],
-  [/con o sin motor/,'.op[data-k="motor"]'],[/unidades/,'input[data-i="unidades"]'],[/pintura exterior/,'.op[data-k="pExt"]'],
+  [/con o sin motor/,'.op[data-k="motor"]'],[/unidades/,'input[data-i="unidades"]'],[/se entrega pintado/,'.op[data-k="pintado"]'],[/qué se pinta/,'.op[data-k="pDonde"]'],[/pintura exterior/,'.op[data-k="pExt"]'],[/pintura interior/,'.op[data-k="pInt"]'],
   [/color o código exterior/,'input[data-i="pExtOtro"]'],[/color o código interior/,'input[data-i="pIntOtro"]'],[/línea de aberturas/,'.op[data-k="linea"]'],
   [/^Indicá aire/,'.op[data-k="aa"]'],[/^Indicá termotanque/,'.op[data-k="termo"]'],[/^Indicá tanque/,'.op[data-k="tanque"]'],
   [/litros del termotanque/,'input[data-i="termoL"]'],[/litros del tanque/,'input[data-i="tanqueL"]'],[/cliente revisó el pedido/,'#np-confirmado']];
@@ -1413,7 +1438,7 @@ function breve(){
   const out=[],lc=t=>String(t||'').toLowerCase().replace(/\b(pvc|wpc|dvh|led|osb)\b/g,m=>m.toUpperCase()),L=largoTot()/100,A=(Number(d.ancho)||0)/100,m2=L*A,u=unidades();
   const n2=x=>(Math.round(x*10)/10).toLocaleString('es-AR');
   out.push(`${u>1?u+' × ':''}${nomProd()||'?'}${d.tam&&!d.cont?' '+d.tam:''}${m2?` · ${n2(L)} × ${n2(A)} m (${n2(m2)} m²)`:''}${d.sol?' · '+lc(d.sol):''}`);
-  if(soloCont())out.push('Contenedor marítimo tal cual, sin modificaciones'+((d.serie||'').trim()?' · N° de serie '+d.serie.trim():'')+'.');
+  if(soloCont())out.push('Contenedor marítimo tal cual, sin modificaciones'+((d.serie||'').trim()?' · N° de serie '+d.serie.trim():'')+'.'+(pintTxt()?' '+pintTxt()+'.':''));
   if(plantaLibre())out.push('Planta libre: todo el contenedor, sin espacios definidos.');
   else if(d.espacios.length){const c={};d.espacios.forEach(x=>c[x.tipo]=(c[x.tipo]||0)+1);
     out.push('Ambientes: '+Object.keys(ESP).filter(k=>c[k]).map(k=>(c[k]>1?c[k]+' ':'')+(c[k]>1&&k==='habitacion'?'habitaciones':c[k]>1&&k==='libre'?'plantas libres':lc(ESP[k])+(c[k]>1?'s':''))).join(', ')+'.');
