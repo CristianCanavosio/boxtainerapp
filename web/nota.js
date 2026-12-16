@@ -266,7 +266,7 @@ function dondeTxt(o){return o.pared?nomPared(o.pared)+(esLateral(o.pared)&&o.pos
 
 function errores(){
   const e=[];
-  if(paso===0){if(!d.camino&&!revisandoGuardada)e.push('Elegí qué se vende: construcción modular o contenedor marítimo');if(!d.empresa&&!revisandoGuardada)e.push('Elegí la empresa que vende');if(!d.sol)e.push('Elegí el tipo de solicitud');if(!d.cli.trim())e.push('Falta el cliente');if(!d.tel.trim())e.push('Falta el teléfono');if(!(d.mail||'').trim()){if(mailObligatorio())e.push('Falta el correo del cliente')}else if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.mail.trim()))e.push('Revisá el correo del cliente');if(!d.loc.trim())e.push('Falta la dirección de entrega');else if(!d.mapsOk)e.push('Verificá la dirección en el mapa y tildá la confirmación');if(!d.fecha)e.push('Falta la fecha de entrega');else if(!revisandoGuardada&&!d.prod&&!sinCambioFecha()&&d.fecha<fechaMin(PLAZO_COMPANY))e.push(`La entrega es como mínimo a ${PLAZO_COMPANY} días (productos Company) o ${PLAZO_RESTO} días (el resto)`);else{const ep=errPlazo();if(ep)e.push(ep)}}
+  if(paso===0){if(!d.camino&&!revisandoGuardada)e.push('Elegí qué se vende: construcción modular o contenedor marítimo');if(!d.empresa&&!revisandoGuardada)e.push('Elegí la empresa que vende');if(!d.sol)e.push('Elegí el tipo de solicitud');if(!d.cli.trim())e.push('Falta el cliente');if(!d.tel.trim())e.push('Falta el teléfono');if(!(d.mail||'').trim()){if(mailObligatorio())e.push('Falta el correo del cliente')}else if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.mail.trim()))e.push('Revisá el correo del cliente');if(!d.loc.trim())e.push('Falta la dirección de entrega');if(!d.fecha)e.push('Falta la fecha de entrega');else if(!revisandoGuardada&&!d.prod&&!sinCambioFecha()&&d.fecha<fechaMin(PLAZO_COMPANY))e.push(`La entrega es como mínimo a ${PLAZO_COMPANY} días (productos Company) o ${PLAZO_RESTO} días (el resto)`);else{const ep=errPlazo();if(ep)e.push(ep)}}
   if(paso===1){if(!d.prod)e.push('Elegí el producto');{const ep=errPlazo();if(ep)e.push(ep)}if(!d.tam)e.push('Elegí el tamaño');
     if(conCorte()){const c=Number(d.corte);if(!c)e.push('Poné el largo final del corte');else if(c>=Number(d.largo))e.push(`El corte (${c} cm) tiene que ser menor que el largo del contenedor (${d.largo} cm)`)}
     if(d.prod==='Contenedor cortado'){if(!d.lado)e.push('Elegí qué lado se conserva')}
@@ -325,8 +325,8 @@ function render(){agProgramar();
       <div class="fila"><input type="text" data-i="cuit" placeholder="CUIT (opcional)" value="${esc(d.cuit)}"></div></div>
     <div class="card"><div class="lbl">Entrega</div><input type="text" data-i="loc" id="np-loc" placeholder="Calle, número, localidad, provincia *" value="${esc(d.loc)}">
       <a class="maps" id="np-maps-a" href="${mapsUrl()}" target="_blank" rel="noopener">📍 Ver en Google Maps</a>
-      <div class="fila"><input type="text" data-i="maps" placeholder="Pegá el enlace del punto exacto (para logística)" value="${esc(d.maps)}"></div>
-      <div class="fila"><label class="chk"><input type="checkbox" data-c="mapsOk" ${d.mapsOk?'checked':''}> Verifiqué en el mapa que la dirección es correcta</label></div>
+      <div class="fila"><input type="text" data-i="maps" placeholder="Enlace de Google Maps del punto exacto (opcional, ayuda a logística)" value="${esc(d.maps)}"></div>
+      <div class="fila"><label class="chk"><input type="checkbox" data-c="mapsOk" ${d.mapsOk?'checked':''}> Verifiqué en el mapa que la dirección es correcta (opcional)</label></div>
       <div class="fila"><div><div class="lbl" style="margin:4px 0">Fecha comprometida</div><input type="date" data-i="fecha" min="${sinCambioFecha()?'':fechaMin(d.prod?plazoMin(d.prod):PLAZO_COMPANY)}" value="${esc(d.fecha)}">
         <div style="font-size:12px;color:var(--gris-m,#777);margin-top:4px">Mínimo ${PLAZO_COMPANY} días para productos Company y ${PLAZO_RESTO} días para el resto.</div></div></div></div>`;
   }
@@ -1215,7 +1215,7 @@ $('#np-borr').onclick=()=>guardar(false,true);
 const arriba=()=>{const m=$('#np-app');if(m)m.scrollTop=0};
 // UX 10/12: además de la lista de arriba, se marca en rojo cada campo que falta y se lleva la pantalla al primero
 const CAMPO_ERR=[[/^Falta el cliente/,'input[data-i="cli"]'],[/^Falta el teléfono/,'input[data-i="tel"]'],[/correo del cliente/,'input[data-i="mail"]'],
-  [/^Falta la dirección/,'input[data-i="loc"]'],[/^Verificá la dirección/,'input[data-c="mapsOk"]'],[/^Falta la fecha|^La entrega es como mínimo/,'input[data-i="fecha"]'],
+  [/^Falta la dirección/,'input[data-i="loc"]'],[/^Falta la fecha|^La entrega es como mínimo/,'input[data-i="fecha"]'],
   [/^Elegí la empresa/,'.op[data-k="empresa"]'],[/^Elegí el tipo de solicitud/,'.op[data-k="sol"]'],[/^Elegí el producto/,'.op[data-k="prod"]'],
   [/^Elegí el tamaño/,'.op[data-k="tam"]'],[/^Poné el largo final|^El corte/,'input[data-i="corte"]'],[/^Elegí qué lado/,'.op[data-k="lado"]'],
   [/con o sin motor/,'.op[data-k="motor"]'],[/unidades/,'input[data-i="unidades"]'],[/se entrega pintado/,'.op[data-k="pintado"]'],[/qué se pinta/,'.op[data-k="pDonde"]'],[/pintura exterior/,'.op[data-k="pExt"]'],[/pintura interior/,'.op[data-k="pInt"]'],
