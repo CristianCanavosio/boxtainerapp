@@ -163,6 +163,9 @@ const REV_DESP=1.10;
 // Otra medida: proporcional al de 10 pies, 4 m² por pie de largo (40 m² ÷ 10 pies). Supuesto a confirmar.
 const M2_CARA={10:40,20:65,40:115}, M2_POR_PIE=4, PIE_CM=30.48;
 const M2_MEL_COMPANY={20:70,40:140,porPie:3.5};   // melamina de paredes en los Company, sin techo (Cristian 3/12)
+// Paredes del baño de los Company, tomadas del plano (Cristian 16/12): baño en L de 1,40 × 1,42 + 0,80 × 0,80, contorno 7,24 m × 2,40 m
+// de alto, menos puerta y ventiluz, con el 10 % de desperdicio. Va encima de la melamina de los 140 / 70 m².
+const M2_BANO_COMPANY=17.3;
 function m2Cara(){const pies=largoTot()/PIE_CM;if(!(pies>0))return 0;
   const p=[10,20,40].find(x=>Math.abs(pies-x)/x<=0.06);return p?M2_CARA[p]:Math.round(pies*M2_POR_PIE*100)/100}
 // Muros internos del croquis (pedido de Cristian 30/11): cada uno suma USD 120 (insumo "MURO INTERIOR" en Materiales y costos).
@@ -1344,7 +1347,7 @@ function lineasCosteo(){
   let humedoT=0;
   // Company con interior de melamina: los 140 / 70 m² ya incluyen las paredes de baño y cocina, y el techo de PVC va entero
   const companyMel=/Company$/.test(d.prod||'')&&(d.rev||[]).length===1&&d.rev[0]==='Melamina';
-  humedos.forEach(x=>{const m=2*(Lz(x.ubi)+A)*H/enZona(x.ubi)*REV_DESP;humedo+=m;
+  humedos.forEach(x=>{const m=/Company$/.test(d.prod||'')&&x.tipo==='bano'?M2_BANO_COMPANY:2*(Lz(x.ubi)+A)*H/enZona(x.ubi)*REV_DESP;humedo+=m;
     // Company con melamina: las paredes ya están en los 140 / 70 m²; el techo se cotiza igual (antes el return lo salteaba)
     if(lleva(x.rev)&&!(companyMel&&x.rev==='Melamina')){if(x.rev==='Melamina'){add(MELAMINA,'mat','m²',m);marca(MELAMINA,'',ESP[x.tipo],m)}else add('Revestimiento '+x.rev.toLowerCase()+' (baño/cocina)','mat','m²',m,etiqueta(x))}
     const mT=Lz(x.ubi)*A/enZona(x.ubi)*REV_DESP;if(companyMel&&x.revT==='PVC')return;if(lleva(x.revT))humedoT+=mT;
