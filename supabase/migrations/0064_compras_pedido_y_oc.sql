@@ -4,8 +4,8 @@
 --   2. Quien va a los proveedores (hoy el mismo pañol / la persona de planta) carga cada presupuesto:
 --      proveedor, total en pesos y foto o PDF.
 --   3. Administración (rol nuevo "administracion") o el administrador elige un presupuesto y aprueba.
---      Si el total supera el monto del parámetro compras_monto_3_presupuestos ($50.000), hacen falta
---      al menos 3 presupuestos. Al aprobar se numera la OC.
+--      Si el total supera el monto del parámetro compras_monto_3_presupuestos ($50.000), se piden
+--      3 presupuestos; con menos se puede aprobar escribiendo el motivo. Al aprobar se numera la OC.
 -- Roles nuevos: panol (Encargado de pañol) y administracion (Administración: aprueba compras).
 -- Esta etapa no mueve stock ni cambia costos: eso viene en las etapas 2 a 4.
 -- Se puede correr más de una vez.
@@ -154,7 +154,10 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- ══════════════ APROBAR Y RECHAZAR ══════════════
-create or replace function compras_aprobar(p_pedido uuid, p_presupuesto uuid) returns bigint
+-- Juliana (Administración, 14/12): pedir 3 presupuestos "está complicado" porque todo es para ya.
+-- Por eso la regla no frena del todo: con menos de 3 se puede aprobar escribiendo el motivo (queda en el pedido).
+drop function if exists compras_aprobar(uuid, uuid);
+create or replace function compras_aprobar(p_pedido uuid, p_presupuesto uuid, p_motivo text default null) returns bigint
 language plpgsql security definer set search_path = public as $$
 declare
   ped compras_pedidos;
@@ -170,12 +173,13 @@ begin
   select * into pre from compras_presupuestos where id = p_presupuesto and pedido_id = p_pedido;
   if not found then raise exception 'Ese presupuesto no es de este pedido'; end if;
   select count(*) into cant from compras_presupuestos where pedido_id = p_pedido;
-  if pre.total_ars > minimo and cant < 3 then
-    raise exception 'Compras de más de $% necesitan 3 presupuestos (hay %)', replace(to_char(minimo, 'FM999,999,999'), ',', '.'), cant;
+  if pre.total_ars > minimo and cant < 3 and coalesce(trim(p_motivo), '') = '' then
+    raise exception 'Compras de más de $% necesitan 3 presupuestos (hay %) o el motivo para aprobar con menos', replace(to_char(minimo, 'FM999,999,999'), ',', '.'), cant;
   end if;
   n := nextval('compras_oc_numero');
   update compras_pedidos set estado = 'aprobado', presupuesto_elegido = p_presupuesto,
-    aprobado_por = auth.uid(), aprobado_en = now(), oc_numero = n, motivo = null
+    aprobado_por = auth.uid(), aprobado_en = now(), oc_numero = n,
+    motivo = case when pre.total_ars > minimo and cant < 3 then 'Aprobado con ' || cant || ' presupuesto' || case when cant = 1 then '' else 's' end || ': ' || trim(p_motivo) end
   where id = p_pedido;
   return n;
 end $$;
@@ -190,9 +194,9 @@ begin
   if not found then raise exception 'El pedido ya no está pendiente'; end if;
 end $$;
 
-revoke all on function compras_aprobar(uuid, uuid) from public, anon;
+revoke all on function compras_aprobar(uuid, uuid, text) from public, anon;
 revoke all on function compras_rechazar(uuid, text) from public, anon;
-grant execute on function compras_aprobar(uuid, uuid) to authenticated;
+grant execute on function compras_aprobar(uuid, uuid, text) to authenticated;
 grant execute on function compras_rechazar(uuid, text) to authenticated;
 
 -- ══════════════ FOTOS Y PDF DE LOS PRESUPUESTOS ══════════════

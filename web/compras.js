@@ -47,7 +47,7 @@ async function renderCompras(){
       <div style="font-size:13px;color:var(--gris);line-height:1.5;margin-top:6px">
         1️⃣ <b>Pañol</b>: tocá <b>+ Nuevo pedido</b>, elegí los insumos y para qué proyecto.<br>
         2️⃣ <b>Quien va al proveedor</b>: en el pedido, <b>+ Presupuesto</b> con el total y una foto, el PDF o el Excel.
-        Si la compra pasa de <b>${pesos(cmp.minimo)}</b> hacen falta <b>3 presupuestos</b>.<br>
+        Si la compra pasa de <b>${pesos(cmp.minimo)}</b> se piden <b>3 presupuestos</b> (si es urgente, se aprueba con menos dejando el motivo).<br>
         3️⃣ <b>Administración</b>: elige el presupuesto y aprueba. Sale la <b>OC</b> para imprimir o mandar por WhatsApp.<br>
         Sin OC aprobada no se compra.
       </div>
@@ -154,10 +154,10 @@ function cmpDetalle(p,its,prs,eleg){
         <div class="persona-rol">${x.entrega?'Entrega: '+esc(x.entrega)+' · ':''}cargó ${esc(nombreDe(x.cargado_por))}${x.nota?' · '+esc(x.nota):''}</div>
         <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap">
           ${x.archivo?`<button class="btn btn-sec btn-sm" onclick="cmpVerArchivo('${esc(x.archivo)}')">📎 Ver presupuesto</button>`:''}
-          ${abierto&&apruebaCompras()?`<button class="btn btn-verde btn-sm" ${necesita3?'disabled title="Faltan presupuestos"':''} onclick="cmpAprobar('${p.id}','${x.id}')">✅ Aprobar este</button>`:''}
+          ${abierto&&apruebaCompras()?`<button class="btn btn-verde btn-sm" onclick="cmpAprobar('${p.id}','${x.id}')">✅ Aprobar este</button>`:''}
           ${abierto&&(x.cargado_por===myId||apruebaCompras())?`<button class="btn btn-sec btn-sm" onclick="cmpBorrarPresup('${x.id}')">✕</button>`:''}
         </div></div></div>`).join(''):'<div style="font-size:12px;color:var(--gris-m)">Todavía no hay presupuestos.</div>'}
-    ${abierto&&necesita3?`<div style="font-size:12px;color:var(--rojo);margin-top:6px">Más de ${pesos(cmp.minimo)}: faltan ${3-prs.length} presupuesto${3-prs.length===1?'':'s'} para poder aprobar.</div>`:''}
+    ${abierto&&necesita3?`<div style="font-size:12px;color:var(--rojo);margin-top:6px">Más de ${pesos(cmp.minimo)}: se piden 3 presupuestos (faltan ${3-prs.length}). Si es urgente, se puede aprobar igual escribiendo el motivo.</div>`:''}
     ${abierto&&pideCompras()?cmpFormPresup(p.id):''}
     ${abierto&&apruebaCompras()?`<div style="margin-top:10px"><button class="btn btn-rojo btn-sm" onclick="cmpRechazar('${p.id}')">⛔ Rechazar pedido</button></div>`:''}
     ${abierto&&p.creado_por===myId&&!apruebaCompras()?`<div style="margin-top:10px"><button class="btn btn-sec btn-sm" onclick="cmpAnular('${p.id}')">🗑️ Anular mi pedido</button></div>`:''}
@@ -165,7 +165,7 @@ function cmpDetalle(p,its,prs,eleg){
       <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
         <button class="btn btn-sec btn-sm" onclick="cmpImprimirOC('${p.id}')">🖨️ Ver / imprimir OC</button>
         <button class="btn btn-sec btn-sm" onclick="cmpWhatsappOC('${p.id}')">💬 Mandar por WhatsApp</button></div>`:''}
-    ${p.motivo&&p.estado!=='aprobado'?`<div style="font-size:13px;margin-top:8px">Motivo: ${esc(p.motivo)} (${esc(nombreDe(p.aprobado_por||p.creado_por))})</div>`:''}
+    ${p.motivo?`<div style="font-size:13px;margin-top:8px">${p.estado==='aprobado'?'⚠️ ':'Motivo: '}${esc(p.motivo)} (${esc(nombreDe(p.aprobado_por||p.creado_por))})</div>`:''}
   </div>`;
 }
 function cmpFormPresup(pid){
@@ -246,8 +246,13 @@ async function cmpVerArchivo(ruta){
 }
 async function cmpAprobar(pid,prid){
   const x=(cmp.presup[pid]||[]).find(y=>y.id===prid);
-  if(!await confirmar(`¿Aprobar la compra a ${x?.proveedor} por ${pesos(x?.total_ars)}? Se emite la OC.`)) return;
-  const {data,error}=await sb.rpc('compras_aprobar',{p_pedido:pid,p_presupuesto:prid});
+  const cant=(cmp.presup[pid]||[]).length;
+  let motivo=null;
+  if(Number(x?.total_ars)>cmp.minimo&&cant<3){
+    motivo=prompt(`Esta compra pasa de ${pesos(cmp.minimo)} y tiene ${cant} presupuesto${cant===1?'':'s'}. ¿Por qué se aprueba sin 3? (queda anotado en el pedido)`);
+    if(motivo==null) return; if(!motivo.trim()){toast('⚠️ Escribí el motivo');return;}
+  }else if(!await confirmar(`¿Aprobar la compra a ${x?.proveedor} por ${pesos(x?.total_ars)}? Se emite la OC.`)) return;
+  const {data,error}=await sb.rpc('compras_aprobar',{p_pedido:pid,p_presupuesto:prid,p_motivo:motivo});
   if(error){toast(msgError(error));return;}
   toast(`✅ OC N° ${data} emitida`); renderCompras();
 }
