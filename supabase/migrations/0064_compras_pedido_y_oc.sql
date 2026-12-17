@@ -28,6 +28,18 @@ insert into cot_parametros (clave, valor, descripcion)
 values ('compras_monto_3_presupuestos', 50000, 'Compras: desde este total en pesos se piden 3 presupuestos')
 on conflict (clave) do nothing;
 
+-- ══════════════ UNIDAD DE COMPRA (Cristian 17/12) ══════════════
+-- El costo se calcula en una unidad (lana de vidrio Isover: m²) pero al proveedor se le pide en otra (rollo).
+-- unidad_compra = cómo se pide; compra_factor = cuántas unidades de costo trae una de compra (1 rollo = 18 m²).
+-- Lo carga el administrador en Materiales y costos → Insumos. Vacío = se pide en la misma unidad del costo.
+alter table cot_insumos add column if not exists unidad_compra text;
+alter table cot_insumos add column if not exists compra_factor numeric(14,4);
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'cot_insumos_compra_factor_pos') then
+    alter table cot_insumos add constraint cot_insumos_compra_factor_pos check (compra_factor is null or compra_factor > 0);
+  end if;
+end $$;
+
 -- ══════════════ PEDIDOS DE COMPRA ══════════════
 create sequence if not exists compras_oc_numero;
 
@@ -54,9 +66,13 @@ create table if not exists compras_items (
   insumo_codigo text references cot_insumos on update cascade on delete set null,
   descripcion text not null check (length(trim(descripcion)) > 0),
   cantidad numeric(14,3) not null check (cantidad > 0),
-  unidad text,
+  unidad text,                                                 -- unidad en que se pide (rollo, chapa, u…)
+  factor numeric(14,4),                                        -- unidades de costo por cada una pedida (1 rollo = 18 m²)
+  unidad_costo text,                                           -- unidad del costo en el maestro (m²)
   orden int not null default 0
 );
+alter table compras_items add column if not exists factor numeric(14,4);
+alter table compras_items add column if not exists unidad_costo text;
 create index if not exists compras_items_pedido on compras_items (pedido_id);
 
 create table if not exists compras_presupuestos (
@@ -118,9 +134,11 @@ create policy cpr_borrar on compras_presupuestos for delete
 
 -- ══════════════ INSUMOS Y PROYECTOS PARA ELEGIR (sin costos) ══════════════
 -- El pañol no lee cot_insumos (tiene costos) ni proyectos: estas funciones le dan solo lo necesario.
-create or replace function compras_insumos() returns table (codigo text, nombre text, rubro text, unidad text)
+drop function if exists compras_insumos();
+create function compras_insumos() returns table (codigo text, nombre text, rubro text, unidad text,
+  unidad_compra text, compra_factor numeric)
 language sql stable security definer set search_path = public as $$
-  select i.codigo, i.nombre, i.rubro, i.unidad from cot_insumos i
+  select i.codigo, i.nombre, i.rubro, i.unidad, i.unidad_compra, i.compra_factor from cot_insumos i
   where pide_compras() and i.activo order by i.nombre
 $$;
 create or replace function compras_proyectos() returns table (id uuid, nombre text, cliente text)

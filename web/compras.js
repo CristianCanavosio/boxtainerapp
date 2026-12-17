@@ -68,7 +68,7 @@ function cmpFormNuevo(){
     <div class="card-title">🛒 Nuevo pedido de compra</div>
     <div class="fg"><label>Insumo</label>
       <input id="cmp-ins" list="cmp-ins-lista" placeholder="Buscá en el maestro o escribilo" autocomplete="off">
-      <datalist id="cmp-ins-lista">${cmp.insumos.map(i=>`<option value="${esc(i.nombre)}">${esc(i.codigo)}${i.unidad?' · '+esc(i.unidad):''}</option>`).join('')}</datalist></div>
+      <datalist id="cmp-ins-lista">${cmp.insumos.map(i=>`<option value="${esc(i.nombre)}">${esc(i.codigo)}${i.unidad_compra||i.unidad?' · se pide por '+esc(i.unidad_compra||i.unidad):''}</option>`).join('')}</datalist></div>
     <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px">
       <div class="fg"><label for="cmp-cant">Cantidad</label><input id="cmp-cant" type="number" min="0" step="any" inputmode="decimal"></div>
       <div class="fg"><label for="cmp-uni">Unidad</label><input id="cmp-uni" placeholder="u, m², chapa…"></div>
@@ -76,7 +76,7 @@ function cmpFormNuevo(){
     <button class="btn btn-sec" style="width:100%;margin-bottom:12px" onclick="cmpAgregarItem()">+ Agregar insumo</button>
     ${n.items.length?`<div style="margin-bottom:10px">${n.items.map((it,i)=>`<div class="persona-item" style="padding:6px 0">
       <div class="persona-info"><div class="persona-nombre" style="font-size:13px">${esc(it.descripcion)}</div>
-      <div class="persona-rol">${esc(it.cantidad)} ${esc(it.unidad||'')}${it.insumo_codigo?' · '+esc(it.insumo_codigo):' · fuera del maestro'}</div></div>
+      <div class="persona-rol">${esc(it.cantidad)} ${esc(it.unidad||'')}${cmpEquiv(it)}${it.insumo_codigo?' · '+esc(it.insumo_codigo):' · fuera del maestro'}</div></div>
       <button class="btn btn-sec btn-sm" onclick="cmp.nuevo.items.splice(${i},1);renderCompras()">✕</button></div>`).join('')}</div>`
       :'<div style="font-size:12px;color:var(--gris-m);margin-bottom:10px">Todavía no agregaste insumos.</div>'}
     <div class="fg"><label>Para</label><select id="cmp-proy" onchange="cmp.nuevo.proy=this.value">
@@ -96,8 +96,12 @@ function cmpAgregarItem(){
   if(!txt){toast('⚠️ Escribí o elegí el insumo');return;}
   if(!(cant>0)){toast('⚠️ Poné la cantidad');return;}
   const m=cmp.insumos.find(i=>i.nombre.toLowerCase()===txt.toLowerCase()||i.codigo.toLowerCase()===txt.toLowerCase());
-  if(m&&!uni) uni=m.unidad||'';
-  cmp.nuevo.items.push({insumo_codigo:m?m.codigo:null,descripcion:m?m.nombre:txt,cantidad:cant,unidad:uni});
+  // se pide en la unidad de compra del maestro (rollo) si la tiene; el costo sigue en su unidad (m²)
+  const uc=m?(m.unidad_compra||m.unidad||''):'';
+  if(m&&!uni) uni=uc;
+  const enCompra=m&&m.unidad_compra&&uni.toLowerCase()===m.unidad_compra.toLowerCase();
+  cmp.nuevo.items.push({insumo_codigo:m?m.codigo:null,descripcion:m?m.nombre:txt,cantidad:cant,unidad:uni,
+    factor:enCompra&&m.compra_factor?Number(m.compra_factor):null,unidad_costo:m?m.unidad||null:null});
   renderCompras();
   setTimeout(()=>document.getElementById('cmp-ins')?.focus(),50);
 }
@@ -115,6 +119,11 @@ async function cmpGuardarPedido(){
   }catch(e){toast(msgError(e));}
 }
 
+// "10 rollo (≈ 180 M2)": la cantidad pedida y su equivalente en la unidad del costo
+function cmpEquiv(i){
+  const f=Number(i.factor);
+  return f>0&&i.unidad_costo?` <span style="color:var(--gris-m);font-size:12px">(≈ ${(Math.round(Number(i.cantidad)*f*100)/100).toLocaleString('es-AR')} ${esc(i.unidad_costo)})</span>`:'';
+}
 // ── Tarjeta de un pedido ──
 function cmpTarjeta(p){
   const its=cmp.items[p.id]||[], prs=cmp.presup[p.id]||[], ab=cmp.abierto===p.id, est=CMP_EST[p.estado]||CMP_EST.pedido;
@@ -137,7 +146,7 @@ function cmpDetalle(p,its,prs,eleg){
   const abierto=p.estado==='pedido';
   return `<div style="margin-top:10px;border-top:1px solid var(--borde);padding-top:10px">
     <div class="sec-title" style="margin-top:0">Insumos</div>
-    ${its.map(i=>`<div style="font-size:13px;padding:3px 0">• <b>${esc(i.cantidad)} ${esc(i.unidad||'')}</b> ${esc(i.descripcion)}${i.insumo_codigo?` <span style="color:var(--gris-m);font-size:11px">${esc(i.insumo_codigo)}</span>`:''}</div>`).join('')}
+    ${its.map(i=>`<div style="font-size:13px;padding:3px 0">• <b>${esc(i.cantidad)} ${esc(i.unidad||'')}</b>${cmpEquiv(i)} ${esc(i.descripcion)}${i.insumo_codigo?` <span style="color:var(--gris-m);font-size:11px">${esc(i.insumo_codigo)}</span>`:''}</div>`).join('')}
     ${p.nota?`<div style="font-size:12px;color:var(--gris);margin-top:6px">📝 ${esc(p.nota)}</div>`:''}
     <div class="sec-title">Presupuestos</div>
     ${prs.length?prs.map(x=>`<div class="persona-item" style="padding:6px 0;${x.id===p.presupuesto_elegido?'background:#e9f7ef;border-radius:8px;padding:6px':''}">
