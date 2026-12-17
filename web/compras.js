@@ -353,13 +353,14 @@ function cmpRecepcion(p,its){
 function cmpAbrirRecibir(pid){cmp.recibir={pid,archivo:null};renderCompras();}
 function cmpFormRecibir(p,its,rec){
   return `<div style="margin-top:8px;padding:10px;border:1px solid var(--borde);border-radius:10px">
+    <div style="font-size:12px;color:var(--gris-m);margin-bottom:6px">Sacale una foto al remito y la app completa el N° y las cantidades que pueda leer.</div>
     <div style="font-size:13px;margin-bottom:6px">¿Cuánto llegó? <small style="color:var(--gris-m)">(viene puesto lo que falta; corregilo si llegó otra cosa, 0 si no llegó)</small></div>
     ${its.map(i=>{const falta=Math.max(0,Number(i.cantidad)-(rec[i.id]||0));
       return `<div style="display:grid;grid-template-columns:minmax(0,1fr) 90px;gap:8px;align-items:center;padding:3px 0">
         <label for="crc-${i.id}" style="font-size:13px">${esc(i.descripcion)} <small style="color:var(--gris-m)">${esc(i.unidad||'')}</small></label>
         <input id="crc-${i.id}" type="number" min="0" step="any" inputmode="decimal" value="${falta?cmpNumIn(falta):'0'}"></div>`;}).join('')}
-    <div class="fg" style="margin-top:8px"><label for="crc-remito">N° de remito</label><input id="crc-remito" maxlength="60" placeholder="Ej.: 0001-00012345"></div>
     ${cmpBotonesFoto('crc','cmpFotoRemito(this)',cmp.recibir.archivo)}
+    <div class="fg"><label for="crc-remito">N° de remito</label><input id="crc-remito" maxlength="60" placeholder="Ej.: 0001-00012345"></div>
     <div class="fg"><label for="crc-nota">Nota <small>(opcional)</small></label><input id="crc-nota" maxlength="300" placeholder="Ej.: vino un rollo dañado"></div>
     <div style="display:flex;gap:8px">
       <button class="btn btn-sec" style="flex:1" onclick="cmp.recibir=null;renderCompras()">Cancelar</button>
@@ -381,7 +382,53 @@ function cmpTomarFoto(input,dest,pre){
   if(f.size>25*1024*1024){toast('⚠️ El archivo pesa más de 25 MB');return;}
   dest.archivo=f; const el=document.getElementById(pre+'-arch'); if(el) el.textContent='📎 '+(f.name||'foto');
 }
-function cmpFotoRemito(input){if(cmp.recibir) cmpTomarFoto(input,cmp.recibir,'crc');}
+// Foto del remito al recibir una OC: lee N° de remito y cantidades (web/leer-presupuesto.js, en el celular, sin costo)
+function cmpFotoRemito(input){
+  if(!cmp.recibir) return;
+  const f=input.files[0]; cmpTomarFoto(input,cmp.recibir,'crc'); if(!f||!cmpSeLee(f)) return;
+  const pid=cmp.recibir.pid, its=cmp.items[pid]||[];
+  cmpLeerRemito(f,'crc',d=>{
+    const msg=[];
+    const r=document.getElementById('crc-remito'); if(r&&!r.value.trim()&&d.remito){r.value=d.remito; msg.push('N° de remito');}
+    const cant=lpEmparejar(d.lineas,its.map(i=>({id:i.id,descripcion:i.descripcion,codigo:i.codigo_flexxus||''})));
+    const n=Object.keys(cant).length;
+    if(n){its.forEach(i=>{const inp=document.getElementById('crc-'+i.id); if(inp) inp.value=i.id in cant?cmpNumIn(cant[i.id]):'0';});
+      msg.push(`cantidades de ${n} de ${its.length} insumo${its.length===1?'':'s'}${n<its.length?' (los que no encontré quedaron en 0)':''}`);}
+    return msg;
+  });
+}
+const cmpSeLee=f=>/^image\//.test(f.type)||/pdf/.test(f.type);
+async function cmpLeerRemito(f,pre,aplicar){
+  const aviso=t=>{const e=document.getElementById(pre+'-arch'); if(e) e.innerHTML=`📎 ${esc(f.name||'foto')}<br>${t}`;};
+  aviso('🔎 Leyendo el remito… (la primera vez tarda un poco más)');
+  try{
+    const d=await leerRemitoLocal(f,aviso);
+    const msg=aplicar(d)||[];
+    aviso(msg.length?'✅ Tomé del remito: '+msg.join(', ')+'. Revisalo antes de confirmar.':'⚠️ No pude leer los datos del remito: completalos a mano.');
+  }catch(e){console.warn(e);aviso('⚠️ No se pudo leer solo: completá los datos a mano.');}
+}
+// Foto del remito de algo que llegó sin OC: proveedor, N° de remito y renglones (si todavía no cargó ninguno)
+function cmpFotoSinOC(input){
+  const n=cmp.sinoc; if(!n) return;
+  const f=input.files[0]; cmpTomarFoto(input,n,'cso'); if(!f||!cmpSeLee(f)) return;
+  cmpLeerRemito(f,'cso',d=>{
+    const msg=[];
+    if(!n.prov.trim()&&d.proveedor){n.prov=d.proveedor; msg.push('proveedor');}
+    if(!(n.remito||'').trim()&&d.remito){n.remito=d.remito; msg.push('N° de remito');}
+    if(!n.items.length&&d.lineas.length){
+      d.lineas.forEach(l=>{
+        let m=null,best=0;
+        cmp.insumos.forEach(i=>{const s=(l.codigo&&i.codigo_externo&&l.codigo.toLowerCase()===String(i.codigo_externo).toLowerCase())?1:lpParecido(i.nombre,l.descripcion); if(s>best){best=s;m=i;}});
+        if(best<0.6) m=null;
+        n.items.push({insumo_codigo:m?m.codigo:null,descripcion:m?m.nombre:l.descripcion,cantidad:l.cantidad,
+          unidad:m?(m.unidad_compra||m.unidad||''):'',factor:null,unidad_costo:m?m.unidad||null:null});
+      });
+      msg.push(`${d.lineas.length} renglón${d.lineas.length===1?'':'es'}`);
+    }
+    if(msg.length){renderCompras(); setTimeout(()=>{const e=document.getElementById('cso-arch'); if(e) e.innerHTML=`📎 ${esc(f.name||'foto')}<br>✅ Tomé del remito: ${msg.join(', ')}. Revisalo antes de registrar.`;},0);}
+    return msg;
+  });
+}
 async function cmpSubirFoto(carpeta,f){
   if(!f) return null;
   const img=/^image\//.test(f.type);
@@ -415,21 +462,22 @@ async function cmpCerrarRecepcion(pid){
 }
 
 // ── Llegó algo sin OC ──
-function cmpNuevoSinOC(){cmp.nuevo=null;cmp.sinoc={items:[],prov:'',proy:'',archivo:null};renderCompras();}
+function cmpNuevoSinOC(){cmp.nuevo=null;cmp.sinoc={items:[],prov:'',proy:'',remito:'',nota:'',archivo:null};renderCompras();}
 function cmpFormSinOC(){
   const n=cmp.sinoc;
   return `<div class="card" style="border-left:5px solid var(--rojo)">
     <div class="card-title">📥 Recibí algo sin OC</div>
-    <div style="font-size:12px;color:var(--gris-m);margin-bottom:8px">Registralo igual: Administración después emite la OC con el total de la factura.</div>
+    <div style="font-size:12px;color:var(--gris-m);margin-bottom:8px">Registralo igual: Administración después emite la OC con el total de la factura.
+      Empezá por la foto del remito: la app lee el proveedor, el N° y los renglones.</div>
+    ${cmpBotonesFoto('cso','cmpFotoSinOC(this)',n.archivo)}
     <div class="fg"><label for="cso-prov">Proveedor</label><input id="cso-prov" maxlength="120" list="cpr-provs" value="${esc(n.prov)}" oninput="cmp.sinoc.prov=this.value"></div>
     <datalist id="cpr-provs">${[...new Set(Object.values(cmp.presup).flat().map(x=>x.proveedor).concat(cmp.pedidos.map(p=>p.proveedor).filter(Boolean)))].map(v=>`<option value="${esc(v)}">`).join('')}</datalist>
     ${cmpSelectorItems(n)}
     <div class="fg"><label>Para</label><select onchange="cmp.sinoc.proy=this.value">
       <option value="">📦 Stock general del pañol</option>
       ${cmp.proyectos.map(p=>`<option value="${esc(p.id)}" ${n.proy===p.id?'selected':''}>${esc(p.nombre)} · ${esc(p.cliente)}</option>`).join('')}</select></div>
-    <div class="fg"><label for="cso-remito">N° de remito</label><input id="cso-remito" maxlength="60"></div>
-    ${cmpBotonesFoto('cso','cmpTomarFoto(this,cmp.sinoc,\'cso\')',n.archivo)}
-    <div class="fg"><label for="cso-nota">Nota <small>(opcional)</small></label><input id="cso-nota" maxlength="300" placeholder="Quién lo pidió, por qué no había OC…"></div>
+    <div class="fg"><label for="cso-remito">N° de remito</label><input id="cso-remito" maxlength="60" value="${esc(n.remito||'')}" oninput="cmp.sinoc.remito=this.value"></div>
+    <div class="fg"><label for="cso-nota">Nota <small>(opcional)</small></label><input id="cso-nota" maxlength="300" value="${esc(n.nota||'')}" oninput="cmp.sinoc.nota=this.value" placeholder="Quién lo pidió, por qué no había OC…"></div>
     <div style="display:flex;gap:8px">
       <button class="btn btn-sec" style="flex:1" onclick="cmp.sinoc=null;renderCompras()">Cancelar</button>
       <button class="btn btn-verde" style="flex:2" onclick="cmpGuardarSinOC()">✅ Registrar recepción</button></div></div>`;
@@ -437,7 +485,7 @@ function cmpFormSinOC(){
 async function cmpGuardarSinOC(){
   if(cmp.subiendo) return;
   const n=cmp.sinoc, prov=(n.prov||'').trim();
-  const remito=(document.getElementById('cso-remito')?.value||'').trim(), nota=(document.getElementById('cso-nota')?.value||'').trim();
+  const remito=(n.remito||'').trim(), nota=(n.nota||'').trim();
   if(!prov){toast('⚠️ Falta el proveedor');return;}
   if(!n.items.length){toast('⚠️ Agregá al menos un insumo');return;}
   if(!remito&&!n.archivo){toast('⚠️ Poné el N° de remito o sacale una foto');return;}
