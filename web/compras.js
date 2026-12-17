@@ -46,7 +46,7 @@ async function renderCompras(){
       <summary class="card-title">ℹ️ Cómo funciona</summary>
       <div style="font-size:13px;color:var(--gris);line-height:1.5;margin-top:6px">
         1️⃣ <b>Pañol</b>: tocá <b>+ Nuevo pedido</b>, elegí los insumos y para qué proyecto.<br>
-        2️⃣ <b>Quien va al proveedor</b>: en el pedido, <b>+ Presupuesto</b> con el total y la foto o el PDF.
+        2️⃣ <b>Quien va al proveedor</b>: en el pedido, <b>+ Presupuesto</b> con el total y una foto, el PDF o el Excel.
         Si la compra pasa de <b>${pesos(cmp.minimo)}</b> hacen falta <b>3 presupuestos</b>.<br>
         3️⃣ <b>Administración</b>: elige el presupuesto y aprueba. Sale la <b>OC</b> para imprimir o mandar por WhatsApp.<br>
         Sin OC aprobada no se compra.
@@ -144,7 +144,7 @@ function cmpDetalle(p,its,prs,eleg){
       <div class="persona-info"><div class="persona-nombre" style="font-size:13px">${esc(x.proveedor)} · <b>${pesos(x.total_ars)}</b>${x.id===p.presupuesto_elegido?' ✅':''}</div>
         <div class="persona-rol">${x.entrega?'Entrega: '+esc(x.entrega)+' · ':''}cargó ${esc(nombreDe(x.cargado_por))}${x.nota?' · '+esc(x.nota):''}</div>
         <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap">
-          ${x.archivo?`<button class="btn btn-sec btn-sm" onclick="cmpVerArchivo('${esc(x.archivo)}')">📎 Ver foto/PDF</button>`:''}
+          ${x.archivo?`<button class="btn btn-sec btn-sm" onclick="cmpVerArchivo('${esc(x.archivo)}')">📎 Ver presupuesto</button>`:''}
           ${abierto&&apruebaCompras()?`<button class="btn btn-verde btn-sm" ${necesita3?'disabled title="Faltan presupuestos"':''} onclick="cmpAprobar('${p.id}','${x.id}')">✅ Aprobar este</button>`:''}
           ${abierto&&(x.cargado_por===myId||apruebaCompras())?`<button class="btn btn-sec btn-sm" onclick="cmpBorrarPresup('${x.id}')">✕</button>`:''}
         </div></div></div>`).join(''):'<div style="font-size:12px;color:var(--gris-m)">Todavía no hay presupuestos.</div>'}
@@ -168,7 +168,14 @@ function cmpFormPresup(pid){
       <div class="fg"><label>Total en pesos</label><input id="cpr-tot-${pid}" type="number" min="0" step="any" inputmode="decimal"></div>
       <div class="fg"><label>Entrega <small>(opcional)</small></label><input id="cpr-ent-${pid}" maxlength="80" placeholder="Ej.: en 3 días, retira planta"></div>
       <div class="fg"><label>Nota <small>(opcional)</small></label><input id="cpr-nota-${pid}" maxlength="300"></div>
-      <div class="fg"><label>Foto o PDF del presupuesto</label><input id="cpr-arch-${pid}" type="file" accept="image/*,application/pdf"></div>
+      <div class="fg"><label>Presupuesto del proveedor <small>(foto, PDF o Excel)</small></label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <label class="btn btn-sec btn-sm" style="cursor:pointer;flex:1;text-align:center">📷 Sacar foto
+            <input type="file" accept="image/*" capture="environment" style="display:none" onchange="cmpElegirArchivo('${pid}',this)"></label>
+          <label class="btn btn-sec btn-sm" style="cursor:pointer;flex:1;text-align:center">📎 Subir archivo
+            <input type="file" accept="image/*,application/pdf,.pdf,.xls,.xlsx,.csv" style="display:none" onchange="cmpElegirArchivo('${pid}',this)"></label>
+        </div>
+        <div id="cpr-arch-${pid}" style="font-size:12px;color:var(--gris-m);margin-top:6px">${cmp.archivo?.[pid]?'📎 '+esc(cmp.archivo[pid].name):'Todavía no adjuntaste nada.'}</div></div>
       <button class="btn btn-verde btn-sm" onclick="cmpGuardarPresup('${pid}')">Guardar presupuesto</button>
     </div></details>`;
 }
@@ -178,23 +185,30 @@ async function cmpGuardarPresup(pid){
   const prov=v('cpr-prov'), tot=Number(v('cpr-tot'));
   if(!prov){toast('⚠️ Falta el proveedor');return;}
   if(!(tot>=0)||v('cpr-tot')===''){toast('⚠️ Falta el total');return;}
-  const f=document.getElementById('cpr-arch-'+pid)?.files[0];
+  const f=cmp.archivo?.[pid];
   cmp.subiendo=true;
   try{
     let archivo=null;
     if(f){
-      let blob=f; if(/^image\//.test(f.type)&&typeof sugAchicar==='function') blob=await sugAchicar(f);
-      const ext=/pdf/.test(f.type)?'pdf':'jpg';
+      const img=/^image\//.test(f.type);
+      let blob=f; if(img&&typeof sugAchicar==='function') blob=await sugAchicar(f);
+      const ext=img?'jpg':((f.name.match(/\.([a-z0-9]{2,5})$/i)||[])[1]||'pdf').toLowerCase();
       archivo=`${pid}/${Date.now()}.${ext}`;
-      const {error}=await sb.storage.from('compras').upload(archivo,blob,{contentType:/pdf/.test(f.type)?'application/pdf':'image/jpeg'});
+      const {error}=await sb.storage.from('compras').upload(archivo,blob,{contentType:img?'image/jpeg':(f.type||'application/octet-stream')});
       if(error) throw error;
     }
     const {error}=await sb.from('compras_presupuestos').insert({pedido_id:pid,proveedor:prov,total_ars:tot,
       entrega:v('cpr-ent')||null,nota:v('cpr-nota')||null,archivo,cargado_por:myId});
     if(error) throw error;
-    cmp.presAbierto=null; toast('✅ Presupuesto cargado'); renderCompras();
+    cmp.presAbierto=null; delete cmp.archivo[pid]; toast('✅ Presupuesto cargado'); renderCompras();
   }catch(e){toast(msgError(e));}
   finally{cmp.subiendo=false;}
+}
+function cmpElegirArchivo(pid,input){
+  const f=input.files[0]; input.value=''; if(!f) return;
+  if(f.size>25*1024*1024){toast('⚠️ El archivo pesa más de 25 MB');return;}
+  (cmp.archivo??={})[pid]=f;
+  const el=document.getElementById('cpr-arch-'+pid); if(el) el.textContent='📎 '+(f.name||'foto');
 }
 async function cmpBorrarPresup(id){
   if(!await confirmar('¿Borrar este presupuesto?')) return;
