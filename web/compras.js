@@ -69,11 +69,11 @@ function cmpFormNuevo(){
     <div class="fg"><label>Insumo</label>
       <input id="cmp-ins" list="cmp-ins-lista" placeholder="Buscá en el maestro o escribilo" autocomplete="off">
       <datalist id="cmp-ins-lista">${cmp.insumos.map(i=>`<option value="${esc(i.nombre)}">${esc(i.codigo)}${i.unidad?' · '+esc(i.unidad):''}</option>`).join('')}</datalist></div>
-    <div style="display:flex;gap:6px;align-items:flex-end">
-      <div class="fg" style="flex:1"><label>Cantidad</label><input id="cmp-cant" type="number" min="0" step="any" inputmode="decimal"></div>
-      <div class="fg" style="flex:1"><label>Unidad</label><input id="cmp-uni" placeholder="u, m², chapa…"></div>
-      <button class="btn btn-sec" style="margin-bottom:12px" onclick="cmpAgregarItem()">+ Agregar</button>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px">
+      <div class="fg"><label for="cmp-cant">Cantidad</label><input id="cmp-cant" type="number" min="0" step="any" inputmode="decimal"></div>
+      <div class="fg"><label for="cmp-uni">Unidad</label><input id="cmp-uni" placeholder="u, m², chapa…"></div>
     </div>
+    <button class="btn btn-sec" style="width:100%;margin-bottom:12px" onclick="cmpAgregarItem()">+ Agregar insumo</button>
     ${n.items.length?`<div style="margin-bottom:10px">${n.items.map((it,i)=>`<div class="persona-item" style="padding:6px 0">
       <div class="persona-info"><div class="persona-nombre" style="font-size:13px">${esc(it.descripcion)}</div>
       <div class="persona-rol">${esc(it.cantidad)} ${esc(it.unidad||'')}${it.insumo_codigo?' · '+esc(it.insumo_codigo):' · fuera del maestro'}</div></div>
