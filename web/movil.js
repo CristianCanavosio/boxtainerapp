@@ -10,7 +10,7 @@ const VISTAS={
   dashboard:{i:'🏠',t:'Hoy'}, proyectos:{i:'📋',t:'Proyectos'}, kanban:{i:'📊',t:'Kanban'}, alertas:{i:'🚨',t:'Avisos'},
   pedidos:{i:'🛠️',t:'Órdenes'}, stock:{i:'🗃️',t:'Stock'}, personal:{i:'👷',t:'Personal'}, contenedores:{i:'📦',t:'Contenedores'},
   materiales:{i:'🔧',t:'Materiales'}, usuarios:{i:'👤',t:'Usuarios'}, reportes:{i:'📈',t:'Reportes'},
-  sugerencias:{i:'💡',t:'Sugerencias'}, recursos:{i:'🎬',t:'Recursos'}, crm:{i:'📄',t:'Presupuestos'}, aprobar:{i:'🛂',t:'Aprobar'},
+  sugerencias:{i:'💡',t:'Sugerencias'}, recursos:{i:'🎬',t:'Recursos'}, crm:{i:'📄',t:'Presupuestos'}, aprobar:{i:'🛂',t:'Aprobar'}, compras:{i:'🛒',t:'Compras'},
 };
 // Lo de todos los días va en la barra; lo ocasional, en "Más"
 const BNAV={
@@ -24,6 +24,8 @@ const BNAV={
   carp_aluminio:['pedidos','stock','alertas'],
   carp_madera:['pedidos','stock','alertas'],
   tecnico_aires:['pedidos','alertas','recursos'],
+  panol:['compras','sugerencias','recursos'],
+  administracion:['compras','sugerencias','recursos'],
 };
 function barraDeRol(){const t=tabsPermitidas();return (BNAV[rol()]||t.slice(0,3)).filter(v=>t.includes(v));}
 const sinPlano=p=>!!(p&&p.ficha&&p.ficha.arq==='No');

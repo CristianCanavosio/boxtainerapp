@@ -77,6 +77,11 @@ from (values
            and coalesce((select pg_get_functiondef(f) like '%-- 0062%' from to_regprocedure('public._cot_calc_nota(jsonb,text,text,integer)') f where f is not null), false),
            'Mobiliario Company (USD 2.500) en el Módulo habitable Company'),
   ('0063', exists(select 1 from cot_equivalencias where clave='Brazo hidráulico y antipánico') and exists(select 1 from cot_equivalencias where clave='Ménsula de aire acondicionado'),
-           'Company: brazo hidráulico y antipánico, ménsula de aire')
+           'Company: brazo hidráulico y antipánico, ménsula de aire'),
+  ('0064', to_regclass('public.compras_pedidos') is not null and to_regclass('public.compras_presupuestos') is not null
+           and to_regprocedure('public.compras_aprobar(uuid,uuid)') is not null
+           and exists(select 1 from pg_enum e join pg_type t on t.oid=e.enumtypid where t.typname='rol_app' and e.enumlabel='panol')
+           and exists(select 1 from storage.buckets where id='compras'),
+           'Compras etapa 1: pedido del pañol, presupuestos y OC')
 ) as m(migracion, ok, para_que)
 order by 1;

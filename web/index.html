@@ -398,6 +398,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
     <button class="nav-btn" data-view="contenedores" onclick="showView('contenedores')">📦 Contenedores</button>
     <button class="nav-btn" data-view="materiales" onclick="showView('materiales')">🔧 Materiales y costos</button>
     <button class="nav-btn" data-view="crm" onclick="showView('crm')">📄 Presupuestos</button>
+    <button class="nav-btn" data-view="compras" onclick="showView('compras')">🛒 Compras</button>
     <button class="nav-btn" data-view="usuarios" onclick="showView('usuarios')">👤 Usuarios</button>
     <button class="nav-btn" data-view="reportes" onclick="showView('reportes')">📈 Reportes</button>
     <button class="nav-btn" data-view="sugerencias" onclick="showView('sugerencias')">💡 Sugerencias</button>
@@ -451,6 +452,14 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
     <div style="margin-top:12px">
       <div class="sec-title" id="pedcarp-titulo">Órdenes de trabajo</div>
       <div id="lista-pedcarp"></div>
+    </div>
+  </div>
+
+  <!-- COMPRAS: pedido del pañol, presupuestos y OC (migración 0064) -->
+  <div class="view" id="view-compras">
+    <div style="margin-top:12px">
+      <div class="sec-title">🛒 Compras</div>
+      <div id="compras-content"></div>
     </div>
   </div>
 
@@ -882,6 +891,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 <script src="materiales-proy.js"></script>
 <script src="pedidos-carp.js"></script>
 <script src="stock-taller.js"></script>
+<script src="compras.js"></script>
 <script src="recetas.js"></script>
 <script src="limites-aberturas.js"></script>
 <script src="sugerencias.js"></script>
