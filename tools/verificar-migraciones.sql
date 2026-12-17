@@ -83,6 +83,11 @@ from (values
            and exists(select 1 from pg_enum e join pg_type t on t.oid=e.enumtypid where t.typname='rol_app' and e.enumlabel='panol')
            and exists(select 1 from storage.buckets where id='compras')
            and exists(select 1 from information_schema.columns where table_schema='public' and table_name='cot_insumos' and column_name='unidad_compra'),
-           'Compras etapa 1: pedido del pañol, presupuestos y OC')
+           'Compras etapa 1: pedido del pañol, presupuestos y OC'),
+  ('0065', to_regclass('public.compras_recepciones') is not null and to_regclass('public.compras_recepcion_items') is not null
+           and to_regprocedure('public.compras_recibir(uuid,text,text,text,jsonb)') is not null
+           and to_regprocedure('public.compras_recibir_sin_oc(text,text,text,text,uuid,text,jsonb)') is not null
+           and exists(select 1 from information_schema.columns where table_schema='public' and table_name='compras_items' and column_name='codigo_flexxus'),
+           'Compras etapa 2: recepción contra la OC y archivos para Flexxus')
 ) as m(migracion, ok, para_que)
 order by 1;
