@@ -209,6 +209,25 @@ function cmpElegirArchivo(pid,input){
   if(f.size>25*1024*1024){toast('⚠️ El archivo pesa más de 25 MB');return;}
   (cmp.archivo??={})[pid]=f;
   const el=document.getElementById('cpr-arch-'+pid); if(el) el.textContent='📎 '+(f.name||'foto');
+  if(/^image\//.test(f.type)||/pdf/.test(f.type)) cmpLeerPresupuesto(pid,f);
+}
+// Lectura automática (función leer-presupuesto): completa proveedor, total, entrega y nota. Solo llena lo vacío
+// y la persona revisa antes de guardar. Si no está configurada o falla, se completa a mano como siempre.
+async function cmpLeerPresupuesto(pid,f){
+  const aviso=t=>{const e=document.getElementById('cpr-arch-'+pid); if(e) e.innerHTML=`📎 ${esc(f.name||'foto')}<br>${t}`;};
+  aviso('🔎 Leyendo el presupuesto…');
+  try{
+    let blob=f, tipo=f.type;
+    if(/^image\//.test(f.type)){blob=typeof sugAchicar==='function'?await sugAchicar(f):f; tipo=blob.type||'image/jpeg';}
+    if(blob.size>15*1024*1024){aviso('Es muy pesado para leerlo solo: completá los datos a mano.');return;}
+    const datos=await new Promise((ok,mal)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=mal;r.readAsDataURL(blob);});
+    const {data,error}=await sb.functions.invoke('leer-presupuesto',{body:{tipo,datos}});
+    if(error){let m='';try{m=(await error.context?.json())?.error||'';}catch(_){}
+      aviso('⚠️ '+esc(m||'No se pudo leer solo: completá los datos a mano.'));return;}
+    const poner=(id,v)=>{const i=document.getElementById(id+'-'+pid); if(i&&v!=null&&v!==''&&!i.value.trim()) i.value=v;};
+    poner('cpr-prov',data.proveedor); poner('cpr-tot',data.total_ars); poner('cpr-ent',data.entrega); poner('cpr-nota',data.nota);
+    aviso('✅ Datos leídos del presupuesto: revisalos antes de guardar.');
+  }catch(e){aviso('⚠️ No se pudo leer solo: completá los datos a mano.');}
 }
 async function cmpBorrarPresup(id){
   if(!await confirmar('¿Borrar este presupuesto?')) return;
