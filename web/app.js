@@ -38,7 +38,8 @@ let vistaActual='dashboard';
 const ROLES={admin:'👑 Administrador',lider:'🧭 Líder de operaciones',supervisor:'🔨 Supervisor',
   supervisor_company:'🏭 Supervisor Company',
   ventas:'💼 Ventas',lider_ventas:'📈 Líder de ventas',arquitectura:'📐 Arquitectura',lectura:'👁️ Solo lectura',
-  carp_aluminio:'🪟 Supervisor Aberturas y Muebles (Utilbox)',carp_madera:'🪑 Supervisor Aberturas y Muebles (Utilbox)',tecnico_aires:'❄️ Técnico aire acondicionado'};
+  carp_aluminio:'🪟 Supervisor Aberturas y Muebles (Utilbox)',carp_madera:'🪑 Supervisor Aberturas y Muebles (Utilbox)',tecnico_aires:'❄️ Técnico aire acondicionado',
+  panol:'🧰 Encargado de pañol',administracion:'🧾 Administración (aprueba compras)'};
 // rol que se muestra (y se elige en Usuarios): el supervisor marcado como company es "Supervisor Company"
 function rolVisible(uid){const x=perfiles[uid];if(!x) return '';return x.rol==='supervisor'&&x.company?'supervisor_company':x.rol;}
 const esSupCompany=uid=>!!(perfiles[uid]&&perfiles[uid].rol==='supervisor'&&perfiles[uid].company);
@@ -50,8 +51,8 @@ function esCompany(p){return !!(p&&esNota(p)&&/Company$/.test(NotaPedido.tipolog
 // Personal y Contenedores salieron del menú (Cristian 9/12: no se usan). Tablas y código quedan:
 // para volver a mostrarlas, agregar 'personal','contenedores' en admin y lider.
 const TABS={
-  admin:['dashboard','aprobar','proyectos','kanban','alertas','pedidos','materiales','crm','usuarios','reportes','sugerencias','recursos'],
-  lider:['dashboard','proyectos','kanban','alertas','pedidos','materiales','reportes','sugerencias','recursos'],
+  admin:['dashboard','aprobar','proyectos','kanban','alertas','pedidos','materiales','compras','crm','usuarios','reportes','sugerencias','recursos'],
+  lider:['dashboard','proyectos','kanban','alertas','pedidos','materiales','compras','reportes','sugerencias','recursos'],
   // sin 'materiales' (Cristian 9/12): su única subsolapa era Compras, que se ocultó
   // sin 'kanban' (UX 10/12): el supervisor ve solo sus proyectos y ya los tiene en Proyectos
   supervisor:['dashboard','proyectos','alertas','pedidos','sugerencias','recursos'],
@@ -64,6 +65,9 @@ const TABS={
   carp_aluminio:['pedidos','stock','alertas','sugerencias','recursos'],
   carp_madera:['pedidos','stock','alertas','sugerencias','recursos'],
   tecnico_aires:['pedidos','alertas','sugerencias','recursos'],
+  // Compras etapa 1 (migración 0064): el pañol pide y carga presupuestos; Administración aprueba y emite la OC
+  panol:['compras','sugerencias','recursos'],
+  administracion:['compras','sugerencias','recursos'],
 };
 const ETAPA={
   ventas:{label:'💼 En ventas',cls:'b-azul'},
@@ -565,7 +569,7 @@ async function abrirPlano(ev,ruta){
 // ════════════════════════════════════════════════
 function selectRol(id,actual){
   return `<select id="${id}" style="padding:7px;border:1.5px solid var(--borde);border-radius:8px;font-size:12px">
-    ${['ventas','lider_ventas','arquitectura','lider','supervisor','supervisor_company','carp_aluminio',...(actual==='carp_madera'?['carp_madera']:[]),'tecnico_aires','admin','lectura'].map(r=>`<option value="${r}" ${r===actual?'selected':''}>${ROLES[r]}</option>`).join('')}</select>`;
+    ${['ventas','lider_ventas','arquitectura','lider','supervisor','supervisor_company','carp_aluminio',...(actual==='carp_madera'?['carp_madera']:[]),'tecnico_aires','panol','administracion','admin','lectura'].map(r=>`<option value="${r}" ${r===actual?'selected':''}>${ROLES[r]}</option>`).join('')}</select>`;
 }
 function renderUsuarios(){
   const lista=document.getElementById('lista-usuarios');
@@ -628,7 +632,8 @@ async function ponerRol(uid,rv){
   const cambios={rol:r}; if(comp||perfiles[uid]?.company) cambios.company=comp;
   const {data,error}=await sb.from('perfiles').update(cambios).eq('id',uid).select('id');
   if(error){if(/company/.test(error.message||'')) throw {message:'Para el rol Supervisor Company falta correr la migración 0019 en Supabase'};
-    if(r==='lider_ventas'&&/enum|rol_app|invalid input/i.test(error.message||'')) throw {message:'Para el rol Líder de ventas falta correr la migración 0024 en Supabase'}; throw error;}
+    if(r==='lider_ventas'&&/enum|rol_app|invalid input/i.test(error.message||'')) throw {message:'Para el rol Líder de ventas falta correr la migración 0024 en Supabase'};
+    if(['panol','administracion'].includes(r)&&/enum|rol_app|invalid input/i.test(error.message||'')) throw {message:'Para este rol falta correr la migración 0064 (Compras) en Supabase'}; throw error;}
   if(!data||!data.length) throw {code:'42501',message:'permission'};
   perfiles[uid].rol=r; perfiles[uid].company=comp;
   if(r==='pendiente'){delete roles[uid]; solicitudes[uid]={nombre:perfiles[uid].nombre,fecha:fechaDe(perfiles[uid].creado_en),email:perfiles[uid].email};}
@@ -806,7 +811,7 @@ async function iniciarNube(){
 const RENDERS={
   dashboard:()=>renderDash(), proyectos:()=>renderProyectos(), kanban:()=>renderKanban(),
   alertas:()=>renderAlertas(), personal:()=>renderPersonal(), contenedores:()=>{updContSel();renderContenedores()},
-  materiales:()=>renderMaterialesTab(), pedidos:()=>{pintarBurbujaPC();renderPedidosCarp()}, stock:()=>renderStockTaller(), usuarios:()=>renderUsuarios(), reportes:()=>renderReportes(), sugerencias:()=>renderSugerencias(), recursos:()=>renderRecursos(), crm:()=>renderCRM(), aprobar:()=>renderAprobar()
+  materiales:()=>renderMaterialesTab(), pedidos:()=>{pintarBurbujaPC();renderPedidosCarp()}, stock:()=>renderStockTaller(), compras:()=>renderCompras(), usuarios:()=>renderUsuarios(), reportes:()=>renderReportes(), sugerencias:()=>renderSugerencias(), recursos:()=>renderRecursos(), crm:()=>renderCRM(), aprobar:()=>renderAprobar()
 };
 function showView(name){
   const t=tabsPermitidas();
