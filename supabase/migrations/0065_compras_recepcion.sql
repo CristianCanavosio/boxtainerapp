@@ -4,7 +4,8 @@
 --      el N° de remito y le saca una foto. Puede recibir en partes (la OC queda "Recibida en parte").
 --   2. Si llega algo sin OC (pasa hoy), el pañol lo registra igual ("Recibí algo sin OC") y Administración
 --      lo regulariza emitiendo la OC con el total de la factura.
---   3. Administración baja desde la app la OC y el remito en el formato que importa Flexxus
+--   3. Administración baja desde la app la OC (.xls, hoja DETALLES, igual al modelo "OrdenCompra (43).xls" que
+--      pasó Cristian el 18/12) y el remito en el formato que importa Flexxus
 --      (el mismo que arma hoy la planilla "Asistente de compras"), con el código de Flexxus de cada insumo.
 -- No mueve stock ni costos de la app (etapa 4). Requiere la 0064. Se puede correr más de una vez.
 
@@ -18,6 +19,7 @@ alter table compras_pedidos add column if not exists proveedor text;            
 -- Código de Flexxus y precio unitario de cada renglón (los completa Administración para el archivo de Flexxus)
 alter table compras_items add column if not exists codigo_flexxus text;
 alter table compras_items add column if not exists precio_unit numeric(16,4);
+alter table compras_items add column if not exists bonif_pct numeric(6,2);                  -- % de bonificación del proveedor
 
 -- ══════════════ RECEPCIONES ══════════════
 create table if not exists compras_recepciones (
@@ -172,13 +174,15 @@ end $$;
 -- ══════════════ DATOS PARA FLEXXUS ══════════════
 -- Administración completa el código de Flexxus y el precio unitario de cada renglón.
 -- Si el insumo del maestro todavía no tiene código de Flexxus, le queda guardado para las próximas compras.
-create or replace function compras_item_flexxus(p_item uuid, p_codigo text, p_precio numeric) returns void
+drop function if exists compras_item_flexxus(uuid, text, numeric);
+create or replace function compras_item_flexxus(p_item uuid, p_codigo text, p_precio numeric, p_bonif numeric default null) returns void
 language plpgsql security definer set search_path = public as $$
 declare
   it compras_items;
 begin
   if not aprueba_compras() then raise exception 'Solo Administración o el administrador'; end if;
-  update compras_items set codigo_flexxus = nullif(trim(p_codigo), ''), precio_unit = p_precio
+  if p_bonif is not null and (p_bonif < 0 or p_bonif > 100) then raise exception 'La bonificación va de 0 a 100 %%'; end if;
+  update compras_items set codigo_flexxus = nullif(trim(p_codigo), ''), precio_unit = p_precio, bonif_pct = p_bonif
   where id = p_item returning * into it;
   if not found then raise exception 'No se encontró el renglón'; end if;
   if it.insumo_codigo is not null and nullif(trim(p_codigo), '') is not null then
@@ -200,13 +204,13 @@ revoke all on function compras_recibir(uuid, text, text, text, jsonb) from publi
 revoke all on function compras_cerrar_recepcion(uuid, text) from public, anon;
 revoke all on function compras_recibir_sin_oc(text, text, text, text, uuid, text, jsonb) from public, anon;
 revoke all on function compras_regularizar(uuid, numeric) from public, anon;
-revoke all on function compras_item_flexxus(uuid, text, numeric) from public, anon;
+revoke all on function compras_item_flexxus(uuid, text, numeric, numeric) from public, anon;
 revoke all on function compras_marcar_exportado(uuid[]) from public, anon;
 grant execute on function compras_recibir(uuid, text, text, text, jsonb) to authenticated;
 grant execute on function compras_cerrar_recepcion(uuid, text) to authenticated;
 grant execute on function compras_recibir_sin_oc(text, text, text, text, uuid, text, jsonb) to authenticated;
 grant execute on function compras_regularizar(uuid, numeric) to authenticated;
-grant execute on function compras_item_flexxus(uuid, text, numeric) to authenticated;
+grant execute on function compras_item_flexxus(uuid, text, numeric, numeric) to authenticated;
 grant execute on function compras_marcar_exportado(uuid[]) to authenticated;
 
 -- ══════════════ AVISO EN VIVO ══════════════

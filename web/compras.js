@@ -505,7 +505,7 @@ async function cmpGuardarSinOC(){
 
 // ── Administración: datos y archivos para Flexxus ──
 // Formato de la planilla "Asistente de compras" que hoy importa Flexxus:
-//   ORDEN DE COMPRA: CodigoArticulo, Descripcion, Cantidad, PrecioUnitario, PrecioTotal, %Bonificacion, Act, Lote/Talle
+//   OC (.xls, hoja DETALLES): CodigoArticulo, Descripcion, Cantidad, PrecioUnitario, PrecioTotal, %Bonificacion, Act, Lote/Talle
 //   REMITOS: Codigo, Descripcion, Cantidad
 function cmpPrecioUnit(i,its,eleg){
   if(i.precio_unit!=null) return Number(i.precio_unit);
@@ -517,10 +517,12 @@ function cmpFlexxus(p,its,eleg){
   return `<details style="margin-top:12px" ${cmp.flxAbierto===p.id?'open':''} ontoggle="if(this.open)cmp.flxAbierto='${p.id}'">
     <summary class="sec-title" style="cursor:pointer">🧾 Para Flexxus ${sinCod?`<span class="badge b-amar">${sinCod} sin código</span>`:''}${pend.length?` <span class="badge b-azul">${pend.length} remito${pend.length===1?'':'s'} por pasar</span>`:''}</summary>
     <div style="font-size:12px;color:var(--gris-m);margin:4px 0 6px">Código de Flexxus y precio unitario (sin IVA) de cada renglón. Sin código, el artículo sale vacío para darlo de alta.</div>
-    ${its.map(i=>{const pu=cmpPrecioUnit(i,its,eleg);return `<div style="display:grid;grid-template-columns:minmax(0,1fr) 110px 100px;gap:6px;align-items:center;padding:3px 0">
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) 100px 90px 56px;gap:6px;font-size:11px;color:var(--gris-m)"><span></span><span>Código Flexxus</span><span>$ unitario</span><span>% bonif.</span></div>
+    ${its.map(i=>{const pu=cmpPrecioUnit(i,its,eleg);return `<div style="display:grid;grid-template-columns:minmax(0,1fr) 100px 90px 56px;gap:6px;align-items:center;padding:3px 0">
       <div style="font-size:12px">${esc(i.cantidad)} ${esc(i.unidad||'')} ${esc(i.descripcion)}</div>
-      <input style="padding:4px 6px;font-size:12px" placeholder="Código Flexxus" value="${esc(i.codigo_flexxus||'')}" aria-label="Código de Flexxus de ${esc(i.descripcion)}" onchange="cmpSetFlexxus('${i.id}',this.value,null)">
-      <input style="padding:4px 6px;font-size:12px" type="number" min="0" step="any" placeholder="$ unitario" value="${pu??''}" aria-label="Precio unitario de ${esc(i.descripcion)}" onchange="cmpSetFlexxus('${i.id}',null,this.value)">
+      <input style="padding:4px 6px;font-size:12px" placeholder="Código" value="${esc(i.codigo_flexxus||'')}" aria-label="Código de Flexxus de ${esc(i.descripcion)}" onchange="cmpSetFlexxus('${i.id}',{cod:this.value})">
+      <input style="padding:4px 6px;font-size:12px" type="number" min="0" step="any" placeholder="$" value="${pu??''}" aria-label="Precio unitario de ${esc(i.descripcion)}" onchange="cmpSetFlexxus('${i.id}',{precio:this.value})">
+      <input style="padding:4px 6px;font-size:12px" type="number" min="0" max="100" step="any" placeholder="0" value="${i.bonif_pct??''}" aria-label="Bonificación de ${esc(i.descripcion)}" onchange="cmpSetFlexxus('${i.id}',{bonif:this.value})">
     </div>`;}).join('')}
     <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
       <button class="btn btn-sec btn-sm" onclick="cmpBajarOC('${p.id}')">⬇️ OC para Flexxus</button>
@@ -528,28 +530,34 @@ function cmpFlexxus(p,its,eleg){
     </div></details>
 `;
 }
-async function cmpSetFlexxus(iid,cod,precio){
+async function cmpSetFlexxus(iid,cambio){
   const it=Object.values(cmp.items).flat().find(x=>x.id===iid); if(!it) return;
-  const {p,its,e}=cmpDatosOC(it.pedido_id);
-  const c=cod!=null?cod.trim():(it.codigo_flexxus||'');
-  const pr=precio!=null?(precio===''?null:Number(precio)):cmpPrecioUnit(it,its,e);
-  const {error}=await sb.rpc('compras_item_flexxus',{p_item:iid,p_codigo:c,p_precio:pr});
+  const {its,e}=cmpDatosOC(it.pedido_id);
+  const c='cod' in cambio?cambio.cod.trim():(it.codigo_flexxus||'');
+  const pr='precio' in cambio?(cambio.precio===''?null:Number(cambio.precio)):cmpPrecioUnit(it,its,e);
+  const bo='bonif' in cambio?(cambio.bonif===''?null:Number(cambio.bonif)):(it.bonif_pct??null);
+  const {error}=await sb.rpc('compras_item_flexxus',{p_item:iid,p_codigo:c,p_precio:pr,p_bonif:bo});
   if(error){toast(msgError(error));return;}
-  it.codigo_flexxus=c||null; it.precio_unit=pr; toast('✅ Guardado');
+  it.codigo_flexxus=c||null; it.precio_unit=pr; it.bonif_pct=bo; toast('✅ Guardado');
 }
-async function cmpXlsx(nombre,hoja,filas,anchos){
+async function cmpXlsx(nombre,hoja,filas,anchos,formato){
   await cargarLib(LIB_XLSX);
   const wb=XLSX.utils.book_new(), sh=XLSX.utils.aoa_to_sheet(filas);
   sh['!cols']=anchos.map(w=>({wch:w})); XLSX.utils.book_append_sheet(wb,sh,hoja);
-  XLSX.writeFile(wb,nombre);
+  XLSX.writeFile(wb,nombre,formato?{bookType:formato}:undefined);
+}
+// Renglones de la OC con el formato exacto que importa Flexxus (modelo "OrdenCompra (43).xls", Cristian 18/12):
+// Excel 97 (.xls), hoja DETALLES; PrecioTotal = cantidad × precio unitario × (1 − %bonificación); códigos como texto.
+function cmpFilasOCFlexxus(its,e){
+  return [['CodigoArticulo','Descripcion','Cantidad','PrecioUnitario','PrecioTotal','%Bonificacion','Act','Lote/Talle'],
+    ...its.map(i=>{const pu=cmpPrecioUnit(i,its,e), bo=Number(i.bonif_pct)||0;
+      return [String(i.codigo_flexxus||''),i.descripcion,Number(i.cantidad),pu??'',
+        pu!=null?Math.round(pu*Number(i.cantidad)*(1-bo/100)*100)/100:'',bo,'',''];})];
 }
 async function cmpBajarOC(pid){
   const {p,its,e}=cmpDatosOC(pid); if(!p) return;
   try{
-    await cmpXlsx(`OC-${p.oc_numero}-Flexxus.xlsx`,'ORDEN DE COMPRA',[
-      ['CodigoArticulo','Descripcion','Cantidad','PrecioUnitario','PrecioTotal','%Bonificacion','Act','Lote/Talle'],
-      ...its.map(i=>{const pu=cmpPrecioUnit(i,its,e);return [i.codigo_flexxus||'',i.descripcion,Number(i.cantidad),pu??'',pu!=null?Math.round(pu*Number(i.cantidad)*100)/100:'',0,'',''];})],
-      [16,50,10,14,14,12,6,10]);
+    await cmpXlsx(`OrdenCompra (${p.oc_numero}).xls`,'DETALLES',cmpFilasOCFlexxus(its,e),[16,50,10,14,14,12,6,10],'biff8');
   }catch(err){toast(msgError(err));}
 }
 async function cmpBajarRemito(pid){
