@@ -1290,6 +1290,9 @@ function abrir(o){
   if(!d.empresa&&o&&o.empresa)d.empresa=o.empresa;
   if(window.notaPrecio){try{window.notaPrecio.abrir(opts,d)}catch(e){console.error(e)}}
   const R0=montar();$('#np-tit').textContent=opts.titulo||'Nueva nota de pedido';$('#np-borr').style.display=opts.borrador===false?'none':'';
+  // la planta libre por defecto y los nombres de las ventanas automáticas se ponen antes de la foto inicial:
+  // si no, una nota sin espacios (por ejemplo la del asistente) preguntaba "¿Salir sin guardar?" sin haber tocado nada
+  libreSiVacio();syncAuto();
   inicial=JSON.stringify(d);R0.classList.add('on');document.body.style.overflow='hidden';render();arriba();
   agActivo=true;agOfrecer();
 }

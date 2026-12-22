@@ -43,13 +43,19 @@ function costeoDe(p){
   const lineas=base.map(x=>{
     const k=x.clave+(x.det?' | '+x.det:'');
     // costo: del maestro de insumos (migración 0025); si el ítem no está emparejado, la lista de costos vieja
-    let precio=(elec&&x.clave!==ELEC_M2&&esElectrico(x.clave))||(vent&&esVentana(x.clave)&&x.clave!=='Ventana Company')||(bano&&esPiezaBano(x.clave))||(ret&&esRetirado(x.clave))||(pintM2&&x.clave==='Pintura')||(mob&&NotaPedido.MOB_INCLUIDO.includes(x.clave))?{costo:0,fuente:'incluido'}:typeof precioItem==='function'?precioItem(x.clave):listaCostos[x.clave];
+    // en qué otro ítem queda incluido (para decirlo bien en la lista: antes todos decían "instalación eléctrica")
+    const inc=t=>'incluido en '+t;
+    const en=elec&&x.clave!==ELEC_M2&&esElectrico(x.clave)?inc('instalación eléctrica')
+      :vent&&esVentana(x.clave)&&x.clave!=='Ventana Company'?inc(base.some(y=>y.clave==='Ventana Company')?'Ventana Company':'ventanas por m²')
+      :bano&&esPiezaBano(x.clave)?inc('Baño'):ret&&esRetirado(x.clave)?'no suma: se sacó de la lista':pintM2&&x.clave==='Pintura'?inc('pintura por m²')
+      :mob&&NotaPedido.MOB_INCLUIDO.includes(x.clave)?inc('Mobiliario Company'):'';
+    let precio=en?{costo:0,fuente:'incluido',en}:typeof precioItem==='function'?precioItem(x.clave):listaCostos[x.clave];
     // Mobiliario Company (0062): el vanitory ya va ahí, así que el Baño se cobra sin el mueble
     if(mob&&x.clave===BANO_M&&precio&&precio.costo!=null){const mu=typeof precioItem==='function'?precioItem('Sanitario · Mueble'):listaCostos['Sanitario · Mueble'];
       precio={...precio,costo:Math.max(0,precio.costo-(mu&&mu.costo||0))}}
     const cant=c.ajustes[k]!=null?Number(c.ajustes[k]):x.cant;
     return {...x,k,cant,cantNota:x.cant,ajustada:c.ajustes[k]!=null,
-      rubro:precio?.rubro||x.rubro,unidad:precio?.unidad||x.unidad,costo:precio?precio.costo:null,fuente:precio?.fuente||'',
+      en:precio?.en||'',rubro:precio?.rubro||x.rubro,unidad:precio?.unidad||x.unidad,costo:precio?precio.costo:null,fuente:precio?.fuente||'',
       sub:precio&&precio.costo!=null?cant*precio.costo:0};
   });
   const extras=(c.extras||[]).map((x,i)=>({...x,i,sub:(Number(x.cant)||0)*(Number(x.costo)||0)}));
@@ -101,7 +107,7 @@ function seccionCosteo(p){
         <span>${esc(x.clave)}${x.det||x.parte?`<small>${esc([x.det,x.parte].filter(Boolean).join(' · '))}</small>`:''}</span>
         <span><input type="number" step="0.01" value="${x.cant}" title="Cantidad calculada de la nota: corregila solo si hace falta" onchange="ajustarCant('${id}',${esc(JSON.stringify(x.k))},${x.off?`this.value===''?'':String(num(this.value)+${x.off})`:'this.value'},${x.cantNota})">
           <small>${esc(x.unidad)}${x.ajustada?' · corregido':''}${x.receta?' · receta':''}</small></span>
-        <span class="cst-pu">${x.fuente==='incluido'?'<small>incluido en instalación eléctrica</small>':x.costo?usd(x.costo)+(x.fuente==='viejo'?'<small>precio viejo</small>':''):'<b style="color:var(--rojo)">sin precio</b>'}</span>
+        <span class="cst-pu">${x.fuente==='incluido'?'<small>'+esc(x.en||'incluido en otro ítem')+'</small>':x.costo?usd(x.costo)+(x.fuente==='viejo'?'<small>precio viejo</small>':''):'<b style="color:var(--rojo)">sin precio</b>'}</span>
         <span class="cst-sub">${x.costo!=null?usd(x.sub):'—'}</span></div>`;
   // las filas sin precio o en cero no suman: van plegadas abajo para no alargar el listado
   const ceros=c.lineas.filter(cstCero);
