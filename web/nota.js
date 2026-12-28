@@ -1452,6 +1452,26 @@ function lineasCosteo(){
     else{const e=d.espacios.find(y=>ITEMS[y.tipo]&&/\(baño\/cocina\)$/.test(x.clave)&&etiqueta(y)===x.det);if(e)x.esp={[ESP[e.tipo]]:x.cant}}});
   return out;
 }
+// Cocina y habitación como un solo ítem con su desglose, igual que el baño (Cristian 28/12). lineasCosteo no cambia (la usan el
+// taller y las carpinterías); acá, para costear, lo que va dentro del ítem se separa en líneas incl:true (costo 0).
+//   · Cocina: bacha, bajo mesada y alacena (hasta 1,40 m de mesada; lo que pase se cobra por metro) e instalación sanitaria.
+//   · Habitación: un muro y una puerta interior. La ventana sigue por m².
+// act: qué ítems ya tienen desglose cargado en la base. Los Company, y las cocinas o habitaciones que no llevan todo, siguen como antes.
+function lineasPrecio(act){
+  let out=lineasCosteo();if(!act||/Company$/.test(d.prod||''))return out;
+  const u=unidades(),r2=x=>Math.round(x*100)/100;
+  const saca=(re,n,esp)=>{if(!(n>0))return;const i=out.findIndex(x=>!x.incl&&re.test(x.clave));if(i<0)return;const x=out[i],q=r2(Math.min(x.cant,n));
+    const parte={...x,cant:q,det:[x.det,'incluido en '+esp].filter(Boolean).join(' · '),incl:true,esp:{[esp]:q}};
+    const queda=r2(x.cant-q),e={...(x.esp||{})};if(e[esp]){e[esp]=r2(e[esp]-q);if(!(e[esp]>0))delete e[esp]}
+    out.splice(i,1,...(queda>0?[{...x,cant:queda,esp:e}]:[]),parte)};
+  const item=(esp,n)=>out.push({clave:esp+' completa',rubro:'mat',unidad:'c/u',cant:n,det:'',pend:false,esp:{[esp]:n}});
+  const coc=d.espacios.filter(x=>x.tipo==='cocina'&&COCINA_FIJO.every(i=>(x.items||[]).includes(i))),nc=coc.length*u;
+  if(act['Cocina completa']&&nc){const ml=coc.reduce((s,x)=>s+Math.min(mlDe(x),ML_COCINA),0)*u;
+    saca(/^Cocina · Bacha monocomando$/,nc,'Cocina');saca(/^Cocina · Bajo mesada$/,ml,'Cocina');saca(/^Cocina · Alacena$/,ml,'Cocina');
+    saca(/^Instalación sanitaria por ambiente$/,nc,'Cocina');item('Cocina',nc)}
+  const nh=d.pInterior===NO?0:cuenta('habitacion')*u;
+  if(act['Habitación completa']&&nh){saca(/^Muro interior$/,nh,'Habitación');saca(/^Puerta interior/,nh,'Habitación');item('Habitación',nh)}
+  return out}
 // ── Breve descripción para quien aprueba (pedido de Cristian 27/11): 6 a 8 renglones con lo que se pidió ──
 function breve(){
   const out=[],lc=t=>String(t||'').toLowerCase().replace(/\b(pvc|wpc|dvh|led|osb)\b/g,m=>m.toUpperCase()),L=largoTot()/100,A=(Number(d.ancho)||0)/100,m2=L*A,u=unidades();
@@ -1483,7 +1503,7 @@ function datosM2(){const L=largoTot()/100,A=(Number(d.ancho)||0)/100;
   return {aplica:esModulo(d.prod)&&!/Company$/.test(d.prod||'')&&L*A>0,m2:L*A,pies:/^40/.test(d.tam||'')?40:20,conBano:d.espacios.some(x=>ITEMS[x.tipo]),unidades:unidades(),nombre:nomProd()}}
 window.NotaPedido={abrir,cerrar,MOB_COMPANY,MOB_INCLUIDO,
   breve:f=>conD(f,()=>breve()),datosM2:f=>conD(f,()=>datosM2()),
-  lineasCosteo:f=>conD(f,()=>lineasCosteo()),
+  lineasCosteo:f=>conD(f,()=>lineasCosteo()),lineasPrecio:(f,act)=>conD(f,()=>lineasPrecio(act)),
   resumen:f=>conD(f,()=>resumenCuerpo()),
   dibujos:f=>conD(f,()=>(d.espacios.length?planoSVG():'')+abertSVG()),
   pendientes:f=>conD(f,()=>pendientes()),
