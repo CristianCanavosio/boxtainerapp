@@ -57,7 +57,7 @@ function costeoDe(p){
   lineas.forEach(x=>por[x.rubro]=(por[x.rubro]||0)+x.sub);
   extras.forEach(x=>{const r=RUBROS[x.rubro]?x.rubro:'otr';por[r]+=x.sub;});
   const total=Object.values(por).reduce((s,v)=>s+v,0);
-  const sinPrecio=lineas.filter(x=>(x.costo==null||x.costo===0)&&x.fuente!=='incluido');
+  const sinPrecio=lineas.filter(x=>(x.costo==null||x.costo===0)&&x.fuente!=='incluido'&&x.fuente!=='quitado');
   const pend=lineas.filter(x=>x.pend);
   return {lineas,extras,por,total,sinPrecio,pend,guardado:c.total};
 }
@@ -97,11 +97,11 @@ function seccionCosteo(p){
   const c=costeoDe(p), id=esc(p.id), val=Number(p.val)||0;
   const margen=val?val-c.total:null;
   // x.off: en un ítem repartido entre espacios, lo que tiene el resto (la corrección cambia solo esta parte)
-  const cstFila=x=>`<div class="cst-f ${x.costo||x.fuente==='incluido'?'':'sinp'}">
+  const cstFila=x=>`<div class="cst-f ${x.costo||x.fuente==='incluido'||x.fuente==='quitado'?'':'sinp'}">
         <span>${esc(x.clave)}${x.det||x.parte?`<small>${esc([x.det,x.parte].filter(Boolean).join(' · '))}</small>`:''}</span>
         <span><input type="number" step="0.01" value="${x.cant}" title="Cantidad calculada de la nota: corregila solo si hace falta" onchange="ajustarCant('${id}',${esc(JSON.stringify(x.k))},${x.off?`this.value===''?'':String(num(this.value)+${x.off})`:'this.value'},${x.cantNota})">
           <small>${esc(x.unidad)}${x.ajustada?' · corregido':''}${x.receta?' · receta':''}</small></span>
-        <span class="cst-pu">${x.fuente==='incluido'?'<small>incluido en instalación eléctrica</small>':x.costo?usd(x.costo)+(x.fuente==='viejo'?'<small>precio viejo</small>':''):'<b style="color:var(--rojo)">sin precio</b>'}</span>
+        <span class="cst-pu">${x.fuente==='incluido'?'<small>incluido en instalación eléctrica</small>':x.fuente==='quitado'?'<small>quitado del desglose</small>':x.costo?usd(x.costo)+(x.fuente==='viejo'?'<small>precio viejo</small>':''):'<b style="color:var(--rojo)">sin precio</b>'}</span>
         <span class="cst-sub">${x.costo!=null?usd(x.sub):'—'}</span></div>`;
   // las filas sin precio o en cero no suman: van plegadas abajo para no alargar el listado
   const ceros=c.lineas.filter(cstCero);

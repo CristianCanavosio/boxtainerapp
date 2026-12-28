@@ -21,15 +21,19 @@ async function cargarMaestro(){
     mae.tip=t.sort((a,b)=>(a.orden-b.orden)||String(a.nombre).localeCompare(b.nombre));
     mae.rec=r.map(x=>({...x,cant:Number(x.cant)}));
     p.forEach(x=>mae.par[x.clave]=Number(x.valor));
-    e.forEach(x=>mae.eq[x.clave]=(x.composicion||[]).map(c=>({insumo:c.insumo,factor:Number(c.factor)||0})));
+    e.forEach(x=>mae.eq[x.clave]=(x.composicion||[]).map(c=>({insumo:c.insumo,factor:Number(c.factor)||0,...(c.antes!=null?{antes:Number(c.antes)||0}:{})})));
     mae.listo=true;
   }catch(err){console.warn('Maestro de insumos no disponible (¿falta la migración 0025?)',err);}
 }
 
+// Ítem quitado del desglose (Cristian 28/12): queda emparejado con factor 0, así en la base cuesta 0 (_cot_costo_item) y no
+// figura como "sin costo". "antes" guarda el factor para poder volver a ponerlo.
+const maeQuitado=clave=>{const e=mae.listo&&mae.eq[clave];return !!(e&&e.length&&e.every(c=>c.factor===0));};
 // Costo unitario de un ítem de la app (nota de pedido o receta de obra), en USD.
 // Primero el maestro (suma de insumos × factor); si no está emparejado, la lista de costos vieja.
 function precioItem(clave){
   const e=mae.listo&&mae.eq[clave];
+  if(maeQuitado(clave)) return {costo:0,fuente:'quitado'};
   if(e&&e.length){
     let s=0;
     for(const c of e){const i=mae.ins[c.insumo]; if(!i||i.costo==null) return {costo:null,fuente:'maestro',falta:i?i.nombre:c.insumo}; s+=i.costo*c.factor;}
@@ -94,7 +98,7 @@ function renderMaterialesTab(){
   if(!subs.length) return;
   if(!subs.some(x=>x[0]===mae.sub)) mae.sub=subs[0][0];
   const chips=document.getElementById('mat-subs');
-  if(chips) chips.innerHTML=subs.length>1?`<div class="chips" style="margin-bottom:10px">${subs.map(([k,t])=>`<button class="chip${mae.sub===k?' active':''}" onclick="mae.sub='${k}';renderMaterialesTab()">${t}</button>`).join('')}</div>`:'';
+  if(chips) chips.innerHTML=subs.length>1?`<div class="chips" style="margin-bottom:10px">${subs.map(([k,t])=>`<button class="chip${mae.sub===k?' active':''}" onclick="mae.sub='${k}';mae.espEdit=null;renderMaterialesTab()">${t}</button>`).join('')}</div>`:'';
   const ver=(id,on)=>{const el=document.getElementById(id); if(el) el.style.display=on?'':'none';};
   ver('mae-sec',['insumos','tipologias','equiv','parametros'].includes(mae.sub));
   ver('recetas-sec',mae.sub==='recetas'); ver('limites-abert-sec',mae.sub==='aberturas'); ver('compras-sec',mae.sub==='compras');
@@ -119,35 +123,60 @@ function maeBanoHTML(){
   return `<div class="card" style="font-size:13px"><div style="display:flex;justify-content:space-between;gap:8px"><b>🚽 Baño</b><b>${p&&p.costo!=null?usd(p.costo):'<span style="color:var(--rojo)">falta costo</span>'}</b></div>
     <div style="color:var(--gris-m);margin:4px 0 6px">Lleva siempre (cada baño de la nota suma uno):</div>
     ${e.map(c=>{const i=mae.ins[c.insumo];return `<div style="display:flex;justify-content:space-between;gap:8px"><span>${esc(i?i.nombre:c.insumo)}${c.factor!==1?' × '+fmt2(c.factor):''}</span><span>${i&&i.costo!=null?usd(i.costo*c.factor):'—'}</span></div>`}).join('')}
-    <div style="color:var(--gris-m);margin-top:6px">Opcionales aparte: ducha, mampara y termotanque. El revestimiento símil mármol va por m².</div>
-    <button class="btn btn-sec btn-sm" style="margin-top:8px" onclick="mae.sub='equiv';mae.busca='Baño';mae.eqAbierto=null;renderMaterialesTab();maeEqAbrir('Baño')">✏️ Cambiar el desglose</button></div>`;
+    <div style="color:var(--gris-m);margin-top:6px">Opcionales aparte: ducha, mampara y termotanque. El revestimiento símil mármol va siempre y se suma aparte, por m². Para sacar algo de la lista: Cambiar el desglose, ✕ y Guardar.</div>
+    <button class="btn btn-sec btn-sm" style="margin-top:8px" onclick="mae.espEdit=null;mae.sub='equiv';mae.busca='Baño';mae.eqAbierto=null;renderMaterialesTab();maeEqAbrir('Baño')">✏️ Cambiar el desglose</button></div>`;
 }
 // Cocina y habitación, a la vista como el baño (pedido de Cristian 15/12): qué suma cada espacio de la nota, con su costo.
 // "Cambiar el desglose" (Cristian 28/12): cada ítem se edita ahí mismo, con el editor de Ítems de proyectos (maeEqEditorHTML).
-// [clave del ítem, nombre a mostrar, unidad, nota, aviso si el ítem también se usa fuera de ese espacio]
+// [clave del ítem, nombre a mostrar, unidad, nota, aviso si el ítem también se usa fuera de ese espacio, obligatorio (no se quita)]
 const MAE_ESP={
   cocina:{tit:'🍳 Cocina',lleva:[
       ['Cocina · Bacha monocomando','Bacha con grifería','c/u'],
       ['Cocina · Bajo mesada','Bajo mesada','por metro','1,40 m por defecto'],
       ['Cocina · Alacena','Alacena','por metro','1,40 m por defecto'],
-      ['Instalación sanitaria por ambiente','Instalación sanitaria','c/u','','También la usa cada baño: el cambio vale para los dos.']],
+      ['Instalación sanitaria por ambiente','Instalación sanitaria','c/u','','También la usa cada baño: el cambio vale para los dos.'],
+      ['Revestimiento símil mármol (baño/cocina)','Revestimiento símil mármol','por m² de pared','','También lo usa el baño: el cambio vale para los dos.',true]],
     ops:[['Cocina · Cocina eléctrica','Cocina eléctrica','c/u']],
-    pie:'El revestimiento de la cocina va por m², solo si el vendedor lo elige.'},
+    pie:'El símil mármol de las paredes va siempre (los Company llevan melamina). El revestimiento de techo es opcional.'},
   habitacion:{tit:'🛏️ Habitación',lleva:[
       ['Muro interior','Muro interior (tabique)','c/u','','También lo usan los baños y las demás divisiones: el cambio vale para todos.'],
       ...['Aluminio','Chapa contenedor','Madera'].map(m=>['Puerta interior · '+m,'Puerta interior · '+m.toLowerCase(),'c/u','','También la usan los baños y las demás puertas interiores: el cambio vale para todas.']),
       [VENT_M2,'Ventana','por m²','','Es el costo por m² de las ventanas de todo el módulo: el cambio vale para todas (menos las Company).']],
     ops:[],
     pie:'El tipo de puerta interior lo elige el vendedor (una para todo el módulo). La ventana se cobra por m² de abertura.'}};
+const maeEspFila=clave=>{for(const k in MAE_ESP){const x=[...MAE_ESP[k].lleva,...MAE_ESP[k].ops].find(y=>y[0]===clave);if(x&&(!mae.espEdit||mae.espEdit===k)) return x;}return null;};
+// Quitar un renglón: deja de sumar en los precios. Los que se comparten avisan que se quitan para todo el módulo.
+async function maeEspQuitar(clave){
+  const x=maeEspFila(clave);
+  if(x&&x[5]){toast('⚠️ Este renglón es obligatorio: no se puede quitar');return;}
+  const nom=x?x[1]:clave,p=precioItem(clave);
+  const act=(mae.eq[clave]||[]).length?mae.eq[clave]:p&&p.insumo?[{insumo:p.insumo,factor:0,igual:true}]:[];
+  if(!act.length){toast('⚠️ Primero emparejá este renglón con un insumo (✏️)');return;}
+  if(!await confirmar(`¿Quitar "${nom}"? Deja de sumar en los presupuestos abiertos y en los nuevos.${x&&x[4]?' ATENCIÓN: '+x[4].split(':')[0]+'. Al quitarlo deja de cobrarse en todos lados.':''} Lo podés volver a poner cuando quieras.`)) return;
+  await maeEspGrabar(clave,act.map(c=>({insumo:c.insumo,factor:0,...(c.igual?{}:{antes:c.factor})})),`✅ "${nom}" quitado: ya no suma`);
+}
+async function maeEspVolver(clave){
+  await maeEspGrabar(clave,(mae.eq[clave]||[]).filter(c=>c.antes>0).map(c=>({insumo:c.insumo,factor:c.antes})),'✅ Vuelve a sumar en los presupuestos');
+}
+async function maeEspGrabar(clave,comp,msg){
+  try{
+    if(comp.length) chk(await sb.from('cot_equivalencias').upsert({clave,composicion:comp,actualizado_en:new Date().toISOString()}));
+    else chk(await sb.from('cot_equivalencias').delete().eq('clave',clave));   // tomaba el insumo de igual nombre: vuelve a tomarlo solo
+    if(comp.length) mae.eq[clave]=comp; else delete mae.eq[clave];
+    mae.eqAbierto=null; mae.eqBorr=null; toast(msg); renderMaestro();
+  }catch(e){toast(msgError(e));}
+}
 function maeEspEditar(k){mae.espEdit=mae.espEdit===k?null:k;mae.eqAbierto=null;mae.eqBorr=null;renderMaestro();}
 function maeEspaciosHTML(){
   const gris='color:var(--gris-m)';
-  const fila=(ed,[clave,nom,uni,nota,comp])=>{const p=precioItem(clave),ab=ed&&mae.eqAbierto===clave,eq=mae.eq[clave]||[];
+  const fila=(ed,[clave,nom,uni,nota,comp,fijo])=>{const p=precioItem(clave),ab=ed&&mae.eqAbierto===clave,eq=mae.eq[clave]||[];
+    if(maeQuitado(clave)) return ed?`<div style="border-top:1px solid var(--borde);padding:8px 0;display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="${gris}"><s>${esc(nom)}</s> <small style="display:inline">quitado, no suma</small></span>
+      <button class="btn btn-sec btn-sm" onclick="maeEspVolver(${esc(JSON.stringify(clave))})">Volver a poner</button></div>`:'';
     const de=eq.length?eq.map(c=>maeNombre(c.insumo)+(c.factor!==1?' × '+fmt2(c.factor):'')).join(' + '):p&&p.fuente==='nombre'?maeNombre(p.insumo):p?'precio viejo, sin emparejar':'sin emparejar';
     const chico=t=>` <small style="display:inline;${gris}">${esc(t)}</small>`;
     return `<div style="${ed?'border-top:1px solid var(--borde);padding:8px 0':''}">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="min-width:0">${esc(nom)}${uni?chico(uni):''}${nota?chico('· '+nota):''}${ed?`<small style="display:block;${gris}">${esc(de)}</small>`:''}</span>
-        <span style="display:flex;align-items:center;gap:8px;white-space:nowrap">${p&&p.costo!=null?usd(p.costo):'<span style="color:var(--rojo)">falta costo</span>'}${ed&&!ab?`<button class="btn btn-sec btn-sm" onclick="maeEqAbrir(${esc(JSON.stringify(clave))})" aria-label="Cambiar ${esc(nom)}">✏️</button>`:''}</span></div>
+        <span style="display:flex;align-items:center;gap:8px;white-space:nowrap">${p&&p.costo!=null?usd(p.costo):'<span style="color:var(--rojo)">falta costo</span>'}${ed&&!ab?`<button class="btn btn-sec btn-sm" onclick="maeEqAbrir(${esc(JSON.stringify(clave))})" aria-label="Cambiar ${esc(nom)}">✏️</button>${fijo?'':`<button class="btn btn-sec btn-sm" onclick="maeEspQuitar(${esc(JSON.stringify(clave))})" aria-label="Quitar ${esc(nom)}">🗑</button>`}`:''}</span></div>
       ${ab?(comp?`<div class="cst-aviso amar" style="margin-top:6px">${esc(comp)}</div>`:'')+maeEqEditorHTML(clave):''}</div>`};
   const esp=k=>{const e=MAE_ESP[k],ed=mae.espEdit===k;
     return `<div class="card" id="mae-esp-${k}" style="font-size:13px;margin:0"><b>${e.tit}</b>
@@ -521,13 +550,13 @@ function maeEquivHTML(){
     <div class="card cst-lista">${l.map(x=>{const ab=mae.eqAbierto===x.clave;return `<div class="cst-li ${x.eq.length||x.p?.fuente==='nombre'?'':'sinp'}" style="display:block">
       <div style="display:flex;justify-content:space-between;gap:8px;cursor:pointer" onclick="maeEqAbrir(${esc(JSON.stringify(x.clave))})">
         <div style="min-width:0"><b>${esc(x.clave)}</b><small>${x.unidad?'por '+esc(x.unidad):''}${x.usos?` · en ${x.usos} pedido${x.usos>1?'s':''}`:''}${x.receta?' · receta de obra':''}</small>
-          <small>${x.eq.length?x.eq.map(c=>esc(maeNombre(c.insumo))+(c.factor!==1?' × '+fmt2(c.factor):'')).join(' + '):(x.p&&x.p.fuente==='nombre'?'Toma el insumo '+esc(maeNombre(x.p.insumo))+' (mismo nombre)':x.p?'Sin emparejar · precio viejo':'Sin emparejar')}</small></div>
+          <small>${x.eq.length?x.eq.map(c=>esc(maeNombre(c.insumo))+(c.factor!==1?' × '+fmt2(c.factor):'')).join(' + ')+(maeQuitado(x.clave)?' · quitado, no suma':''):(x.p&&x.p.fuente==='nombre'?'Toma el insumo '+esc(maeNombre(x.p.insumo))+' (mismo nombre)':x.p?'Sin emparejar · precio viejo':'Sin emparejar')}</small></div>
         <b style="white-space:nowrap">${x.p&&x.p.costo!=null?usd(x.p.costo):x.p&&x.p.falta?'<span style="color:var(--rojo)">falta costo</span>':'—'}</b></div>
       ${ab?maeEqEditorHTML(x.clave):''}</div>`;}).join('')}</div>`;
 }
 function maeEqAbrir(clave){
   if(mae.eqAbierto===clave){mae.eqAbierto=null;mae.eqBorr=null;}
-  else{mae.eqAbierto=clave;mae.eqBorr=(mae.eq[clave]||[]).map(c=>({...c}));if(!mae.eqBorr.length) mae.eqBorr=maeSugerir(clave);}
+  else{mae.eqAbierto=clave;mae.eqBorr=(mae.eq[clave]||[]).map(c=>({insumo:c.insumo,factor:c.factor||c.antes||1}));if(!mae.eqBorr.length) mae.eqBorr=maeSugerir(clave);}
   renderMaestro();
 }
 // sugerencia por nombre parecido (la misma lógica de "emparejar nombres" de Costos)
@@ -569,6 +598,8 @@ function maeEqSet(i,k,v){
 }
 async function maeEqGuardar(clave){
   const comp=(mae.eqBorr||[]).filter(c=>c.insumo&&c.factor>0).map(c=>({insumo:c.insumo,factor:c.factor}));
+  // si desde una tarjeta de Insumos se sacan todos los insumos, es lo mismo que quitar el renglón (no vuelve al precio viejo)
+  if(!comp.length&&mae.espEdit) return maeEspQuitar(clave);
   try{
     if(comp.length) chk(await sb.from('cot_equivalencias').upsert({clave,composicion:comp,actualizado_en:new Date().toISOString()}));
     else chk(await sb.from('cot_equivalencias').delete().eq('clave',clave));
