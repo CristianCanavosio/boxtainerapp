@@ -122,19 +122,42 @@ function maeBanoHTML(){
     <div style="color:var(--gris-m);margin-top:6px">Opcionales aparte: ducha, mampara y termotanque. El revestimiento símil mármol va por m².</div>
     <button class="btn btn-sec btn-sm" style="margin-top:8px" onclick="mae.sub='equiv';mae.busca='Baño';mae.eqAbierto=null;renderMaterialesTab();maeEqAbrir('Baño')">✏️ Cambiar el desglose</button></div>`;
 }
-// Cocina y habitación, a la vista como el baño (pedido de Cristian 15/12): qué suma cada espacio de la nota, con su costo
+// Cocina y habitación, a la vista como el baño (pedido de Cristian 15/12): qué suma cada espacio de la nota, con su costo.
+// "Cambiar el desglose" (Cristian 28/12): cada ítem se edita ahí mismo, con el editor de Ítems de proyectos (maeEqEditorHTML).
+// [clave del ítem, nombre a mostrar, unidad, nota, aviso si el ítem también se usa fuera de ese espacio]
+const MAE_ESP={
+  cocina:{tit:'🍳 Cocina',lleva:[
+      ['Cocina · Bacha monocomando','Bacha con grifería','c/u'],
+      ['Cocina · Bajo mesada','Bajo mesada','por metro','1,40 m por defecto'],
+      ['Cocina · Alacena','Alacena','por metro','1,40 m por defecto'],
+      ['Instalación sanitaria por ambiente','Instalación sanitaria','c/u','','También la usa cada baño: el cambio vale para los dos.']],
+    ops:[['Cocina · Cocina eléctrica','Cocina eléctrica','c/u']],
+    pie:'El revestimiento de la cocina va por m², solo si el vendedor lo elige.'},
+  habitacion:{tit:'🛏️ Habitación',lleva:[
+      ['Muro interior','Muro interior (tabique)','c/u','','También lo usan los baños y las demás divisiones: el cambio vale para todos.'],
+      ...['Aluminio','Chapa contenedor','Madera'].map(m=>['Puerta interior · '+m,'Puerta interior · '+m.toLowerCase(),'c/u','','También la usan los baños y las demás puertas interiores: el cambio vale para todas.']),
+      [VENT_M2,'Ventana','por m²','','Es el costo por m² de las ventanas de todo el módulo: el cambio vale para todas (menos las Company).']],
+    ops:[],
+    pie:'El tipo de puerta interior lo elige el vendedor (una para todo el módulo). La ventana se cobra por m² de abertura.'}};
+function maeEspEditar(k){mae.espEdit=mae.espEdit===k?null:k;mae.eqAbierto=null;mae.eqBorr=null;renderMaestro();}
 function maeEspaciosHTML(){
-  const fila=(clave,nom,uni,nota)=>{const p=precioItem(clave);
-    return `<div style="display:flex;justify-content:space-between;gap:8px"><span>${esc(nom)}${uni?` <small style="display:inline;color:var(--gris-m)">${esc(uni)}</small>`:''}${nota?` <small style="display:inline;color:var(--gris-m)">· ${esc(nota)}</small>`:''}</span><span>${p&&p.costo!=null?usd(p.costo):'<span style="color:var(--rojo)">falta costo</span>'}</span></div>`};
-  const esp=(tit,lleva,ops,pie)=>`<div class="card" style="font-size:13px;margin:0"><b>${tit}</b>
-    <div style="color:var(--gris-m);margin:4px 0 6px">Lleva por defecto:</div>${lleva}
-    ${ops?`<div style="color:var(--gris-m);margin:6px 0 4px">Opcionales:</div>${ops}`:''}
-    <div style="color:var(--gris-m);margin-top:6px;font-size:12px">${pie}</div></div>`;
-  return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-bottom:10px">
-    ${esp('🍳 Cocina',fila('Cocina · Bacha monocomando','Bacha con grifería','c/u')+fila('Cocina · Bajo mesada','Bajo mesada','por metro','1,40 m por defecto')+fila('Cocina · Alacena','Alacena','por metro','1,40 m por defecto')+fila('Instalación sanitaria por ambiente','Instalación sanitaria','c/u'),
-      fila('Cocina · Cocina eléctrica','Cocina eléctrica','c/u'),'El revestimiento de la cocina va por m², solo si el vendedor lo elige.')}
-    ${esp('🛏️ Habitación',fila('Muro interior','Muro interior (tabique)','c/u')+['Aluminio','Chapa contenedor','Madera'].map(m=>fila('Puerta interior · '+m,'Puerta interior · '+m.toLowerCase(),'c/u')).join('')+fila(VENT_M2,'Ventana','por m²'),
-      '','El tipo de puerta interior lo elige el vendedor (una para todo el módulo). La ventana se cobra por m² de abertura.')}</div>
+  const gris='color:var(--gris-m)';
+  const fila=(ed,[clave,nom,uni,nota,comp])=>{const p=precioItem(clave),ab=ed&&mae.eqAbierto===clave,eq=mae.eq[clave]||[];
+    const de=eq.length?eq.map(c=>maeNombre(c.insumo)+(c.factor!==1?' × '+fmt2(c.factor):'')).join(' + '):p&&p.fuente==='nombre'?maeNombre(p.insumo):p?'precio viejo, sin emparejar':'sin emparejar';
+    const chico=t=>` <small style="display:inline;${gris}">${esc(t)}</small>`;
+    return `<div style="${ed?'border-top:1px solid var(--borde);padding:8px 0':''}">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="min-width:0">${esc(nom)}${uni?chico(uni):''}${nota?chico('· '+nota):''}${ed?`<small style="display:block;${gris}">${esc(de)}</small>`:''}</span>
+        <span style="display:flex;align-items:center;gap:8px;white-space:nowrap">${p&&p.costo!=null?usd(p.costo):'<span style="color:var(--rojo)">falta costo</span>'}${ed&&!ab?`<button class="btn btn-sec btn-sm" onclick="maeEqAbrir(${esc(JSON.stringify(clave))})" aria-label="Cambiar ${esc(nom)}">✏️</button>`:''}</span></div>
+      ${ab?(comp?`<div class="cst-aviso amar" style="margin-top:6px">${esc(comp)}</div>`:'')+maeEqEditorHTML(clave):''}</div>`};
+  const esp=k=>{const e=MAE_ESP[k],ed=mae.espEdit===k;
+    return `<div class="card" id="mae-esp-${k}" style="font-size:13px;margin:0"><b>${e.tit}</b>
+    <div style="${gris};margin:4px 0 6px">Lleva por defecto:</div>${e.lleva.map(x=>fila(ed,x)).join('')}
+    ${e.ops.length?`<div style="${gris};margin:6px 0 4px">Opcionales:</div>${e.ops.map(x=>fila(ed,x)).join('')}`:''}
+    <div style="${gris};margin-top:6px;font-size:12px">${e.pie}</div>
+    <button class="btn btn-sec btn-sm" style="margin-top:8px" onclick="maeEspEditar('${k}')">${ed?'Listo':'✏️ Cambiar el desglose'}</button></div>`};
+  return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px;margin-bottom:10px;align-items:start">
+    ${esp('cocina')}
+    ${esp('habitacion')}</div>
     <div style="font-size:12px;color:var(--gris-m);margin:-4px 0 10px">En el costeo de cada proyecto, lo que suma cada baño, cocina y habitación aparece agrupado con su subtotal.</div>`;
 }
 // ── Insumos ──
