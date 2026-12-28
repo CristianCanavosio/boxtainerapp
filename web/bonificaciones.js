@@ -84,6 +84,7 @@ async function bonEnviar(){
     let r;
     if(c.origen==='nota'){
       const p=todos[c.proyecto_id]; if(!p) throw new Error('No encontré la nota de pedido');
+      await verDesglose();
       const dat=cotNotaDatos(p.ficha);
       r=await sb.rpc('cot_guardar_nota',{p_oportunidad:c.oportunidad_id,p_proyecto:p.id,p_lineas:dat.lineas,p_prod:dat.prod,p_tam:dat.tam,
         p_unidades:dat.uni,p_nombre:NotaPedido.nombreSugerido(p.ficha),p_precio_pedido:precio,p_motivo:'🎁 Bonificación: '+motivo});
