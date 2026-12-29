@@ -885,6 +885,9 @@ function tocarCroquis(e){
 const COL={'--nar':'#E8650A','--nar-l':'#FDF0E6','--tx':'#1E2330','--tx2':'#5E6675','--azul':'#2563C9','--azul-l':'#E6EEFB','--warn':'#C98A00','--warn-l':'#FFF6DB','--borde':'#DDE1E7'};
 const sinVars=t=>t.replace(/var\((--[a-z0-9-]+)\)/g,(m,k)=>COL[k]||'#1E2330');
 function cargarJS(src){return new Promise((ok,mal)=>{if(document.querySelector(`script[src="${src}"]`)){ok();return}const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=()=>mal(new Error('no cargó '+src));document.head.appendChild(sc)})}
+// PDF de revisión del administrador (Para aprobar, pedido de Cristian 29/12): la nota completa + bloques extra
+// (precio, costo, ganancia, qué lleva). pdfRev = {bloques:[html…]} mientras se arma; null para el PDF del cliente.
+let pdfRev=null;
 async function generarPDF(adj=[],pid,sinDib=false){
   await cargarJS('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
   await cargarJS('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
@@ -894,7 +897,7 @@ async function generarPDF(adj=[],pid,sinDib=false){
   const blq=(html,css='')=>`<div class="pb" style="padding:0 32px;background:#fff;${css}">${html}</div>`;
   const pl=!sinDib&&(d.espacios.length||esModulo(d.prod))?planoSVG():'';
   box.innerHTML=[
-    blq(`<div style="background:#E8650A;color:#fff;padding:18px 20px;border-radius:0 0 10px 10px"><div style="font-size:20px;font-weight:800">Nota de pedido</div>${d.empresa?`<div style="font-size:14px;font-weight:700">${esc(d.empresa)}</div>`:''}<div style="font-size:13px;opacity:.9">${esc(d.sol||'Pedido')}${unidades()>1?' · '+unidades()+' unidades iguales':''} · emitida el ${esc(hoy)}</div></div>`,'padding-top:0'),
+    blq(`<div style="background:#E8650A;color:#fff;padding:18px 20px;border-radius:0 0 10px 10px"><div style="font-size:20px;font-weight:800">${pdfRev?'Presupuesto para revisar':'Nota de pedido'}</div>${pdfRev?'<div style="font-size:12px;font-weight:700">Uso interno · solo administrador · no mandar al cliente</div>':''}${d.empresa?`<div style="font-size:14px;font-weight:700">${esc(d.empresa)}</div>`:''}<div style="font-size:13px;opacity:.9">${esc(d.sol||'Pedido')}${unidades()>1?' · '+unidades()+' unidades iguales':''} · emitida el ${esc(hoy)}</div></div>`,'padding-top:0'),
     ...sinVars(resumenCuerpo()).split('<h4>').filter(x=>x.trim()).map(x=>blq('<h4 style="font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#5E6675;margin:14px 0 4px">'+x.replace('</h4>','</h4><div>').replace(/<p>/g,'<p style="margin:0 0 6px">')+'</div>')),
     pend.length?blq(`<p style="margin-top:10px;color:#C98A00;font-weight:700">A confirmar: ${esc(pend.join(', '))}</p>`):'',
     d.obs.trim()?blq(`<h4 style="font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#5E6675;margin:14px 0 4px">Observaciones</h4><p>${esc(d.obs)}</p>`):'',
@@ -902,7 +905,8 @@ async function generarPDF(adj=[],pid,sinDib=false){
     sinDib?'':blq(`<div style="border:1px solid #DDE1E7;border-radius:10px;padding:12px;margin-top:14px">${sinVars(abertSVG())}</div>`),
     adj.length?blq(`<h4 style="font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#5E6675;margin:14px 0 4px">Planos adjuntos</h4><p style="margin:0 0 6px">${adj.some(a=>a.blob)?'Forman parte de este pedido y van en las páginas siguientes:':'Forman parte de este pedido:'}</p>${adj.map(a=>`<div>📐 ${esc(a.nombre)}${a.blob?'':a.url?` · <a href="${esc(a.url)}">${esc(a.url)}</a>`:' (no se pudo adjuntar)'}</div>`).join('')}`):'',
     precioPDF(pid),
-    blq(`<div style="margin-top:28px;padding-top:14px;border-top:1px solid #DDE1E7;font-size:13px;color:#5E6675">Revisá que todo esté correcto. Si estás de acuerdo, respondé <b style="color:#1E2330">"Apruebo"</b> por WhatsApp o firmá abajo.</div>
+    ...(pdfRev?pdfRev.bloques.map(h=>blq(h)):[]),
+    pdfRev?'':blq(`<div style="margin-top:28px;padding-top:14px;border-top:1px solid #DDE1E7;font-size:13px;color:#5E6675">Revisá que todo esté correcto. Si estás de acuerdo, respondé <b style="color:#1E2330">"Apruebo"</b> por WhatsApp o firmá abajo.</div>
       <div style="display:flex;gap:24px;margin-top:40px;padding-bottom:24px">${['Firma del cliente','Aclaración','Fecha'].map(t=>`<div style="flex:1;border-top:1px solid #1E2330;padding-top:4px;font-size:12px;color:#5E6675">${t}</div>`).join('')}</div>`)
   ].join('');
   for(const sv of [...box.querySelectorAll('svg')]){const vb=sv.getAttribute('viewBox').split(' ').map(Number);const dw=Number(sv.dataset.w)||430,W2=dw*2,H2=Math.round(W2*vb[3]/vb[2]);
@@ -1000,14 +1004,14 @@ async function armarPDF(extra,pid){
   const el=elegirDibujo(await adjuntosPDF(extra||opts.adjuntos));
   let blob=await generarPDF(el.adj,pid===undefined?opts.proyectoId:pid,el.sinDib);
   blob=await sumarPlanos(blob,el.adj);
-  return {blob,nombre:`${esPresu()?'Presupuesto':'Nota de pedido'} - ${(d.cli||'cliente').trim()}.pdf`,faltaron:faltaronPDF.slice()};
+  return {blob,nombre:`${pdfRev?'Revisión - ':''}${esPresu()?'Presupuesto':'Nota de pedido'} - ${(d.cli||'cliente').trim()}.pdf`,faltaron:faltaronPDF.slice()};
 }
 async function descargarPDF(btn,extra,pid){
   const txt=btn.textContent;btn.textContent='Armando el PDF…';btn.disabled=true;
   try{
     const r=await armarPDF(extra,pid);if(!r)return;
     const url=URL.createObjectURL(r.blob),a=document.createElement('a');a.href=url;a.download=r.nombre;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-    toast(r.faltaron.length?'⚠️ PDF listo, pero no se pudo sumar: '+r.faltaron.join(', ')+'. Mandalo aparte.':'PDF listo: mandalo al cliente por WhatsApp o por correo');
+    toast(r.faltaron.length?'⚠️ PDF listo, pero no se pudo sumar: '+r.faltaron.join(', ')+'. Mandalo aparte.':(pdfRev?'📄 PDF para revisar listo (uso interno, no lo mandes al cliente)':'PDF listo: mandalo al cliente por WhatsApp o por correo'));
   }catch(e){toast('No se pudo armar el PDF: '+e.message)}
   finally{btn.textContent=txt;btn.disabled=false}
 }
@@ -1522,5 +1526,8 @@ window.NotaPedido={abrir,cerrar,MOB_COMPANY,MOB_INCLUIDO,
   // pid: el proyecto, para sumar el precio del presupuesto
   armar:(f,adj,pid)=>{const pd=d,pa=archivos;d=normProd(Object.assign(nuevo(),limpio(f)));archivos=[];return armarPDF(adj||(()=>[]),pid||null).finally(()=>{d=pd;archivos=pa})},
   PDF_DIB,
+  // PDF de revisión del administrador: bloques = html extra (precio, costo, ítems) después de la nota, sin la firma
+  pdfRevision:(f,btn,adj,pid,bloques)=>{const pd=d,pa=archivos;d=normProd(Object.assign(nuevo(),limpio(f)));archivos=[];pdfRev={bloques:bloques||[]};
+    return descargarPDF(btn||{textContent:'',disabled:false},adj||(()=>[]),pid||null).finally(()=>{d=pd;archivos=pa;pdfRev=null})},
   pdf:(f,btn,adj,pid)=>{const pd=d,pa=archivos;d=normProd(Object.assign(nuevo(),limpio(f)));archivos=[];return descargarPDF(btn||{textContent:'',disabled:false},adj||(()=>[]),pid||null).finally(()=>{d=pd;archivos=pa})}};
 })();
