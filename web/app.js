@@ -1535,7 +1535,8 @@ function verDetalle(id){
   // el administrador revisa o imprime el PDF de lo que tiene para aprobar sin buscarlo en la sección de la nota
   if(r==='admin'&&esNota(p)&&!pie.segunda&&typeof aprCotEstado==='function'){
     const cp=typeof cotDeProy==='function'?cotDeProy(id):null;
-    if(aprOCEsperando(p)||(cp&&aprCotEstado(cp)==='pendiente')) pie.segunda={t:'📄 PDF',f:`pdfNota('${esc(id)}',this)`};
+    if(aprOCEsperando(p)) pie.segunda={t:'📄 PDF',f:`aprPdfOC('${esc(id)}',this)`};
+    else if(cp&&aprCotEstado(cp)==='pendiente') pie.segunda={t:'📄 PDF',f:`aprPdfCot('${esc(cp.id)}',this)`};
   }
   pintarPie(pie);
   if(e==='asignacion'&&esOp()) pasosAsignar(id);

@@ -201,11 +201,102 @@ function aprVerCot(id){
   const c=cotOp(id); if(!c) return;
   if(c.origen==='nota'&&c.proyecto_id&&todos[c.proyecto_id]) verDetalle(c.proyecto_id); else cotAbrir(id);
 }
-// Descargar el PDF del presupuesto para revisarlo o imprimirlo antes de aprobar (el admin lo baja con el precio)
+// ── PDF para revisar o imprimir antes de aprobar (pedido de Cristian 29/12): todo lo del presupuesto,
+// no solo el precio. Lleva la nota completa (o lo cotizado), precio, precio por m², costo, ganancia y cada ítem
+// con su costo. Es de uso interno: lo baja solo el administrador y dice "no mandar al cliente".
+const APR_H4='<h4 style="font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#5E6675;margin:14px 0 4px">';
+const aprFilaPdf=(t,v,b)=>`<div style="display:flex;justify-content:space-between;gap:12px;padding:2px 0;${b?'font-weight:800':''}"><span>${t}</span><span style="text-align:right">${v}</span></div>`;
+// bloques de html (cada uno entra entero en una hoja): datos de la aprobación + qué lleva, en tandas de 22 ítems
+function aprRevBloques(o){
+  const out=[], pr=o.precio!=null&&o.precio!==''?Number(o.precio):null;
+  let h=APR_H4+'Para aprobar</h4><div style="border:1px solid #DDE1E7;border-radius:10px;padding:10px 14px">'
+    +(o.ref?aprFilaPdf('Referencia',esc(o.ref)):'')
+    +(o.vend?aprFilaPdf('Vendedor',esc(o.vend)):'')
+    +(o.pedida?aprFilaPdf('Pedida',esc(o.pedida)):'')
+    +aprFilaPdf('Precio al cliente (sin IVA)',pr!=null?usd(pr):'sin cargar',true)
+    +(o.lista!=null&&pr!=null&&Number(o.lista)!==pr?aprFilaPdf('Precio de lista',usd(o.lista)+(pr<Number(o.lista)?' · bonificación '+Math.round((1-pr/Number(o.lista))*100)+'%':'')):'');
+  const m2=o.ficha?precioM2Info(o.ficha,pr):null;
+  if(m2) h+=aprFilaPdf('Precio por m²',usd(m2.pm)+' · referencia '+usd(m2.ref)+' ('+esc(m2.txt)+')')
+    +(m2.fuera?`<div style="color:#C98A00;font-weight:700">⚠️ ${Math.round(Math.abs(m2.dif)*100)}% ${m2.dif<0?'por debajo':'por encima'} de la referencia</div>`:'');
+  if(o.costo!=null&&pr>0){const g=pr-Number(o.costo);
+    h+=aprFilaPdf('Costo',usd(o.costo))+aprFilaPdf('Ganancia',`<span style="color:${g<0?'#C0392B':'#1E8E3E'}">${usd(g)} (${Math.round(g/pr*100)}% del precio)</span>`,true);}
+  else h+=aprFilaPdf('Costo','todavía sin costo');
+  if(o.comentario) h+=`<div style="margin-top:6px;color:#5E6675">↩️ La última vez lo devolviste: ${esc(o.comentario)}</div>`;
+  out.push(h+'</div>');
+  const filas=o.filas||[];
+  if(!filas.length){out.push(APR_H4+'Qué lleva</h4><p style="margin:0">No hay detalle guardado: abrilo y guardalo de nuevo para verlo.</p>');return out;}
+  const sin=filas.filter(x=>x.costo==null), tot=filas.reduce((t,x)=>t+(x.costo?Number(x.cant)*Number(x.costo):0),0);
+  const orden=[...filas].sort((a,b)=>(a.costo==null?0:1)-(b.costo==null?0:1)||(b.cant*(b.costo||0))-(a.cant*(a.costo||0)));
+  const col='display:grid;grid-template-columns:1fr 80px 90px 100px;gap:2px 10px;font-size:12px;padding:3px 0;border-bottom:1px solid #DDE1E7';
+  const cab=`<div style="${col};font-weight:700;color:#5E6675"><span>Ítem</span><span style="text-align:right">Cant.</span><span style="text-align:right">Costo u.</span><span style="text-align:right">Subtotal</span></div>`;
+  const fila=x=>`<div style="${col};${x.costo==null?'background:#FDECEA;color:#C0392B;font-weight:700':''}">
+    <span>${esc(x.nombre)}${x.de?`<small style="display:block;color:#5E6675;font-weight:400">${esc(x.de)}</small>`:''}</span>
+    <span style="text-align:right">${aprNum(x.cant)}${x.unidad?' '+esc(String(x.unidad).toLowerCase()):''}</span>
+    <span style="text-align:right">${x.costo==null?'⚠️ falta':x.costo===0?'incluido':usd(x.costo)}</span>
+    <span style="text-align:right">${x.costo?usd(Number(x.cant)*Number(x.costo)):'—'}</span></div>`;
+  for(let i=0;i<orden.length;i+=22){
+    out.push((i?'':APR_H4+`Qué lleva (${filas.length} ítems${sin.length?', '+sin.length+' sin costo':''})</h4>`
+      +(sin.length?`<p style="margin:0 0 6px;color:#C0392B;font-weight:700">⚠️ Sin costo cargado: ${esc(sin.map(x=>x.nombre).join(', '))}. El costo (y el precio) no los incluye.</p>`:''))
+      +cab+orden.slice(i,i+22).map(fila).join(''));
+  }
+  out.push(`<div style="display:flex;justify-content:space-between;font-weight:800;font-size:14px;padding:6px 0 20px"><span>Costo total</span><span>${usd(tot)}</span></div>`);
+  return out;
+}
+// PDF desde html suelto (presupuestos del cotizador, que no tienen nota de pedido)
+async function aprHtmlPdf(bloques,nombre){
+  await cargarLib('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+  await cargarLib('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+  const box=document.createElement('div');
+  box.style.cssText='position:fixed;left:-10000px;top:0;width:720px;background:#fff;color:#1E2330;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px;line-height:1.45';
+  box.innerHTML=bloques.map(h=>`<div class="pb" style="padding:0 32px;background:#fff">${h}</div>`).join('');
+  document.body.appendChild(box);
+  try{
+    const {jsPDF}=window.jspdf, pdf=new jsPDF({unit:'mm',format:'a4'}), W=210,H=297,M=10; let y=M;
+    for(const el of box.querySelectorAll('.pb')){
+      const c=await html2canvas(el,{scale:2,backgroundColor:'#ffffff',logging:false}); if(!c.width||!c.height) continue;
+      const h=c.height*(W-2*M)/c.width; if(y+h>H-M&&y>M){pdf.addPage();y=M;}
+      pdf.addImage(c.toDataURL('image/jpeg',0.92),'JPEG',M,y,W-2*M,h); y+=h;
+    }
+    const a=document.createElement('a'); a.href=URL.createObjectURL(pdf.output('blob')); a.download=nombre; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  }finally{box.remove();}
+}
 function aprPdfCot(id,btn){
   const c=cotOp(id); if(!c) return;
-  if(c.origen==='nota'&&c.proyecto_id&&todos[c.proyecto_id]) return pdfNota(c.proyecto_id,btn);
-  return cotPdf(id);
+  const k=typeof cot!=='undefined'?cot.costos[c.id]:null;
+  const datos={ref:'Presupuesto N° '+c.numero,vend:nombreDe(c.vendedor_id),pedida:c.aprob_pedida_en?fechaCorta(String(c.aprob_pedida_en).slice(0,10)):'',
+    precio:c.precio_final,lista:c.precio_lista,costo:k?k.costo:null,filas:aprFilasCot(c),comentario:c.aprob_comentario};
+  const p=c.origen==='nota'&&c.proyecto_id?todos[c.proyecto_id]:null;
+  if(p&&esNota(p)){
+    const f=typeof correoFicha==='function'?correoFicha(p):p.ficha;
+    datos.ficha=p.ficha;
+    return NotaPedido.pdfRevision(f,btn,()=>adjuntosPDF(p.id),p.id,aprRevBloques(datos)).catch(()=>toast('⚠️ No se pudo armar el PDF'));
+  }
+  // del cotizador: lo cotizado (tipología, adicionales, cambios, notas) + lo mismo para aprobar
+  const det=c.detalle||[], ad=det.filter(x=>Number(x.cant)>Number(x.base)), menos=det.filter(x=>Number(x.cant)<Number(x.base));
+  const nom=x=>typeof cotLindo==='function'?cotLindo(x.nombre):x.nombre, num=n=>aprNum(n);
+  const bloques=[`<div style="background:#E8650A;color:#fff;padding:18px 20px;border-radius:0 0 10px 10px"><div style="font-size:20px;font-weight:800">Presupuesto para revisar</div>
+      <div style="font-size:12px;font-weight:700">Uso interno · solo administrador · no mandar al cliente</div>
+      <div style="font-size:13px;opacity:.9">Presupuesto N° ${esc(c.numero)} · ${esc(c.cliente||'')} · ${esc(new Date().toLocaleDateString('es-AR'))}</div></div>`,
+    APR_H4+'Qué se cotizó</h4><p style="margin:0 0 6px"><b>'+esc(c.tipologia_nombre||'')+'</b>'+(c.unidades>1?' × '+c.unidades+' unidades':'')+'</p>'
+      +(ad.length?'<p style="margin:0 0 2px"><b>Adicionales</b></p>'+ad.map(x=>`<div>•  ${esc(x.base?nom(x)+': '+num(x.cant)+' (la estándar trae '+num(x.base)+')':num(x.cant-x.base)+' '+nom(x))}</div>`).join(''):'')
+      +(menos.length?'<p style="margin:6px 0 2px"><b>Cambios</b></p>'+menos.map(x=>`<div>•  ${esc(Number(x.cant)===0?'Sin '+nom(x):nom(x)+': '+num(x.cant)+' en lugar de '+num(x.base))}</div>`).join(''):'')
+      +(c.notas?APR_H4+'Observaciones</h4><p style="margin:0">'+esc(c.notas)+'</p>':''),
+    ...aprRevBloques(datos)];
+  const txt=btn?btn.textContent:''; if(btn){btn.textContent='Armando el PDF…';btn.disabled=true;}
+  return aprHtmlPdf(bloques,'Revisión - Presupuesto '+c.numero+' - '+(c.cliente||'cliente')+'.pdf')
+    .then(()=>toast('📄 PDF para revisar listo (uso interno, no lo mandes al cliente)'))
+    .catch(e=>toast('⚠️ No se pudo armar el PDF: '+(e.message||e)))
+    .finally(()=>{if(btn){btn.textContent=txt;btn.disabled=false;}});
+}
+// Orden de compra esperando: la nota completa + valor de venta, costo y qué lleva
+function aprPdfOC(id,btn){
+  const p=todos[id]; if(!p||!esNota(p)) return;
+  const ci=typeof costoInfo==='function'?costoInfo(p):null, precio=p.val===''||p.val==null?null:Number(p.val);
+  const f=typeof correoFicha==='function'?correoFicha(p):p.ficha;
+  return NotaPedido.pdfRevision(f,btn,()=>adjuntosPDF(id),id,aprRevBloques({ref:'Orden de compra · va a '+aprDestino(p.aprobDest),
+    vend:p.vend||nombreDe(p.vendId)||p.creadoPor||'',precio,costo:ci&&ci.presTot>0?ci.presTot:null,ficha:p.ficha,filas:aprFilasOC(p),comentario:p.aprobCom}))
+    .catch(()=>toast('⚠️ No se pudo armar el PDF'));
 }
 function aprOCCardHTML(p,dentro){
   const ci=typeof costoInfo==='function'?costoInfo(p):null, precio=p.val===''||p.val==null?null:Number(p.val);
@@ -219,7 +310,8 @@ function aprOCCardHTML(p,dentro){
     ${aprDetalleHTML(aprFilasOC(p))}
     ${p.aprobCom?`<div class="crm-n" style="margin-top:6px">↩️ La última vez la devolviste: ${esc(p.aprobCom)}</div>`:''}
     ${aprComInput('p'+p.id)}
-    <div class="flex-btns">${dentro?`<button class="btn btn-sec" onclick="pdfNota('${esc(p.id)}',this)">📄 PDF</button>`:`<button class="btn btn-sec" onclick="verDetalle('${esc(p.id)}')">📋 Ver la nota</button>`}
+    <div class="flex-btns">${dentro?'':`<button class="btn btn-sec" onclick="verDetalle('${esc(p.id)}')">📋 Ver la nota</button>`}
+      <button class="btn btn-sec" onclick="aprPdfOC('${esc(p.id)}',this)">📄 PDF</button>
       <button class="btn btn-sec" onclick="aprOCResponder('${esc(p.id)}',false)">↩️ Devolver</button>
       <button class="btn btn-verde" onclick="aprOCResponder('${esc(p.id)}',true)">✅ Aprobar</button></div></div>`;
 }
