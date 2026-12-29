@@ -1532,6 +1532,11 @@ function verDetalle(id){
   if(typeof puedeReusar==='function'&&puedeReusar(p)) pie.menu.push({t:'♻️ Usar como base para un pedido nuevo',f:`reusarAbrir('${esc(id)}')`});
   if(puedeEditar(p)) pie.menu.push({t:'✏️ Editar datos del proyecto',f:`closeOverlay('m-det');editarProy('${esc(id)}')`});
   if(puedeEditar(p)&&(esOp()||e==='ventas')) pie.menu.push({t:'🗑️ Eliminar proyecto',f:`eliminarProy('${esc(id)}')`,c:'rojo'});
+  // el administrador revisa o imprime el PDF de lo que tiene para aprobar sin buscarlo en la sección de la nota
+  if(r==='admin'&&esNota(p)&&!pie.segunda&&typeof aprCotEstado==='function'){
+    const cp=typeof cotDeProy==='function'?cotDeProy(id):null;
+    if(aprOCEsperando(p)||(cp&&aprCotEstado(cp)==='pendiente')) pie.segunda={t:'📄 PDF',f:`pdfNota('${esc(id)}',this)`};
+  }
   pintarPie(pie);
   if(e==='asignacion'&&esOp()) pasosAsignar(id);
   plegarSecciones(document.getElementById('det-content'),p);

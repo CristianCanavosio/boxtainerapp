@@ -192,13 +192,20 @@ function aprCotCardHTML(c,dentro){
     ${aprDetalleHTML(aprFilasCot(c))}
     ${c.aprob_comentario?`<div class="crm-n" style="margin-top:6px">↩️ La última vez lo devolviste: ${esc(c.aprob_comentario)}</div>`:''}
     ${aprComInput('c'+c.id)}
-    <div class="flex-btns">${dentro?'':`<button class="btn btn-sec" onclick="aprVerCot('${esc(c.id)}')">👁️ Ver</button>`}
+    <div class="flex-btns">${dentro?'':`<button class="btn btn-sec" onclick="aprVerCot('${esc(c.id)}')">👁️ Ver</button>
+      <button class="btn btn-sec" onclick="aprPdfCot('${esc(c.id)}',this)">📄 PDF</button>`}
       <button class="btn btn-sec" onclick="aprCotResponder('${esc(c.id)}',false)">↩️ Devolver</button>
       <button class="btn btn-verde" onclick="aprCotResponder('${esc(c.id)}',true)">✅ Aprobar</button></div></div>`;
 }
 function aprVerCot(id){
   const c=cotOp(id); if(!c) return;
   if(c.origen==='nota'&&c.proyecto_id&&todos[c.proyecto_id]) verDetalle(c.proyecto_id); else cotAbrir(id);
+}
+// Descargar el PDF del presupuesto para revisarlo o imprimirlo antes de aprobar (el admin lo baja con el precio)
+function aprPdfCot(id,btn){
+  const c=cotOp(id); if(!c) return;
+  if(c.origen==='nota'&&c.proyecto_id&&todos[c.proyecto_id]) return pdfNota(c.proyecto_id,btn);
+  return cotPdf(id);
 }
 function aprOCCardHTML(p,dentro){
   const ci=typeof costoInfo==='function'?costoInfo(p):null, precio=p.val===''||p.val==null?null:Number(p.val);
