@@ -1465,7 +1465,7 @@ function verDetalle(id){
       <div class="drow"><span class="lbl">Tipo</span><span class="val">${esc(p.tipo)}</span></div>
       ${unidadesDe(p)>1?`<div class="drow"><span class="lbl">Unidades</span><span class="val">${unidadesDe(p)} iguales</span></div>`:''}
       <div class="drow"><span class="lbl">Depósito</span><span class="val">${esc(p.dep)||'—'}</span></div>
-      ${posListo&&(p.pos||(e==='ejecucion'&&!esCompany(p)))?`<div class="drow"><span class="lbl">Posición en planta</span><span class="val">${p.pos?'📍 '+esc(p.pos)+(ocupaPosicion(p)?'':' (liberada)'):'—'}</span></div>`:''}
+      ${posListo&&(p.pos||(e==='ejecucion'&&llevaPosicion(p)))?`<div class="drow"><span class="lbl">Posición en planta</span><span class="val">${p.pos?'📍 '+esc(p.pos)+(ocupaPosicion(p)?'':' (liberada)'):'—'}</span></div>`:''}
       <div class="drow"><span class="lbl">Inicio</span><span class="val">${esc(fechaCorta(p.inicio))||'—'}</span></div>
       <div class="drow"><span class="lbl">Entrega</span><span class="val">${esc(fechaCorta(p.entrega))||'—'}${dr!==null&&e==='ejecucion'?' ('+(dr<0?'⚠️ '+Math.abs(dr)+'d vencido':dr+'d restantes')+')':''}</span></div>
       ${typeof ordenesInfoHTML==='function'?ordenesInfoHTML(p):''}
@@ -1526,7 +1526,7 @@ function verDetalle(id){
     pie.segunda={t:'📦 Falta',f:`abrirFaltante('${esc(id)}')`};
     pie.menu.push({t:'⚠️ Reportar error en medidas o plano',f:`abrirIncidencia('${esc(id)}')`});
   }
-  if(esOp()&&posListo&&e==='ejecucion'&&p.estado==='en-curso'&&!esCompany(p))
+  if(esOp()&&e==='ejecucion'&&p.estado==='en-curso'&&llevaPosicion(p))
     pie.menu.push({t:'📍 Posición en planta'+(p.pos?' ('+p.pos+')':''),f:`abrirCambiarPosicion('${esc(id)}')`});
   // usar este pedido como base para un presupuesto nuevo (reutilizar.js): el original no cambia
   if(typeof puedeReusar==='function'&&puedeReusar(p)) pie.menu.push({t:'♻️ Usar como base para un pedido nuevo',f:`reusarAbrir('${esc(id)}')`});

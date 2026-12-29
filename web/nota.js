@@ -1510,6 +1510,8 @@ window.NotaPedido={abrir,cerrar,MOB_COMPANY,MOB_INCLUIDO,
   resumen:f=>conD(f,()=>resumenCuerpo()),
   dibujos:f=>conD(f,()=>(d.espacios.length?planoSVG():'')+abertSVG()),
   pendientes:f=>conD(f,()=>pendientes()),
+  // venta de contenedor marítimo tal cual (sin modificaciones): no ocupa posición en planta (Cristian 29/12, migración 0064)
+  esContenedor:f=>conD(f,()=>soloCont()),
   faltantes,compat,nombreSugerido,tipoTrabajo,EMPRESAS,
   // limitaciones de aberturas: la app las trae de la base (migración 0022) y las pasa acá
   LIM_DEF,limites:()=>LIM,setLimites:l=>{LIM=Array.isArray(l)&&l.length?l:LIM_DEF},

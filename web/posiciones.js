@@ -27,7 +27,9 @@ function ocupanteDe(cod,exceptoId){
   return Object.values(todos).find(p=>p.pos===cod&&ocupaPosicion(p)&&String(p.id)!==String(exceptoId))||null;
 }
 // ¿Lleva posición? Solo los proyectos a medida (no Company)
-function llevaPosicion(p){return posListo&&!esCompany(p);}
+// La venta de contenedor marítimo tal cual tampoco (Cristian 29/12, migración 0064): no se trabaja en la planta.
+const esVentaContenedor=p=>!!(p&&esNota(p)&&NotaPedido.esContenedor(p.ficha));
+function llevaPosicion(p){return posListo&&!esCompany(p)&&!esVentaContenedor(p);}
 
 // Mapa de las posiciones.
 // Modo "elegir": pid = proyecto a ubicar, sel = posición elegida; las ocupadas no se pueden tocar.
@@ -108,7 +110,7 @@ async function guardarCambioPosicion(){
 function bloquePlantaHoy(){
   if(!posListo) return '';
   const oc=POSICIONES.length-libresCount(null);
-  const sinPos=Object.values(todos).filter(p=>etapaDe(p)==='ejecucion'&&p.estado==='en-curso'&&!esCompany(p)&&!p.pos).length;
+  const sinPos=Object.values(todos).filter(p=>etapaDe(p)==='ejecucion'&&p.estado==='en-curso'&&llevaPosicion(p)&&!p.pos).length;
   return `<div class="sec-title">Posiciones en planta <span class="sec-sub">${oc} ocupada${oc===1?'':'s'} · ${POSICIONES.length-oc} libre${POSICIONES.length-oc===1?'':'s'}</span></div>
     ${mapaPosicionesHTML()}
     ${sinPos?`<p style="font-size:12px;color:var(--gris-m);margin:-4px 0 12px">${sinPos} proyecto${sinPos>1?'s':''} a medida en curso sin posición (retomados después de una pausa o asignados antes de esta función). Ubicalos desde el proyecto → ⋯ Más → 📍 Posición en planta.</p>`:''}`;
