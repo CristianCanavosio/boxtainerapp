@@ -146,7 +146,14 @@ const ITEMS={bano:['Inodoro','Bacha','Mueble','Lavamatic','Espejo','Ducha','Mamp
 // con revestimiento símil mármol. Eso es un solo ítem "Baño" en el costo (su desglose está en Materiales y costos → Ítems de proyectos).
 // Opcionales: ducha, mampara y termotanque (más bidet y mingitorio, que ya estaban).
 const BANO_FIJO=['Inodoro','Bacha','Mueble','Lavamatic','Espejo'], BANO='Baño', REV_BANO='Símil mármol';
-const DEF_ITEMS={bano:BANO_FIJO,cocina:['Bacha monocomando','Bajo mesada','Alacena']};
+// Baño y cocina: las paredes llevan siempre símil mármol, no es una opción (Cristian 28/12). Los Company siguen con lo de
+// su configuración estándar. Las notas que el cliente ya confirmó no cambian solas.
+// La cocina lleva siempre bacha con grifería, bajo mesada y alacena: el vendedor solo elige la cocina eléctrica.
+const COCINA_FIJO=['Bacha monocomando','Bajo mesada','Alacena'];
+const revFijo=()=>!/Company$/.test(d.prod||'');
+function fijarHumedos(){if(revFijo()&&!d.confirmado)(d.espacios||[]).forEach(x=>{if(ITEMS[x.tipo])x.rev=REV_BANO;
+  if(x.tipo==='cocina'){x.items=Array.isArray(x.items)?x.items:[];COCINA_FIJO.forEach(i=>{if(!x.items.includes(i))x.items.push(i)})}})}
+const DEF_ITEMS={bano:BANO_FIJO,cocina:COCINA_FIJO};
 // las notas cargadas antes también pasan a tener lo fijo del baño
 const banoFijo=x=>{if(x&&x.tipo==='bano'){x.items=Array.isArray(x.items)?x.items:[];BANO_FIJO.forEach(i=>{if(!x.items.includes(i))x.items.push(i)})}return x};
 const ITEM_TXT={'Lavamatic':'Lavamatic (ducha higiénica)','Bacha':'Bacha con grifería','Mueble':'Mueble de vanitory','Bacha monocomando':'Bacha con grifería'};
@@ -250,7 +257,7 @@ const nid=()=>Math.random().toString(36).slice(2,8);
 // Agrega un espacio con lo que lleva por defecto. La habitación trae su ventana (falta elegir pared y medida); el baño no trae ventana.
 function nuevoEsp(tipo,ubi){
   if(tipo!==LIBRE&&plantaLibre()){d.espacios=[];d.tab=null;d.ventanas.forEach(v=>{if(v.esp==='Planta libre')v.esp=''});toast('Se sacó la planta libre: ahora el contenedor tiene espacios definidos')}
-  const x={id:nid(),tipo,ubi:ubi||'',items:(DEF_ITEMS[tipo]||[]).slice()};if(tipo==='cocina')x.ml=ML_COCINA;if(tipo==='bano')x.rev=REV_BANO;
+  const x={id:nid(),tipo,ubi:ubi||'',items:(DEF_ITEMS[tipo]||[]).slice()};if(tipo==='cocina')x.ml=ML_COCINA;if(tipo==='bano'||(tipo==='cocina'&&revFijo()))x.rev=REV_BANO;
   d.espacios.push(x);
   if(tipo==='habitacion'&&!d.sinVentanas)d.ventanas.push({esp:etiqueta(x),med:'',ancho:'',alto:'',tipo:'',pared:'',pos:x.ubi||'',prot:'',auto:x.id});
   return x}
@@ -293,7 +300,7 @@ function errores(){
 }
 function pendientes(){const p=[];if(d.pExtP)p.push('Pintura exterior');if(d.puertaP)p.push('Puertas exteriores');return p}
 
-function render(){agProgramar();
+function render(){fijarHumedos();agProgramar();
   libreSiVacio();syncAuto();
   if(salta(paso))paso=6;
   const vis=PASOS.map((_,i)=>i).filter(i=>!salta(i));
@@ -362,7 +369,7 @@ function render(){agProgramar();
     h=`<div class="paso-t">Distribución</div><div class="paso-s">Cada espacio se personaliza por separado. Elegí qué querés poner y tocá en el dibujo dónde va.</div><div class="card">${libreHTML()}</div><div class="card" id="np-croq">${croquisEsp()}</div><div class="card">
     ${ESP_DEF.concat(cuenta(LIBRE)&&!plantaLibre()?[LIBRE]:[]).map(k=>`<div class="esp"><div class="esp-h"><b>${ESP[k]}</b><div class="cnt"><button data-menos="${k}">−</button><span>${cuenta(k)}</span><button data-mas="${k}">+</button></div></div>
       ${d.espacios.filter(x=>x.tipo===k).map(x=>`<div class="sub"><div class="lbl">${esc(etiqueta(x))}: ¿dónde va?</div>${ops('ubi.'+x.id,UBI,x.ubi||'')}${puertaOps(x)}${k==='habitacion'?`<div class="auto" style="margin-top:6px">Ya trae su ventana (elegí medida y pared en Aberturas), tabique y puerta.</div>`:''}
-      ${ITEMS[k]?`${k==='bano'?`<div class="auto" style="margin-top:10px">🚽 El baño lleva siempre <b>inodoro, vanitory con grifería, lavamatic (ducha higiénica) y espejo</b>, con revestimiento símil mármol. También tabique y puerta. La ventana del baño, si lleva, se carga en Aberturas.</div><div class="lbl" style="margin-top:10px">Opcionales <small>tocá lo que lleve</small></div>${multi('it.'+x.id,ITEMS.bano.filter(i=>!BANO_FIJO.includes(i)),x.items,itemTxt)}${(x.items||[]).includes('Termotanque')?`<div class="auto" style="margin-top:6px">Los litros y el tipo del termotanque se eligen en Instalaciones.</div>`:''}`:`<div class="lbl" style="margin-top:10px">¿Qué lleva ${esc(etiqueta(x).toLowerCase())}? <small>tocá todo lo que aplique</small></div>${multi('it.'+x.id,ITEMS[k],x.items,itemTxt)}`}${k==='cocina'?`<div class="lbl" style="margin-top:10px">Metros de mesada <small>bajo mesada y alacena se cotizan por metro</small></div><div class="unidad"><input type="number" inputmode="decimal" step="0.1" min="0.5" data-esml="${esc(x.id)}" value="${esc(x.ml??ML_COCINA)}"><b>m</b></div>`:''}<div class="lbl" style="margin-top:10px">Revestimiento de paredes</div>${opsNo('rh.'+x.id,REV_HUM,x.rev||NO)}<div class="lbl" style="margin-top:10px">Revestimiento de techo</div>${opsNo('rt.'+x.id,REV_HUM,x.revT||NO)}`:''}</div>`).join('')}</div>`).join('')}
+      ${ITEMS[k]?`${k==='bano'?`<div class="auto" style="margin-top:10px">🚽 El baño lleva siempre <b>inodoro, vanitory con grifería, lavamatic (ducha higiénica) y espejo</b>. También tabique y puerta. La ventana del baño, si lleva, se carga en Aberturas.</div><div class="lbl" style="margin-top:10px">Opcionales <small>tocá lo que lleve</small></div>${multi('it.'+x.id,ITEMS.bano.filter(i=>!BANO_FIJO.includes(i)),x.items,itemTxt)}${(x.items||[]).includes('Termotanque')?`<div class="auto" style="margin-top:6px">Los litros y el tipo del termotanque se eligen en Instalaciones.</div>`:''}`:k==='cocina'&&revFijo()&&COCINA_FIJO.every(i=>(x.items||[]).includes(i))?`<div class="auto" style="margin-top:10px">🍳 La cocina lleva siempre <b>bacha con grifería, bajo mesada y alacena</b>.</div><div class="lbl" style="margin-top:10px">Opcional <small>tocalo si lo lleva</small></div>${multi('it.'+x.id,ITEMS.cocina.filter(i=>!COCINA_FIJO.includes(i)),x.items,itemTxt)}`:`<div class="lbl" style="margin-top:10px">¿Qué lleva ${esc(etiqueta(x).toLowerCase())}? <small>tocá todo lo que aplique</small></div>${multi('it.'+x.id,ITEMS[k],x.items,itemTxt)}`}${k==='cocina'?`<div class="lbl" style="margin-top:10px">Metros de mesada <small>bajo mesada y alacena se cotizan por metro</small></div><div class="unidad"><input type="number" inputmode="decimal" step="0.1" min="0.5" data-esml="${esc(x.id)}" value="${esc(x.ml??ML_COCINA)}"><b>m</b></div>`:''}${revFijo()&&x.rev===REV_BANO?`<div class="auto" style="margin-top:10px">${k==='cocina'?'🍳 La cocina':'🚽 El baño'} lleva siempre <b>revestimiento símil mármol</b> en las paredes.</div>`:`<div class="lbl" style="margin-top:10px">Revestimiento de paredes</div>${opsNo('rh.'+x.id,REV_HUM,x.rev||NO)}`}<div class="lbl" style="margin-top:10px">Revestimiento de techo</div>${opsNo('rt.'+x.id,REV_HUM,x.revT||NO)}`:''}</div>`).join('')}</div>`).join('')}
     </div><div class="card"><div class="lbl">Croquis o plano del cliente <small>recomendado · hasta ${MAX_CROQUIS} archivos</small></div>
       ${opts.croquisPrevios?`<div class="auto">Ya ${opts.croquisPrevios===1?'hay 1 archivo subido':'hay '+opts.croquisPrevios+' archivos subidos'} en este proyecto.</div>`:''}
       ${archivos.map((f,i)=>`<div class="auto">📎 ${esc(f.name)}: se sube al guardar <button class="x" data-quitaf="${i}">Quitar</button></div>`).join('')}
@@ -1273,7 +1280,7 @@ function agOfrecer(){
   b=document.createElement('div');b.id='np-recup';
   b.innerHTML=`<span>📝 Tenés una nota sin terminar${g.cli?' de <b>'+esc(g.cli)+'</b>':''} (${hace}).</span><span class="np-recup-b"><button type="button" class="np-rb on">Seguir</button><button type="button" class="np-rb">Descartar</button></span>`;
   const [seguir,desc]=b.querySelectorAll('button');
-  seguir.onclick=()=>{d=normProd(Object.assign(nuevo(),g.d));paso=Math.min(6,Math.max(0,Number(g.paso)||0));if(g.valVenta!=null)valVenta=String(g.valVenta);
+  seguir.onclick=()=>{d=normProd(Object.assign(nuevo(),g.d));fijarHumedos();paso=Math.min(6,Math.max(0,Number(g.paso)||0));if(g.valVenta!=null)valVenta=String(g.valVenta);
     if(window.notaPrecio){try{window.notaPrecio.abrir(opts,d)}catch(e){console.error(e)}}b.remove();render();arriba();toast('✅ Seguís donde habías quedado')};
   desc.onclick=()=>{agBorrar();b.remove()};
   R0.querySelector('header').after(b);
@@ -1282,7 +1289,7 @@ function cerrar(guardado){clearTimeout(agTimer);if(guardado)agBorrar();else agGu
 function abrir(o){
   opts=o||{};archivos=Array.isArray(opts.archivos)?opts.archivos.slice(0,MAX_CROQUIS):[];intento=false;  // archivos: croquis que ya vienen (copia de un pedido anterior)
   valVenta=opts.valor==null?'':String(opts.valor);paso=Math.min(6,Math.max(0,Number(opts.paso)||0));herr={};
-  d=normProd(Object.assign(nuevo(),o&&o.ficha&&o.ficha.v===2?limpio(o.ficha):{}));
+  d=normProd(Object.assign(nuevo(),o&&o.ficha&&o.ficha.v===2?limpio(o.ficha):{}));fijarHumedos();
   if((!d.puertas||!d.puertas.length)&&!d.sinPuertas)d.puertas=[nuevaPuerta()];
   if(d.sinPuertas)d.puertas=[];if(d.sinVentanas)d.ventanas=[];guardadoNo={};
   fecha0=d.fecha||'';
@@ -1448,6 +1455,26 @@ function lineasCosteo(){
     else{const e=d.espacios.find(y=>ITEMS[y.tipo]&&/\(baño\/cocina\)$/.test(x.clave)&&etiqueta(y)===x.det);if(e)x.esp={[ESP[e.tipo]]:x.cant}}});
   return out;
 }
+// Cocina y habitación como un solo ítem con su desglose, igual que el baño (Cristian 28/12). lineasCosteo no cambia (la usan el
+// taller y las carpinterías); acá, para costear, lo que va dentro del ítem se separa en líneas incl:true (costo 0).
+//   · Cocina: bacha, bajo mesada y alacena (hasta 1,40 m de mesada; lo que pase se cobra por metro) e instalación sanitaria.
+//   · Habitación: un muro y una puerta interior. La ventana sigue por m².
+// act: qué ítems ya tienen desglose cargado en la base. Los Company, y las cocinas o habitaciones que no llevan todo, siguen como antes.
+function lineasPrecio(act){
+  let out=lineasCosteo();if(!act||/Company$/.test(d.prod||''))return out;
+  const u=unidades(),r2=x=>Math.round(x*100)/100;
+  const saca=(re,n,esp)=>{if(!(n>0))return;const i=out.findIndex(x=>!x.incl&&re.test(x.clave));if(i<0)return;const x=out[i],q=r2(Math.min(x.cant,n));
+    const parte={...x,cant:q,det:[x.det,'incluido en '+esp].filter(Boolean).join(' · '),incl:true,esp:{[esp]:q}};
+    const queda=r2(x.cant-q),e={...(x.esp||{})};if(e[esp]){e[esp]=r2(e[esp]-q);if(!(e[esp]>0))delete e[esp]}
+    out.splice(i,1,...(queda>0?[{...x,cant:queda,esp:e}]:[]),parte)};
+  const item=(esp,n)=>out.push({clave:esp+' completa',rubro:'mat',unidad:'c/u',cant:n,det:'',pend:false,esp:{[esp]:n}});
+  const coc=d.espacios.filter(x=>x.tipo==='cocina'&&COCINA_FIJO.every(i=>(x.items||[]).includes(i))),nc=coc.length*u;
+  if(act['Cocina completa']&&nc){const ml=coc.reduce((s,x)=>s+Math.min(mlDe(x),ML_COCINA),0)*u;
+    saca(/^Cocina · Bacha monocomando$/,nc,'Cocina');saca(/^Cocina · Bajo mesada$/,ml,'Cocina');saca(/^Cocina · Alacena$/,ml,'Cocina');
+    saca(/^Instalación sanitaria por ambiente$/,nc,'Cocina');item('Cocina',nc)}
+  const nh=d.pInterior===NO?0:cuenta('habitacion')*u;
+  if(act['Habitación completa']&&nh){saca(/^Muro interior$/,nh,'Habitación');saca(/^Puerta interior/,nh,'Habitación');item('Habitación',nh)}
+  return out}
 // ── Breve descripción para quien aprueba (pedido de Cristian 27/11): 6 a 8 renglones con lo que se pidió ──
 function breve(){
   const out=[],lc=t=>String(t||'').toLowerCase().replace(/\b(pvc|wpc|dvh|led|osb)\b/g,m=>m.toUpperCase()),L=largoTot()/100,A=(Number(d.ancho)||0)/100,m2=L*A,u=unidades();
@@ -1479,7 +1506,7 @@ function datosM2(){const L=largoTot()/100,A=(Number(d.ancho)||0)/100;
   return {aplica:esModulo(d.prod)&&!/Company$/.test(d.prod||'')&&L*A>0,m2:L*A,pies:/^40/.test(d.tam||'')?40:20,conBano:d.espacios.some(x=>ITEMS[x.tipo]),unidades:unidades(),nombre:nomProd()}}
 window.NotaPedido={abrir,cerrar,MOB_COMPANY,MOB_INCLUIDO,
   breve:f=>conD(f,()=>breve()),datosM2:f=>conD(f,()=>datosM2()),
-  lineasCosteo:f=>conD(f,()=>lineasCosteo()),
+  lineasCosteo:f=>conD(f,()=>lineasCosteo()),lineasPrecio:(f,act)=>conD(f,()=>lineasPrecio(act)),
   resumen:f=>conD(f,()=>resumenCuerpo()),
   dibujos:f=>conD(f,()=>(d.espacios.length?planoSVG():'')+abertSVG()),
   pendientes:f=>conD(f,()=>pendientes()),

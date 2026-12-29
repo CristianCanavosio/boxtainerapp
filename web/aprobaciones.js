@@ -146,7 +146,7 @@ function aprFilasOC(p){
   if(typeof costoNota!=='function') return [];
   const c=costoNota(p); if(!c) return [];
   return [...c.lineas.map(x=>({nombre:x.clave+(x.det?' · '+x.det:''),cant:x.cant,unidad:x.unidad||'',
-      costo:x.fuente==='incluido'?0:(x.costo==null||x.costo===0?null:Number(x.costo))})),
+      costo:x.fuente==='incluido'||x.fuente==='quitado'?0:(x.costo==null||x.costo===0?null:Number(x.costo))})),
     ...(c.extras||[]).map(x=>({nombre:x.desc||x.nombre||'Línea a mano',cant:Number(x.cant)||0,costo:Number(x.costo)||null}))];
 }
 // ── Qué se pidió: breve descripción + dibujo, para entrar en contexto sin leer ítem por ítem (pedido de Cristian 27/11) ──

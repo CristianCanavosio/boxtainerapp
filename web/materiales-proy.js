@@ -23,7 +23,7 @@ async function cargarMateriales(T){
 
 // Ítems que existen solo para el precio (30/11): sus piezas ya están en la lista (inodoro, vanitory… y los tachos de pintura)
 // o no son un material del depósito. El líder no tiene que validarles stock.
-const MP_SOLO_COSTO=new Set(['Baño','Pintura por m²','Instalación sanitaria por ambiente']);
+const MP_SOLO_COSTO=new Set(['Baño','Cocina completa','Habitación completa','Pintura por m²','Instalación sanitaria por ambiente']);
 // Ítems del proyecto: los materiales de la nota + lo ya guardado + lo agregado a mano
 function itemsMateriales(p){
   const g=p.mats||[], out=[], key=(c,d)=>c+' | '+(d||'');

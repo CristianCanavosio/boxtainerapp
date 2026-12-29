@@ -376,7 +376,7 @@ const cotTel=t=>String(t||'').replace(/\D/g,'').slice(-8);
 let cotNotaT=null, cotNotaSeq=0;
 function cotNotaDatos(f){
   const m={};
-  NotaPedido.lineasCosteo(f).forEach(x=>{m[x.clave]=Math.round(((m[x.clave]||0)+Number(x.cant||0))*100)/100;});
+  NotaPedido.lineasPrecio(f,desgloseActivo()).filter(x=>!x.incl).forEach(x=>{m[x.clave]=Math.round(((m[x.clave]||0)+Number(x.cant||0))*100)/100;});
   const t=NotaPedido.tipologia(f);
   return {lineas:Object.entries(m).map(([clave,cant])=>({clave,cant})),prod:t.prod||null,tam:t.tam||null,uni:t.unidades||1};
 }
@@ -495,6 +495,7 @@ const notaPrecio={
         crm.ops.unshift(r.data); oid=r.data.id; nuevo=true;
       }
       // 2. el precio (la base lo calcula de nuevo con la nota guardada)
+      await verDesglose();
       const dat=cotNotaDatos(f), ped=String(n.pedido||'').trim()===''?null:Number(n.pedido);
       const r=await sb.rpc('cot_guardar_nota',{p_oportunidad:oid,p_proyecto:pid,p_lineas:dat.lineas,p_prod:dat.prod,p_tam:dat.tam,p_unidades:dat.uni,
         p_nombre:NotaPedido.nombreSugerido(f),p_precio_pedido:ped,p_motivo:n.motivo||null});
