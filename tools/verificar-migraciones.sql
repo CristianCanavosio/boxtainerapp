@@ -80,6 +80,8 @@ from (values
            'Company: brazo hidráulico y antipánico, ménsula de aire'),
   ('0066', to_regprocedure('public._es_venta_contenedor(jsonb)') is not null
            and coalesce((select pg_get_functiondef(f) like '%_es_venta_contenedor%' from to_regprocedure('public._asignar_auto(uuid)') f where f is not null), false),
-           'La venta de contenedor marítimo no ocupa posición en planta')
+           'La venta de contenedor marítimo no ocupa posición en planta'),
+  ('0067', coalesce((select pg_get_functiondef(f) like '%-- 0067%' from to_regprocedure('public.cot_controlar_aprobacion()') f where f is not null), false),
+           'Presupuesto devuelto: sale de Para aprobar y no vuelve solo al cambiar un costo')
 ) as m(migracion, ok, para_que)
 order by 1;
