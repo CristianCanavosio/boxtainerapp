@@ -27,7 +27,7 @@ function ocupanteDe(cod,exceptoId){
   return Object.values(todos).find(p=>p.pos===cod&&ocupaPosicion(p)&&String(p.id)!==String(exceptoId))||null;
 }
 // ¿Lleva posición? Solo los proyectos a medida (no Company)
-// La venta de contenedor marítimo tal cual tampoco (Cristian 29/12, migración 0064): no se trabaja en la planta.
+// La venta de contenedor marítimo tal cual tampoco (Cristian 29/12, migración 0066): no se trabaja en la planta.
 const esVentaContenedor=p=>!!(p&&esNota(p)&&NotaPedido.esContenedor(p.ficha));
 function llevaPosicion(p){return posListo&&!esCompany(p)&&!esVentaContenedor(p);}
 

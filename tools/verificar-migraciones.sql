@@ -78,7 +78,7 @@ from (values
            'Mobiliario Company (USD 2.500) en el Módulo habitable Company'),
   ('0063', exists(select 1 from cot_equivalencias where clave='Brazo hidráulico y antipánico') and exists(select 1 from cot_equivalencias where clave='Ménsula de aire acondicionado'),
            'Company: brazo hidráulico y antipánico, ménsula de aire'),
-  ('0064', to_regprocedure('public._es_venta_contenedor(jsonb)') is not null
+  ('0066', to_regprocedure('public._es_venta_contenedor(jsonb)') is not null
            and coalesce((select pg_get_functiondef(f) like '%_es_venta_contenedor%' from to_regprocedure('public._asignar_auto(uuid)') f where f is not null), false),
            'La venta de contenedor marítimo no ocupa posición en planta')
 ) as m(migracion, ok, para_que)

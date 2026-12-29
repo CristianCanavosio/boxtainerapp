@@ -1,4 +1,4 @@
--- 0064: la venta de contenedor marítimo tal cual no ocupa posición en planta (pedido de Cristian 29/12/2026).
+-- 0066: la venta de contenedor marítimo tal cual no ocupa posición en planta (pedido de Cristian 29/12/2026).
 -- Desde los dos caminos de la nota (PR #130), "Venta de contenedor marítimo" es el contenedor tal como está en stock,
 -- sin modificaciones (como mucho, pintado). La asignación automática (0061) le daba la primera posición libre P1–P8
 -- y la bloqueaba para un proyecto a medida. Ahora:
@@ -51,7 +51,7 @@ begin
     case when coalesce(p.ficha->>'fecha', '') ~ '^\d{4}-\d{2}-\d{2}$' then (p.ficha->>'fecha')::date end,
     hoy + case when comp then 5 else 15 end);
   -- posición en planta: solo los proyectos a medida, la primera libre. La venta de contenedor marítimo tal cual no
-  -- se trabaja en la planta: no ocupa posición (0064)
+  -- se trabaja en la planta: no ocupa posición (0066)
   if not comp and not _es_venta_contenedor(p.ficha) and to_regclass('public.posiciones_planta') is not null then
     select pp.codigo into v_pos from posiciones_planta pp
     where pp.activa and not exists (select 1 from proyectos x where x.posicion = pp.codigo and x.etapa = 'ejecucion'
@@ -103,4 +103,4 @@ end $$;
 select to_regprocedure('public._es_venta_contenedor(jsonb)') is not null
    and position('_es_venta_contenedor' in pg_get_functiondef('public._asignar_auto(uuid)'::regprocedure)) > 0
    and not exists (select 1 from proyectos where posicion is not null and etapa = 'ejecucion'
-                   and coalesce(ficha->>'v', '') = '2' and _es_venta_contenedor(ficha)) as migracion_0064_ok;
+                   and coalesce(ficha->>'v', '') = '2' and _es_venta_contenedor(ficha)) as migracion_0066_ok;
